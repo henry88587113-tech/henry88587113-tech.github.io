@@ -4,14 +4,16 @@
 <style>body{background:#0b0e17;color:#e6e9f2;font-family:monospace;padding:16px}pre{white-space:pre-wrap;font-size:12px}</style>
 </head>
 <body>
-<h3>ffmpeg.wasm (UMD) AAC 변환 테스트 v2</h3>
+<h3>ffmpeg.wasm (ESM) AAC 변환 테스트 v3</h3>
 <button id="go">시작</button>
 <pre id="log"></pre>
 <video id="v" controls style="max-width:320px"></video>
 
-<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js"></script>
-<script>
+
+
+<script type="module">
+import { FFmpeg } from "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js";
+import { toBlobURL } from "https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js";
 const logEl = document.getElementById("log");
 const out = { steps: [], done: false, variant: "umd" };
 window.__ff = out;
@@ -49,18 +51,17 @@ async function recordClip() {
 document.getElementById("go").addEventListener("click", async () => {
   document.getElementById("go").disabled = true;
   try {
-    log("FFmpegWASM present: " + (typeof FFmpegWASM) + " util: " + (typeof FFmpegUtil));
+    log("esm modules imported");
     const src = await recordClip();
     log("recorded " + (src.size / 1024).toFixed(0) + "KB");
-    const { FFmpeg } = FFmpegWASM;
-    const { toBlobURL } = FFmpegUtil;
     const ffmpeg = new FFmpeg();
     ffmpeg.on("log", (e) => { if (out.steps.length < 80) log("ff: " + String(e.message).slice(0, 140)); });
-    const base = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd";
-    log("loading core (umd)…");
+    const base = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm";
+    log("loading core (esm + classWorkerURL)…");
     const loadP = ffmpeg.load({
       coreURL: await toBlobURL(base + "/ffmpeg-core.js", "text/javascript"),
       wasmURL: await toBlobURL(base + "/ffmpeg-core.wasm", "application/wasm"),
+      classWorkerURL: await toBlobURL("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/worker.js", "text/javascript"),
     });
     const res = await Promise.race([loadP.then(() => "ok"), new Promise((r) => setTimeout(() => r("timeout"), 100000))]);
     log("load: " + res);
