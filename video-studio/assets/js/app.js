@@ -244,7 +244,7 @@ function renderSceneList() {
       <div class="scene-body">
         <div class="thumb ${wide ? "wide" : ""}${hasMedia ? " has-media" : ""}" data-role="thumb" data-act="show" title="눌러서 이 장면 미리보기">
           <canvas class="thumb-canvas" width="${wide ? 320 : 112}" height="${wide ? 180 : 199}"></canvas>
-          <span class="thumb-upload" role="button" tabindex="0" data-act="pickmedia" aria-label="${uploadLabel}" title="${uploadLabel}">${uploadLabel}</span>
+          <button type="button" class="thumb-upload" data-act="pickmedia" aria-label="${uploadLabel}" title="${uploadLabel}">${uploadLabel}</button>
           <input type="file" accept="image/*,video/mp4,video/webm" hidden data-act="media">
           ${hasMedia ? `<button type="button" class="thumb-remove" data-act="clearmedia" title="사진·영상 지우기" aria-label="사진·영상 지우기">지우기</button>` : ""}
         </div>

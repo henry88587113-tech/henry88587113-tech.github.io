@@ -257,6 +257,7 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border:0;border-radiu
   position:absolute;inset:auto 5px 5px 5px;font-size:10.5px;padding:5px 6px;
   border-radius:7px;background:rgba(8,10,17,.78);border:1px solid var(--line-strong);
   color:#dfe4f2;text-align:center;cursor:pointer;backdrop-filter:blur(4px);
+  line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit;
 }
 .thumb-upload:hover{background:rgba(124,92,255,.55)}
 .scene-fields{display:flex;flex-direction:column;gap:8px;min-width:0}
