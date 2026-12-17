@@ -271,11 +271,17 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
     drewImage = drawImageBg(ctx, W, H, scene.img, localT, dur);
     if (!drewImage) {
       const bg = getStaticBg(W, H, scene, p, light);
+      const prev = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;   // 반 해상도 배경 확대 (훨씬 빠름)
       ctx.drawImage(bg, 0, 0, W, H);
+      ctx.imageSmoothingEnabled = prev;
     }
   } else {
     const bg = getStaticBg(W, H, scene, p, light);
+    const prev = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(bg, 0, 0, W, H);
+    ctx.imageSmoothingEnabled = prev;
   }
 
   // 사진 위 스크림

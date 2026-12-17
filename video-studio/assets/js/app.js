@@ -1,8 +1,8 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=8";
-import { buildBgmBuffer } from "./bgm.js?v=8";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=8";
-import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=8";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=9";
+import { buildBgmBuffer } from "./bgm.js?v=9";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=9";
+import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=9";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -156,6 +156,12 @@ function setRatio(ratio, { silent } = {}) {
   setupCanvasCanvasElement();
   updateAll();
   if (!silent) saveProject();
+}
+
+function canvasCtx() {
+  const c = $("#canvas");
+  if (!c.__ctx) c.__ctx = c.getContext("2d", { alpha: false });
+  return c.__ctx;
 }
 
 function setupCanvasCanvasElement() {
@@ -602,7 +608,7 @@ function scheduleRedraw() {
 
 function drawPreview() {
   const c = $("#canvas");
-  const ctx = c.getContext("2d");
+  const ctx = canvasCtx();
   const tl = computeTimeline(state.scenes);
   const t = state.scenes.length ? Math.min(tl.total - 0.01, LEAD_IN + 0.62) : 0;
   drawFrame(ctx, c.width, c.height, state.scenes, t, tl, { brandTag: state.brandTag });
@@ -734,7 +740,7 @@ async function runTimeline({ mode, onProgress }) {
   setupCanvasCanvasElement();
   const c = $("#canvas");
   const W = c.width, H = c.height;
-  const ctx = c.getContext("2d");
+  const ctx = canvasCtx();
 
   drawFrame(ctx, W, H, scenes, LEAD_IN + 0.02, tl, { brandTag: state.brandTag });
 
