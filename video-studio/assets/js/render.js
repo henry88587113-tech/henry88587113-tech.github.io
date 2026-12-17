@@ -286,12 +286,13 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
 
   // 사진 위 스크림
   if (scene.kind === "image" && drewImage) {
-    const sc = ctx.createLinearGradient(0, H * 0.35, 0, H);
+    const sc = ctx.createLinearGradient(0, H * 0.18, 0, H);
     sc.addColorStop(0, "rgba(0,0,0,0)");
-    sc.addColorStop(0.55, "rgba(0,0,0,0.55)");
-    sc.addColorStop(1, "rgba(0,0,0,0.9)");
+    sc.addColorStop(0.42, "rgba(0,0,0,0.30)");
+    sc.addColorStop(0.68, "rgba(0,0,0,0.66)");
+    sc.addColorStop(1, "rgba(0,0,0,0.94)");
     ctx.fillStyle = sc;
-    ctx.fillRect(0, H * 0.35, W, H * 0.65);
+    ctx.fillRect(0, H * 0.18, W, H * 0.82);
 
     const top = ctx.createLinearGradient(0, 0, 0, H * 0.22);
     top.addColorStop(0, "rgba(0,0,0,0.45)");
@@ -379,8 +380,8 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
   if (titleBlock) {
     // 그림자로 가독성 보강
     ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,0.35)";
-    ctx.shadowBlur = base * 0.02;
+    ctx.shadowColor = scene.kind === "image" ? "rgba(0,0,0,0.62)" : "rgba(0,0,0,0.35)";
+    ctx.shadowBlur = base * (scene.kind === "image" ? 0.03 : 0.02);
     ctx.shadowOffsetY = base * 0.004;
     drawLines(titleBlock, textFg, 900);
     ctx.restore();

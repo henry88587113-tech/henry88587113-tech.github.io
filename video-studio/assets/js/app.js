@@ -1,8 +1,8 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=11";
-import { buildBgmBuffer } from "./bgm.js?v=11";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=11";
-import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=11";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=12";
+import { buildBgmBuffer } from "./bgm.js?v=12";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=12";
+import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=12";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
