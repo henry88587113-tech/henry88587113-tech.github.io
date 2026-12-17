@@ -1,8 +1,8 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=14";
-import { buildBgmBuffer } from "./bgm.js?v=14";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=14";
-import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=14";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=15";
+import { buildBgmBuffer } from "./bgm.js?v=15";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=15";
+import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=15";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -992,6 +992,7 @@ function showResult(blob) {
 
   const v = $("#result-video");
   v.src = url;
+  v.onloadedmetadata = () => { try { v.currentTime = Math.min(0.6, (v.duration || 1) * 0.05); } catch (_) {} };
   const a = $("#btn-download");
   a.href = url;
   a.download = name;
