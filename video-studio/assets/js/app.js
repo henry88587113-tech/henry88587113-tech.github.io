@@ -244,9 +244,8 @@ function renderSceneList() {
       <div class="scene-body">
         <div class="thumb ${wide ? "wide" : ""}${hasMedia ? " has-media" : ""}" data-role="thumb" data-act="show" title="눌러서 이 장면 미리보기">
           <canvas class="thumb-canvas" width="${wide ? 320 : 112}" height="${wide ? 180 : 199}"></canvas>
-          <label class="thumb-upload" role="button" tabindex="0" aria-label="${uploadLabel}" title="${uploadLabel}">${uploadLabel}
-            <input type="file" accept="image/*,video/mp4,video/webm" hidden data-act="media">
-          </label>
+          <span class="thumb-upload" role="button" tabindex="0" data-act="pickmedia" aria-label="${uploadLabel}" title="${uploadLabel}">${uploadLabel}</span>
+          <input type="file" accept="image/*,video/mp4,video/webm" hidden data-act="media">
           ${hasMedia ? `<button type="button" class="thumb-remove" data-act="clearmedia" title="사진·영상 지우기" aria-label="사진·영상 지우기">지우기</button>` : ""}
         </div>
         <div class="scene-fields">
@@ -532,11 +531,22 @@ function bindEvents() {
       listenScene(i);
     } else if (act === "clearmedia") {
       removeSceneMedia(i);
+    } else if (act === "pickmedia") {
+      // 숨겨진 파일 선택창을 엽니다(사진·동영상 공용).
+      const inp = card.querySelector('input[data-act="media"]');
+      if (inp) inp.click();
     } else if (act === "show") {
       if (e.target.closest(".thumb-upload, .thumb-remove, input")) return;
       previewScene = i;
       drawPreview();
       $("#preview-title").textContent = `미리보기 · ${i + 1}번 장면`;
+    }
+  });
+  list.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target && e.target.dataset && e.target.dataset.act === "pickmedia") {
+      e.preventDefault();
+      const inp = e.target.closest(".scene")?.querySelector('input[data-act="media"]');
+      if (inp) inp.click();
     }
   });
 }
