@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>영상 스튜디오 · 0원 무제한 자동 영상 제작</title>
+<meta name="description" content="사진과 대본만 넣으면 성우 음성·자막·음악까지 자동으로 붙는 무료 영상 제작 스튜디오. 서버비 0원, 사용 횟수 무제한." />
+<meta name="theme-color" content="#0A0C12" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%236C5CE7'/%3E%3Cpath d='M40 32l26 18-26 18z' fill='white'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z" stroke="currentColor" stroke-width="1.6"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>
+      </span>
+      <span class="brand-text">
+        <strong>영상 스튜디오</strong>
+        <em>0원 · 무제한</em>
+      </span>
+    </div>
+    <div class="topbar-actions">
+      <button class="chip" id="btn-help" type="button">사용법</button>
+      <button class="chip" id="btn-new" type="button">새로 시작</button>
+    </div>
+  </div>
+</header>
+
+<nav class="stepper" aria-label="진행 단계">
+  <ol>
+    <li data-step-tab="1" class="is-active"><button type="button"><span class="num">1</span><span class="lbl">비율·언어</span></button></li>
+    <li data-step-tab="2"><button type="button"><span class="num">2</span><span class="lbl">장면·사진·대본</span></button></li>
+    <li data-step-tab="3"><button type="button"><span class="num">3</span><span class="lbl">미리보기·영상 만들기</span></button></li>
+  </ol>
+</nav>
+
+<main class="layout">
+  <!-- ===================== 편집 패널 ===================== -->
+  <section class="panel" id="panel">
+
+    <!-- STEP 1 -->
+    <div class="step" data-step="1">
+      <div class="card">
+        <div class="card-head">
+          <h2>1. 어떤 화면으로 만들까요?</h2>
+          <p>세로형은 쇼츠·틱톡·릴스, 가로형은 유튜브·제안서에 씁니다.</p>
+        </div>
+        <div class="ratio-grid">
+          <button class="ratio-btn is-active" type="button" data-ratio="9:16">
+            <span class="ratio-shape vertical"></span>
+            <span class="ratio-title">세로형 9:16</span>
+            <span class="ratio-sub">1080 × 1920<br>쇼츠 · 틱톡 · 릴스</span>
+          </button>
+          <button class="ratio-btn" type="button" data-ratio="16:9">
+            <span class="ratio-shape horizontal"></span>
+            <span class="ratio-title">가로형 16:9</span>
+            <span class="ratio-sub">1920 × 1080<br>유튜브 · 제안서</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>목소리 언어</h2>
+          <p>무료 성우 서버로 6개국어 음성을 만듭니다. 장면마다 언어를 바꿀 수도 있습니다.</p>
+        </div>
+        <div class="lang-grid" id="lang-grid"></div>
+        <div class="field-row">
+          <label class="field">
+            <span>성우</span>
+            <select id="voice-select"></select>
+          </label>
+          <label class="field">
+            <span>말하기 속도</span>
+            <select id="rate-select">
+              <option value="-20%">느리게 (-20%)</option>
+              <option value="-10%">조금 느리게 (-10%)</option>
+              <option value="+0%" selected>보통</option>
+              <option value="+10%">조금 빠르게 (+10%)</option>
+              <option value="+20%">빠르게 (+20%)</option>
+            </select>
+          </label>
+        </div>
+        <button class="btn ghost small" id="btn-voice-test" type="button">이 목소리 미리 들어보기</button>
+        <p class="hint" id="voice-test-msg"></p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>빠른 프리셋</h2>
+          <p>대본과 장면이 미리 채워집니다. 그대로 만들거나, 문구만 고치면 됩니다.</p>
+        </div>
+        <div class="preset-grid" id="preset-grid"></div>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="step" data-step="2" hidden>
+      <div class="card">
+        <div class="card-head">
+          <h2>2. 장면을 채워 주세요</h2>
+          <p>사진은 여러 장을 한 번에 올리면 장면으로 자동으로 나뉩니다. 대본을 넣으면 그 길이에 맞춰 장면 길이가 자동으로 정해집니다.</p>
+        </div>
+        <div class="row-actions">
+          <label class="btn primary small upload-btn">
+            <input type="file" id="file-input" accept="image/*" multiple hidden>
+            사진 여러 장 한 번에 올리기
+          </label>
+          <button class="btn ghost small" id="btn-add-card" type="button">타이틀 카드 장면 추가</button>
+          <button class="btn ghost small" id="btn-add-image" type="button">빈 사진 장면 추가</button>
+        </div>
+      </div>
+
+      <div id="scene-list" class="scene-list"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>배경음악</h2>
+          <p>저작권 걱정 없는 음악을 기기 안에서 직접 만들어 씁니다. 목소리가 나올 때는 자동으로 작아집니다.</p>
+        </div>
+        <div class="field-row">
+          <label class="field">
+            <span>음악</span>
+            <select id="bgm-select">
+              <option value="upbeat">경쾌한 비트</option>
+              <option value="bright">밝은 피아노</option>
+              <option value="calm">차분한 패드</option>
+              <option value="none">사용 안 함</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>음량 <b id="bgm-vol-label">14%</b></span>
+            <input type="range" id="bgm-volume" min="0" max="60" value="14" step="1">
+          </label>
+        </div>
+        <p class="hint">음량은 목소리보다 작게 두는 것이 좋습니다. 10~20%를 추천합니다.</p>
+      </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="step" data-step="3" hidden>
+      <div class="card">
+        <div class="card-head">
+          <h2>3. 미리보기 → 영상 만들기</h2>
+          <p>영상은 사용 중인 기기(브라우저) 안에서 만들어집니다. 서버로 올라가지 않고, 횟수 제한도 없습니다.</p>
+        </div>
+
+        <div class="summary" id="summary"></div>
+
+        <div class="quality-row">
+          <span class="label">화질</span>
+          <div class="segmented" id="quality-seg">
+            <button type="button" data-quality="1080" class="is-active">고화질 1080</button>
+            <button type="button" data-quality="720">빠르게 720</button>
+          </div>
+          <span class="fmt-badge" id="fmt-badge">확인 중…</span>
+        </div>
+
+        <div class="render-actions">
+          <button class="btn ghost" id="btn-preview" type="button">미리보기 재생</button>
+          <button class="btn primary big" id="btn-render" type="button">영상 만들기</button>
+          <button class="btn danger" id="btn-stop" type="button" hidden>중지</button>
+        </div>
+
+        <div class="progress-wrap" id="progress-wrap" hidden>
+          <div class="progress"><span id="progress-bar"></span></div>
+          <div class="progress-meta">
+            <span id="progress-text">준비 중…</span>
+            <span id="progress-time"></span>
+          </div>
+        </div>
+        <p class="hint" id="render-hint">영상 길이만큼 실제로 재생하며 만듭니다. 20초 영상은 약 20초 걸립니다. 만드는 동안 이 화면을 닫지 마세요.</p>
+      </div>
+
+      <div class="card result-card" id="result-card" hidden>
+        <div class="card-head">
+          <h2>완성!</h2>
+          <p id="result-desc"></p>
+        </div>
+        <video id="result-video" controls playsinline></video>
+        <div class="row-actions">
+          <a class="btn primary" id="btn-download" download>영상 저장</a>
+          <button class="btn ghost small" id="btn-again" type="button">다시 만들기</button>
+        </div>
+        <p class="hint" id="result-note"></p>
+      </div>
+    </div>
+
+    <div class="step-nav">
+      <button class="btn ghost" id="btn-prev" type="button">← 이전</button>
+      <button class="btn primary" id="btn-next" type="button">다음 →</button>
+    </div>
+  </section>
+
+  <!-- ===================== 미리보기 패널 ===================== -->
+  <aside class="side">
+    <div class="preview-card">
+      <div class="preview-head">
+        <span class="dot-live" id="live-dot"></span>
+        <strong id="preview-title">미리보기</strong>
+        <span class="preview-size" id="preview-size">1080×1920</span>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="canvas" width="1080" height="1920"></canvas>
+        <div class="stage-empty" id="stage-empty">
+          <p>프리셋을 고르거나 사진을 올리면<br>여기에 바로 나타납니다.</p>
+        </div>
+      </div>
+      <div class="preview-foot">
+        <button class="mini-btn" id="btn-play-inline" type="button" title="미리보기 재생">▶ 미리보기</button>
+        <span id="preview-meta">장면 0개 · 0.0초</span>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<!-- 사용법 모달 -->
+<div class="modal" id="help-modal" hidden>
+  <div class="modal-box">
+    <button class="modal-close" id="btn-help-close" type="button" aria-label="닫기">✕</button>
+    <h2>이렇게 쓰면 됩니다</h2>
+    <ol class="howto">
+      <li><b>1단계</b> — 세로(쇼츠)·가로(유튜브) 중 고르고, 목소리 언어를 정합니다.</li>
+      <li><b>2단계</b> — 프리셋을 고르거나 사진을 올립니다. 장면마다 제목·본문·대본을 고칩니다.</li>
+      <li><b>3단계</b> — 미리보기로 확인하고 <b>영상 만들기</b>를 누른 뒤 <b>영상 저장</b>을 누릅니다.</li>
+    </ol>
+    <h3>알아 두면 좋아요</h3>
+    <ul class="howto">
+      <li>대본을 넣으면 성우 음성 길이에 맞춰 장면 길이가 자동으로 늘어납니다.</li>
+      <li>영상은 기기 안에서 만들어집니다. 서버비가 없어 횟수 제한이 없습니다.</li>
+      <li>만드는 시간은 영상 길이와 거의 같습니다(20초 영상 ≈ 20초).</li>
+      <li>저장한 파일은 유튜브·틱톡·인스타그램에 그대로 올릴 수 있습니다.</li>
+      <li><a href="selftest.html" target="_blank" rel="noopener">기기 점검 페이지</a>에서 목소리·영상 저장 기능을 확인할 수 있습니다.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

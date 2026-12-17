@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>기기 점검 · 영상 스튜디오</title>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;background:#080a11;color:#eef1f8;font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:20px;line-height:1.6}
+  h1{font-size:19px;margin:0 0 4px}
+  p.lead{margin:0 0 18px;color:#a4acc2;font-size:13px}
+  .row{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid rgba(255,255,255,.09);border-radius:10px;margin-bottom:8px;background:#12151f;font-size:13.5px}
+  .row .k{font-weight:700;min-width:110px}
+  .row .v{color:#a4acc2;word-break:break-all}
+  .ok{color:#3ddc97}.ng{color:#ff6b81}.wait{color:#ffd166}
+  button{background:linear-gradient(135deg,#7c5cff,#22d3ee);border:0;color:#fff;font-weight:700;padding:11px 18px;border-radius:10px;font-size:14px;cursor:pointer}
+  button:disabled{opacity:.5}
+  pre{background:#0d1019;border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:12px;font-size:11.5px;overflow:auto;max-height:340px}
+  #summary{font-size:15px;font-weight:800;margin:14px 0}
+</style>
+</head>
+<body>
+<h1>기기 점검</h1>
+<p class="lead">목소리(6개국어), 배경음악, 영상 저장 기능이 이 기기에서 되는지 확인합니다.</p>
+<button id="run">점검 시작</button>
+<div id="summary"></div>
+<div id="rows"></div>
+<pre id="json"></pre>
+
+<script type="module">
+import { LANGS, synthesize } from "./assets/js/tts.js";
+import { buildBgmBuffer } from "./assets/js/bgm.js";
+
+const rows = document.getElementById("rows");
+const summary = document.getElementById("summary");
+const json = document.getElementById("json");
+const results = { tts: {}, media: {}, bgm: null, record: null, done: false, ua: navigator.userAgent };
+window.__selftest = results;
+
+function addRow(key, label, state, detail) {
+  let el = document.getElementById("row-" + key.replace(/[^a-z0-9]/gi, ""));
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "row";
+    el.id = "row-" + key.replace(/[^a-z0-9]/gi, "");
+    el.innerHTML = '<span class="k"></span><span class="v"></span>';
+    el.querySelector(".k").textContent = label;
+    rows.appendChild(el);
+  }
+  const v = el.querySelector(".v");
+  v.className = "v " + state;
+  v.textContent = detail;
+}
+
+const SAMPLES = {
+  ko: "안녕하세요. 영상 스튜디오 점검입니다.",
+  en: "Hello, this is the video studio check.",
+  ja: "こんにちは。ビデオスタジオの点検です。",
+  vi: "Xin chào, đây là bài kiểm tra phòng thu video.",
+  id: "Halo, ini adalah pemeriksaan studio video.",
+  zh: "你好，这是视频工作室的检查。",
+};
+
+const MIMES = [
+  "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+  "video/mp4",
+  "video/webm;codecs=vp9,opus",
+  "video/webm",
+];
+
+async function runTest() {
+  document.getElementById("run").disabled = true;
+  rows.innerHTML = "";
+  summary.textContent = "점검 중…";
+
+  const ac = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
+  if (ac.state === "suspended") { try { await ac.resume(); } catch (_) {} }
+
+  // 1) 6개국어 음성
+  for (const lang of LANGS) {
+    const voice = lang.voices[0].id;
+    addRow(lang.id, lang.name, "wait", "음성 만드는 중…");
+    try {
+      const buf = await synthesize(SAMPLES[lang.id], { voice, rate: "+0%", audioCtx: ac });
+      const dur = buf ? buf.duration : 0;
+      results.tts[lang.id] = { ok: dur > 0.5, voice, duration: Number(dur.toFixed(2)) };
+      addRow(lang.id, lang.name, dur > 0.5 ? "ok" : "ng",
+        dur > 0.5 ? "성공 · " + dur.toFixed(2) + "초 · " + voice : "실패 (길이 0)");
+    } catch (e) {
+      results.tts[lang.id] = { ok: false, voice, error: String((e && e.message) || e) };
+      addRow(lang.id, lang.name, "ng", "실패 · " + ((e && e.message) || e));
+    }
+  }
+
+  // 2) 배경음악 합성
+  try {
+    const b = await buildBgmBuffer("upbeat", ac.sampleRate);
+    results.bgm = { ok: !!b && b.duration > 1, duration: b ? Number(b.duration.toFixed(2)) : 0 };
+    addRow("bgm", "배경음악", results.bgm.ok ? "ok" : "ng",
+      results.bgm.ok ? "성공 · " + results.bgm.duration + "초 루프" : "실패");
+  } catch (e) {
+    results.bgm = { ok: false, error: String((e && e.message) || e) };
+    addRow("bgm", "배경음악", "ng", "실패 · " + ((e && e.message) || e));
+  }
+
+  // 3) 지원 포맷
+  MIMES.forEach((m) => {
+    let ok = false;
+    try { ok = !!(window.MediaRecorder && MediaRecorder.isTypeSupported(m)); } catch (_) { ok = false; }
+    results.media[m] = ok;
+    addRow("m" + m, m.split(";")[0] + " ", ok ? "ok" : "ng", ok ? "지원" : "미지원");
+  });
+
+  // 4) 짧은 녹화 테스트
+  const canvas = document.createElement("canvas");
+  canvas.width = 640;
+  canvas.height = 360;
+  const ctx = canvas.getContext("2d");
+
+  try {
+    const dest = ac.createMediaStreamDestination();
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    g.gain.value = 0.05;
+    osc.connect(g);
+    g.connect(dest);
+    const stream = canvas.captureStream(30);
+    const mixed = new MediaStream([...stream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    const mime = MIMES.find((m) => results.media[m]) || "";
+    const rec = new MediaRecorder(mixed, mime ? { mimeType: mime, videoBitsPerSecond: 2000000 } : {});
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    osc.start();
+    rec.start(200);
+    const t0 = performance.now();
+    const loop = () => {
+      const el = (performance.now() - t0) / 1000;
+      ctx.fillStyle = "#123";
+      ctx.fillRect(0, 0, 640, 360);
+      ctx.fillStyle = "#fff";
+      ctx.font = "700 40px sans-serif";
+      ctx.fillText("t=" + el.toFixed(2), 40, 200);
+      if (el < 2.5) requestAnimationFrame(loop);
+    };
+    loop();
+    await new Promise((r) => setTimeout(r, 2700));
+    const stopped = new Promise((r) => { rec.onstop = r; });
+    rec.stop();
+    await stopped;
+    osc.stop();
+    const blob = new Blob(chunks, { type: ((rec.mimeType || "").split(";")[0]) || "video/webm" });
+    results.record = { ok: blob.size > 10000, size: blob.size, mime: rec.mimeType };
+    addRow("rec", "녹화 테스트", blob.size > 10000 ? "ok" : "ng",
+      (blob.size / 1024).toFixed(0) + "KB · " + (rec.mimeType || "?"));
+  } catch (e) {
+    results.record = { ok: false, error: String((e && e.message) || e) };
+    addRow("rec", "녹화 테스트", "ng", "실패 · " + ((e && e.message) || e));
+  }
+
+  const ttsOk = Object.values(results.tts).filter((x) => x.ok).length;
+  const allOk = ttsOk === LANGS.length && results.bgm && results.bgm.ok && results.record && results.record.ok;
+  results.done = true;
+  results.summary = { ttsOk, ttsTotal: LANGS.length, allOk };
+  summary.textContent = allOk
+    ? "모두 정상입니다 (" + ttsOk + "/" + LANGS.length + "개국어 + 녹화 성공)"
+    : "확인이 필요합니다 (" + ttsOk + "/" + LANGS.length + "개국어)";
+  summary.className = allOk ? "ok" : "ng";
+  json.textContent = JSON.stringify(results, null, 2);
+  document.getElementById("run").disabled = false;
+}
+
+document.getElementById("run").addEventListener("click", runTest);
+</script>
+</body>
+</html>
