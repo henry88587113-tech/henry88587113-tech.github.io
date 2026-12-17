@@ -133,7 +133,33 @@ function activeChunk(chunks, p) {
   return p > 0.99 ? chunks[chunks.length - 1] : chunks[0];
 }
 
-/* ---------------- 배경 ---------------- */
+/* ---------------- 배경 (캐시) ---------------- */
+const bgCache = new Map();
+const BG_CACHE_MAX = 14;
+
+function bgKey(W, H, scene) {
+  return [W, H, scene.id || "", scene.kind, String(scene.bg), scene.imageSrc ? scene.imageSrc.length + ":" + (scene.img ? scene.img.naturalWidth : 0) : ""].join("|");
+}
+
+function getStaticBg(W, H, scene, p, light) {
+  const key = bgKey(W, H, scene);
+  const hit = bgCache.get(key);
+  if (hit) return hit;
+  // 절반 해상도로 한 번만 그려 두고, 매 프레임은 확대해서 붙입니다 (훨씬 빠름)
+  const scale = 0.5;
+  const c = document.createElement("canvas");
+  c.width = Math.max(2, Math.round(W * scale));
+  c.height = Math.max(2, Math.round(H * scale));
+  const cx = c.getContext("2d");
+  drawCardBg(cx, c.width, c.height, p, 0, light);
+  if (bgCache.size > BG_CACHE_MAX) {
+    const first = bgCache.keys().next().value;
+    bgCache.delete(first);
+  }
+  bgCache.set(key, c);
+  return c;
+}
+
 function drawCardBg(ctx, W, H, p, localT, light) {
   const g = ctx.createLinearGradient(0, 0, W * 0.75, H);
   g.addColorStop(0, p.from);
@@ -243,9 +269,13 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
     ctx.fillStyle = "#05070d";
     ctx.fillRect(0, 0, W, H);
     drewImage = drawImageBg(ctx, W, H, scene.img, localT, dur);
-    if (!drewImage) drawCardBg(ctx, W, H, p, localT, light);
+    if (!drewImage) {
+      const bg = getStaticBg(W, H, scene, p, light);
+      ctx.drawImage(bg, 0, 0, W, H);
+    }
   } else {
-    drawCardBg(ctx, W, H, p, localT, light);
+    const bg = getStaticBg(W, H, scene, p, light);
+    ctx.drawImage(bg, 0, 0, W, H);
   }
 
   // 사진 위 스크림
