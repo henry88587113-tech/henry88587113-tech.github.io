@@ -634,7 +634,9 @@ function pickMime() {
   if (typeof MediaRecorder === "undefined") return "";
   const list = [
     "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+    "video/mp4;codecs=avc1.4d0028,mp4a.40.2",
     "video/mp4;codecs=avc1,mp4a.40.2",
+    "video/mp4;codecs=avc1",
     "video/mp4",
     "video/webm;codecs=vp9,opus",
     "video/webm;codecs=vp8,opus",
@@ -646,14 +648,30 @@ function pickMime() {
   return "";
 }
 
+// 실제로 어떤 형식이 나오는지(브라우저가 몰래 다른 코덱을 고르기도 함)
+function formatInfo(actualMime) {
+  const m = String(actualMime || pickMime() || "");
+  const isMp4 = m.includes("mp4");
+  const aac = /mp4a\.40/.test(m);
+  const opus = /opus/i.test(m);
+  return { mime: m, isMp4, aac, opus, ext: isMp4 ? "mp4" : "webm" };
+}
+
 function detectFormat() {
   const badge = $("#fmt-badge");
   const m = pickMime();
   if (!m) { badge.textContent = "이 브라우저는 영상 저장 미지원"; badge.className = "fmt-badge"; return; }
-  const mp4 = m.includes("mp4");
-  state.resultExt = mp4 ? "mp4" : "webm";
-  badge.textContent = mp4 ? "MP4 저장 가능" : "WebM 저장 (MP4 아님)";
-  badge.className = "fmt-badge" + (mp4 ? " mp4" : "");
+  const info = formatInfo(m);
+  state.resultExt = info.ext;
+  if (info.isMp4 && info.aac) { badge.textContent = "MP4 · H.264/AAC"; badge.className = "fmt-badge mp4"; }
+  else if (info.isMp4) { badge.textContent = "MP4 · H.264"; badge.className = "fmt-badge mp4"; }
+  else { badge.textContent = "WebM 저장"; badge.className = "fmt-badge"; }
+  const hint = $("#render-hint");
+  if (hint) {
+    hint.textContent = info.isMp4
+      ? "영상 길이만큼 실제로 재생하며 만듭니다. 20초 영상은 약 20초 걸립니다. 만드는 동안 이 화면을 닫지 마세요."
+      : "이 브라우저는 WebM으로 저장됩니다(유튜브 업로드 가능). 틱톡·인스타용 MP4는 크롬 최신 버전이나 엣지에서 저장하세요.";
+  }
 }
 
 async function getBgmBuffer(sampleRate) {
@@ -890,8 +908,9 @@ function showResult(blob) {
   const url = URL.createObjectURL(blob);
   state.resultURL = url;
 
-  const isMp4 = blob.type.includes("mp4");
-  const ext = isMp4 ? "mp4" : "webm";
+  const info = formatInfo(blob.type);
+  const isMp4 = info.isMp4;
+  const ext = info.ext;
   const name = (state.brandName || "영상") + "_" + RATIOS[state.ratio].file + "_" + stamp() + "." + ext;
 
   const v = $("#result-video");
@@ -901,11 +920,14 @@ function showResult(blob) {
   a.download = name;
 
   const mb = blob.size / (1024 * 1024);
+  const codecTxt = isMp4 ? (info.aac ? "H.264 + AAC" : "H.264") : (info.opus ? "VP9/VP8 + Opus" : "WebM");
   $("#result-desc").textContent =
-    `${isMp4 ? "MP4" : "WebM"} · ${mb.toFixed(1)}MB · ${RATIOS[state.ratio].label} · ${state.quality}p 설정`;
-  $("#result-note").textContent = isMp4
-    ? "유튜브·틱톡·인스타그램에 그대로 올릴 수 있습니다."
-    : "WebM 파일입니다. 유튜브에는 바로 올릴 수 있고, 틱톡·인스타는 MP4를 요구할 수 있습니다. 크롬 최신 버전에서는 MP4로 저장됩니다.";
+    `${isMp4 ? "MP4" : "WebM"} (${codecTxt}) · ${mb.toFixed(1)}MB · ${RATIOS[state.ratio].label} · ${state.quality}p 설정`;
+  $("#result-note").textContent = !isMp4
+    ? "WebM 파일입니다. 유튜브에는 바로 올릴 수 있습니다. 틱톡·인스타그램은 MP4를 요구하니, 휴대폰이나 엣지 브라우저에서 다시 만들면 MP4로 저장됩니다."
+    : (info.aac
+      ? "유튜브·틱톡·인스타그램에 그대로 올릴 수 있는 형식입니다."
+      : "MP4 파일입니다. 유튜브에는 그대로 올릴 수 있습니다. 틱톡·인스타그램은 AAC 오디오를 요구하므로, 그쪽에 올릴 때는 휴대폰이나 엣지 브라우저에서 만드는 편이 안전합니다.");
   $("#result-card").hidden = false;
   $("#result-card").scrollIntoView({ behavior: "smooth", block: "start" });
   toast("영상이 완성됐습니다! 아래에서 저장하세요", "ok");
