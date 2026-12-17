@@ -242,8 +242,10 @@ function renderSceneList() {
         </span>
       </div>
       <div class="scene-body">
-        <div class="thumb ${wide ? "wide" : ""}${hasMedia ? " has-media" : ""}" data-role="thumb" data-act="show" title="눌러서 이 장면 미리보기">
-          <canvas class="thumb-canvas" width="${wide ? 320 : 112}" height="${wide ? 180 : 199}"></canvas>
+        <div class="thumb ${wide ? "wide" : ""}${hasMedia ? " has-media" : ""}" data-role="thumb">
+          <div class="thumb-view" data-act="show" title="눌러서 이 장면 미리보기" role="button" tabindex="0" aria-label="${i + 1}번 장면 미리보기">
+            <canvas class="thumb-canvas" width="${wide ? 320 : 112}" height="${wide ? 180 : 199}"></canvas>
+          </div>
           <button type="button" class="thumb-upload" data-act="pickmedia" aria-label="${uploadLabel}" title="${uploadLabel}">${uploadLabel}</button>
           <input type="file" accept="image/*,video/mp4,video/webm" hidden data-act="media">
           ${hasMedia ? `<button type="button" class="thumb-remove" data-act="clearmedia" title="사진·영상 지우기" aria-label="사진·영상 지우기">지우기</button>` : ""}
@@ -317,6 +319,7 @@ function updateSceneCard(i) {
     vs.className = "voice-state wait";
   }
   const thumb = el.querySelector('[data-role="thumb"]');
+  const view = thumb.querySelector(".thumb-view") || thumb;
   const canvas = el.querySelector("canvas");
   const oldImg = thumb.querySelector("img.scene-img");
   const oldVid = thumb.querySelector("video.scene-img");
@@ -327,7 +330,7 @@ function updateSceneCard(i) {
     if (!imgEl) {
       imgEl = document.createElement("img");
       imgEl.className = "scene-img";
-      thumb.prepend(imgEl);
+      view.prepend(imgEl);
     }
     if (imgEl.getAttribute("src") !== s.imageSrc) imgEl.src = s.imageSrc;
   } else if (s.kind === "video" && s.videoSrc) {
@@ -347,7 +350,7 @@ function updateSceneCard(i) {
       vEl.addEventListener("loadedmetadata", () => {
         try { vEl.currentTime = Math.min(0.15, (vEl.duration || 1) * 0.1); } catch (_) {}
       }, { once: true });
-      thumb.prepend(vEl);
+      view.prepend(vEl);
     }
   } else {
     if (oldImg) oldImg.remove();
