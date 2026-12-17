@@ -7,7 +7,7 @@
 <meta name="description" content="사진과 대본만 넣으면 성우 음성·자막·음악까지 자동으로 붙는 무료 영상 제작 스튜디오. 서버비 0원, 사용 횟수 무제한." />
 <meta name="theme-color" content="#0A0C12" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%236C5CE7'/%3E%3Cpath d='M40 32l26 18-26 18z' fill='white'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="assets/css/style.css?v=17" />
+<link rel="stylesheet" href="assets/css/style.css?v=18" />
 </head>
 <body>
 <header class="topbar">
@@ -42,6 +42,24 @@
 
     <!-- STEP 1 -->
     <div class="step" data-step="1">
+      <div class="card ai-card">
+        <div class="card-head">
+          <h2>✨ 한 줄 명령어로 자동 만들기 <span class="ai-free">무료 AI</span></h2>
+          <p>무엇을 홍보할지 한 줄로 적으면 무료 AI가 4~6개 장면의 제목·대본·배경·음악을 기획하고, 선택한 언어의 성우 음성까지 한 번에 만듭니다.</p>
+        </div>
+        <div class="ai-row">
+          <input type="text" id="ai-command" maxlength="200" placeholder="예) 코리언클릭 무료 한국어 수업 홍보 30초 쇼츠 만들어줘" autocomplete="off" />
+          <button class="btn primary big" id="btn-ai-create" type="button">AI로 자동 제작</button>
+        </div>
+        <div class="ai-chips" id="ai-chips">
+          <button type="button" class="ai-chip" data-prompt="코리언클릭 무료 한국어 수업 홍보 30초 쇼츠 만들어줘">코리언클릭 수업 홍보 쇼츠</button>
+          <button type="button" class="ai-chip" data-prompt="배틀링고 3:3 방탈출 대회 하이라이트">배틀링고 3:3 대회 하이라이트</button>
+          <button type="button" class="ai-chip" data-prompt="영고 AI 원어민 영어회화 30초 홍보">영고 영어회화 홍보</button>
+          <button type="button" class="ai-chip" data-prompt="플레이온 학원 관리 시스템을 원장님께 소개">플레이온 원장님 소개</button>
+        </div>
+        <p class="hint" id="ai-status">AI가 장면과 성우 음성을 모두 준비하면 3단계에서 바로 미리보기·영상 저장이 가능합니다.</p>
+      </div>
+
       <div class="card">
         <div class="card-head">
           <h2>1. 어떤 화면으로 만들까요?</h2>
@@ -101,12 +119,12 @@
       <div class="card">
         <div class="card-head">
           <h2>2. 장면을 채워 주세요</h2>
-          <p>사진은 여러 장을 한 번에 올리면 장면으로 자동으로 나뉩니다. 대본을 넣으면 그 길이에 맞춰 장면 길이가 자동으로 정해집니다.</p>
+          <p>사진·동영상(MP4·WebM)은 여러 개를 한 번에 올리면 장면으로 자동으로 나뉩니다. 동영상 클립이 있으면 장면에 바로 넣을 수 있고, 대본을 넣으면 그 길이에 맞춰 장면 길이가 자동으로 정해집니다.</p>
         </div>
         <div class="row-actions">
           <label class="btn primary small upload-btn">
-            <input type="file" id="file-input" accept="image/*" multiple hidden>
-            사진 여러 장 한 번에 올리기
+            <input type="file" id="file-input" accept="image/*,video/mp4,video/webm" multiple hidden>
+            사진 · 동영상 한 번에 올리기
           </label>
           <button class="btn ghost small" id="btn-add-card" type="button">타이틀 카드 장면 추가</button>
           <button class="btn ghost small" id="btn-add-image" type="button">빈 사진 장면 추가</button>
@@ -156,6 +174,18 @@
             <button type="button" data-quality="720">빠르게 720</button>
           </div>
           <span class="fmt-badge" id="fmt-badge">확인 중…</span>
+        </div>
+        <div class="quality-row">
+          <label class="field inline">
+            <span>장면 전환</span>
+            <select id="transition-select">
+              <option value="fade">부드러운 페이드</option>
+              <option value="slide">슬라이드</option>
+              <option value="zoom">줌인</option>
+              <option value="cut">바로 컷</option>
+            </select>
+          </label>
+          <p class="hint" style="margin-top:0">장면이 바뀔 때의 전환 효과입니다. 영상 움직임이 더 살아납니다.</p>
         </div>
 
         <div class="render-actions">
@@ -223,12 +253,15 @@
     <h2>이렇게 쓰면 됩니다</h2>
     <ol class="howto">
       <li><b>1단계</b> — 세로(쇼츠)·가로(유튜브) 중 고르고, 목소리 언어를 정합니다.</li>
-      <li><b>2단계</b> — 프리셋을 고르거나 사진을 올립니다. 장면마다 제목·본문·대본을 고칩니다.</li>
+      <li><b>1단계 ✨</b> — 한 줄 명령어를 넣고 <b>AI로 자동 제작</b>을 누르면 무료 AI가 장면·대본·배경·음악을 짜고 성우 음성까지 만듭니다.</li>
+      <li><b>2단계</b> — 프리셋을 고르거나 사진·동영상(MP4·WebM)을 올립니다. 장면마다 제목·본문·대본을 고칩니다.</li>
       <li><b>3단계</b> — 미리보기로 확인하고 <b>영상 만들기</b>를 누른 뒤 <b>영상 저장</b>을 누릅니다.</li>
     </ol>
     <h3>알아 두면 좋아요</h3>
     <ul class="howto">
       <li>대본을 넣으면 성우 음성 길이에 맞춰 장면 길이가 자동으로 늘어납니다.</li>
+      <li>동영상 클립은 기본이 <b>무음</b>이라 성우 목소리와 겹치지 않습니다. 필요하면 장면 카드의 <b>원본 소리</b> 슬라이더로 켤 수 있습니다.</li>
+      <li>동영상 클립이 장면보다 짧으면 장면이 끝날 때까지 반복되고, 더 길면 클립 끝까지 장면이 이어집니다.</li>
       <li>영상은 기기 안에서 만들어집니다. 서버비가 없어 횟수 제한이 없습니다.</li>
       <li>만드는 시간은 영상 길이와 거의 같습니다(20초 영상 ≈ 20초).</li>
       <li>저장한 파일은 유튜브·틱톡·인스타그램에 그대로 올릴 수 있습니다.</li>
@@ -237,8 +270,10 @@
   </div>
 </div>
 
+<div class="video-pool" id="video-pool" aria-hidden="true"></div>
+
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="assets/js/app.js?v=17"></script>
+<script type="module" src="assets/js/app.js?v=18"></script>
 </body>
 </html>

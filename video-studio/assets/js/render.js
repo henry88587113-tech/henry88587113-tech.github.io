@@ -13,8 +13,13 @@ export function resolveBg(bg) {
 }
 
 export function sceneDuration(scene) {
-  if (scene.audioDur && scene.audioDur > 0.2) return Math.max(1.6, scene.audioDur + 0.62);
-  return Math.max(1.5, Number(scene.holdDur) || 3.0);
+  let base;
+  if (scene.audioDur && scene.audioDur > 0.2) base = Math.max(1.6, scene.audioDur + 0.62);
+  else base = Math.max(1.5, Number(scene.holdDur) || 3.0);
+  // 동영상 장면: 음성/기본 길이보다 클립이 길면 클립 끝까지 재생합니다.
+  // 클립이 더 짧으면 장면이 끝날 때까지 영상이 반복(loop)됩니다.
+  if (scene.kind === "video" && scene.videoDur > 0.2) base = Math.max(base, scene.videoDur);
+  return base;
 }
 
 export const LEAD_IN = 0.35;
@@ -219,6 +224,18 @@ function drawImageBg(ctx, W, H, img, localT, dur) {
   return true;
 }
 
+function drawVideoBg(ctx, W, H, video, fit) {
+  if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return false;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const cover = fit !== "contain";
+  const scale = cover ? Math.max(W / vw, H / vh) : Math.min(W / vw, H / vh);
+  const dw = vw * scale, dh = vh * scale;
+  const dx = (W - dw) / 2;
+  const dy = (H - dh) / 2;
+  ctx.drawImage(video, dx, dy, dw, dh);
+  return true;
+}
+
 function hexA(hex, a) {
   const h = String(hex || "#000000").replace("#", "");
   const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
@@ -227,8 +244,105 @@ function hexA(hex, a) {
   return `rgba(${r},${g},${b},${a})`;
 }
 
+/* ---------------- 장면 전환용 오프스크린 ---------------- */
+const xfBuf = { c: null, ctx: null };
+function getXfBuffer(w, h) {
+  if (!xfBuf.c) {
+    xfBuf.c = document.createElement("canvas");
+    xfBuf.ctx = xfBuf.c.getContext("2d", { alpha: false });
+  }
+  if (xfBuf.c.width !== w || xfBuf.c.height !== h) {
+    xfBuf.c.width = w;
+    xfBuf.c.height = h;
+  }
+  return xfBuf;
+}
+
 /* ---------------- 메인 프레임 ---------------- */
 export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
+  if (!scenes.length) {
+    const base0 = Math.min(W, H);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#0d1019";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.font = font(700, base0 * 0.045);
+    ctx.textAlign = "center";
+    ctx.fillText("장면을 추가해 주세요", W / 2, H / 2);
+    return;
+  }
+
+  let idx = 0;
+  for (let i = 0; i < scenes.length; i++) {
+    if (t >= tl.starts[i]) idx = i;
+  }
+  const scene = scenes[idx];
+  const localT = Math.max(0, t - tl.starts[idx]);
+  const dur = tl.durs[idx];
+
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+
+  // 장면 전환: fade(디졸브) · slide(오른쪽에서 미끄러지기) · zoom(살짝 줌인되며 나타나기) · cut(바로 컷)
+  const trans = opts.transition || "fade";
+  const xf = Math.min(trans === "slide" ? 0.5 : 0.45, dur * 0.3);
+  const blending = idx > 0 && !opts._noXf && trans !== "cut" && localT < xf;
+  if (blending) {
+    const p = Math.min(1, Math.max(0, localT / xf));
+    const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    const w2 = Math.max(2, Math.round(W / 2));
+    const h2 = Math.max(2, Math.round(H / 2));
+    const off = getXfBuffer(w2, h2);
+    const prev = scenes[idx - 1];
+    const prevDur = tl.durs[idx - 1];
+    drawScene(off.ctx, w2, h2, scene, localT, dur, tl, { ...opts, _noXf: true }, idx, t);
+    if (trans === "slide") {
+      // 이전 장면은 왼쪽으로 살짝 밀리고, 새 장면이 오른쪽에서 미끄러져 들어옵니다.
+      ctx.save();
+      ctx.translate(-W * 0.16 * eased, 0);
+      drawScene(ctx, W, H, prev, prevDur, prevDur, tl, { ...opts, _noXf: true }, idx - 1, tl.starts[idx - 1] + prevDur);
+      ctx.restore();
+      ctx.save();
+      ctx.fillStyle = `rgba(0,0,0,${0.3 * (1 - eased)})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.shadowColor = "rgba(0,0,0,0.55)";
+      ctx.shadowBlur = W * 0.03;
+      ctx.drawImage(off.c, W * (1 - eased), 0, W, H);
+      ctx.restore();
+    } else if (trans === "zoom") {
+      drawScene(ctx, W, H, prev, prevDur, prevDur, tl, { ...opts, _noXf: true }, idx - 1, tl.starts[idx - 1] + prevDur);
+      const s = 1.14 - 0.14 * eased;
+      const dw = W * s, dh = H * s;
+      ctx.save();
+      ctx.globalAlpha = eased;
+      ctx.drawImage(off.c, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      ctx.restore();
+    } else {
+      // fade (디졸브): 이전 장면 위로 새 장면이 서서히 드러납니다.
+      drawScene(ctx, W, H, prev, prevDur, prevDur, tl, { ...opts, _noXf: true }, idx - 1, tl.starts[idx - 1] + prevDur);
+      ctx.save();
+      ctx.globalAlpha = eased;
+      ctx.drawImage(off.c, 0, 0, W, H);
+      ctx.restore();
+    }
+  } else {
+    drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t);
+  }
+
+  // 시작·끝 검은 페이드
+  let a = 0;
+  if (t < 0.45) a = 1 - t / 0.45;
+  if (t > tl.total - 0.55) a = Math.max(a, (t - (tl.total - 0.55)) / 0.55);
+  if (a > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${Math.min(1, a)})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.restore();
+}
+
+function drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t) {
   const base = Math.min(W, H);
   const pad = Math.round(base * 0.072);
   const isVertical = H > W;
@@ -238,38 +352,24 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
 
-  if (!scenes.length) {
-    ctx.fillStyle = "#0d1019";
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "rgba(255,255,255,0.35)";
-    ctx.font = font(700, base * 0.045);
-    ctx.textAlign = "center";
-    ctx.fillText("장면을 추가해 주세요", W / 2, H / 2);
-    return;
-  }
-
-  // 현재 장면 찾기
-  let idx = 0;
-  for (let i = 0; i < scenes.length; i++) {
-    if (t >= tl.starts[i]) idx = i;
-  }
-  const scene = scenes[idx];
-  const localT = Math.max(0, t - tl.starts[idx]);
-  const dur = tl.durs[idx];
   const progress = Math.min(1, Math.max(0, t / tl.total));
-
   const p = resolveBg(scene.bg);
   const light = !!p.light;
   const fg = light ? "#141a2e" : "#ffffff";
   const fgDim = light ? "rgba(20,26,46,0.74)" : "rgba(255,255,255,0.84)";
+  const isMedia = scene.kind === "image" || scene.kind === "video";
 
-  // 배경
-  let drewImage = false;
-  if (scene.kind === "image") {
+  // 배경 (미디어 장면은 사진/동영상 프레임, 없으면 카드 배경으로 대체)
+  let drewMedia = false;
+  if (isMedia) {
     ctx.fillStyle = "#05070d";
     ctx.fillRect(0, 0, W, H);
-    drewImage = drawImageBg(ctx, W, H, scene.img, localT, dur);
-    if (!drewImage) {
+    if (scene.kind === "video") {
+      drewMedia = drawVideoBg(ctx, W, H, scene.videoEl, scene.videoFit);
+    } else {
+      drewMedia = drawImageBg(ctx, W, H, scene.img, localT, dur);
+    }
+    if (!drewMedia) {
       const bg = getStaticBg(W, H, scene, p, light);
       const prev = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = false;   // 반 해상도 배경 확대 (훨씬 빠름)
@@ -284,8 +384,8 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
     ctx.imageSmoothingEnabled = prev;
   }
 
-  // 사진 위 스크림
-  if (scene.kind === "image" && drewImage) {
+  // 사진·동영상 위 스크림
+  if (isMedia && drewMedia) {
     const sc = ctx.createLinearGradient(0, H * 0.18, 0, H);
     sc.addColorStop(0, "rgba(0,0,0,0)");
     sc.addColorStop(0.42, "rgba(0,0,0,0.30)");
@@ -301,8 +401,8 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
     ctx.fillRect(0, 0, W, H * 0.22);
   }
 
-  const textFg = scene.kind === "image" ? "#ffffff" : fg;
-  const textDim = scene.kind === "image" ? "rgba(255,255,255,0.85)" : fgDim;
+  const textFg = isMedia ? "#ffffff" : fg;
+  const textDim = isMedia ? "rgba(255,255,255,0.85)" : fgDim;
 
   const maxTextW = W - pad * 2;
   const anchorX = align === "center" ? W / 2 : pad;
@@ -339,9 +439,9 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
   if (titleBlock) blockH += titleBlock.total;
   if (subBlock) blockH += gapT + subBlock.total;
 
-  // 세로 배치는 중앙 정렬, 사진은 하단 정렬
+  // 세로 배치는 중앙 정렬, 사진·동영상은 하단 정렬
   let blockTop;
-  if (scene.kind === "image") {
+  if (isMedia) {
     const bottom = (capBox ? capBox.y : H - pad) - base * 0.035;
     blockTop = bottom - blockH;
   } else {
@@ -350,16 +450,14 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
   }
   blockTop = Math.max(pad * 1.6, blockTop);
 
-  // 강조 바
-  if (align === "center") {
-    ctx.fillStyle = p.accent || "#FFD166";
-    roundRect(ctx, W / 2 - accentW / 2, blockTop, accentW, accentH, accentH / 2);
-    ctx.fill();
-  } else {
-    ctx.fillStyle = p.accent || "#FFD166";
-    roundRect(ctx, pad, blockTop, accentW, accentH, accentH / 2);
-    ctx.fill();
-  }
+  // 강조 바 (그라데이션 + 둥근 모서리)
+  const accentX = align === "center" ? W / 2 - accentW / 2 : pad;
+  const ag = ctx.createLinearGradient(accentX, 0, accentX + accentW, 0);
+  ag.addColorStop(0, p.accent || "#FFD166");
+  ag.addColorStop(1, "rgba(255,255,255,0.92)");
+  ctx.fillStyle = ag;
+  roundRect(ctx, accentX, blockTop, accentW, accentH, accentH / 2);
+  ctx.fill();
 
   let y = blockTop + accentH + gapT;
   const drawLines = (block, color, weight) => {
@@ -380,29 +478,49 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
   if (titleBlock) {
     // 그림자로 가독성 보강
     ctx.save();
-    ctx.shadowColor = scene.kind === "image" ? "rgba(0,0,0,0.62)" : "rgba(0,0,0,0.35)";
-    ctx.shadowBlur = base * (scene.kind === "image" ? 0.03 : 0.02);
+    ctx.shadowColor = isMedia ? "rgba(0,0,0,0.62)" : "rgba(0,0,0,0.35)";
+    ctx.shadowBlur = base * (isMedia ? 0.03 : 0.02);
     ctx.shadowOffsetY = base * 0.004;
     drawLines(titleBlock, textFg, 900);
     ctx.restore();
     y += gapT * 1.45;
   }
   if (subBlock) {
-    drawLines(subBlock, textDim, 600);
+    ctx.save();
+    if (isMedia) {
+      ctx.shadowColor = "rgba(0,0,0,0.6)";
+      ctx.shadowBlur = base * 0.02;
+      ctx.shadowOffsetY = base * 0.003;
+    }
+    drawLines(subBlock, textDim, 700);
+    ctx.restore();
   }
 
-  // 자막
+  // 자막 — 어두운 반투명 박스 + 그림자로 어떤 배경·영상 위에서도 또렷하게
   if (capBox) {
     ctx.save();
-    ctx.fillStyle = "rgba(6,8,14,0.62)";
+    ctx.shadowColor = "rgba(0,0,0,0.5)";
+    ctx.shadowBlur = base * 0.03;
+    ctx.shadowOffsetY = base * 0.006;
+    ctx.fillStyle = "rgba(5,7,13,0.74)";
     roundRect(ctx, capBox.bx, capBox.y, capBox.bw, capBox.bh, base * 0.028);
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.12)";
-    ctx.lineWidth = Math.max(1, base * 0.0012);
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    const cg = ctx.createLinearGradient(capBox.bx, 0, capBox.bx + capBox.bw, 0);
+    cg.addColorStop(0, hexA(p.accent || "#FFD166", 0.85));
+    cg.addColorStop(0.35, "rgba(255,255,255,0.22)");
+    cg.addColorStop(1, "rgba(255,255,255,0.06)");
+    ctx.strokeStyle = cg;
+    ctx.lineWidth = Math.max(1.5, base * 0.002);
+    roundRect(ctx, capBox.bx, capBox.y, capBox.bw, capBox.bh, base * 0.028);
     ctx.stroke();
     ctx.font = font(700, capBox.capSize);
     ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
+    ctx.shadowColor = "rgba(0,0,0,0.45)";
+    ctx.shadowBlur = base * 0.008;
     const startY = capBox.y + base * 0.025 + capBox.capSize * 0.92;
     capBox.capLines.forEach((line, i) => {
       ctx.fillText(line, W / 2, startY + i * capBox.lh);
@@ -416,7 +534,7 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
     ctx.save();
     ctx.textAlign = "left";
     ctx.font = font(800, tagSize);
-    ctx.fillStyle = scene.kind === "image" ? "rgba(255,255,255,0.94)" : (light ? "rgba(20,26,46,0.9)" : "rgba(255,255,255,0.94)");
+    ctx.fillStyle = isMedia ? "rgba(255,255,255,0.94)" : (light ? "rgba(20,26,46,0.9)" : "rgba(255,255,255,0.94)");
     const tagY = pad * 0.95;
     const dotR = tagSize * 0.22;
     let tx = pad;
@@ -429,33 +547,27 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
     ctx.arc(tx + dotR, tagY - tagSize * 0.32, dotR, 0, Math.PI * 2);
     ctx.fillStyle = p.accent || "#FFD166";
     ctx.fill();
-    ctx.fillStyle = scene.kind === "image" ? "rgba(255,255,255,0.94)" : (light ? "rgba(20,26,46,0.9)" : "rgba(255,255,255,0.94)");
+    ctx.fillStyle = isMedia ? "rgba(255,255,255,0.94)" : (light ? "rgba(20,26,46,0.9)" : "rgba(255,255,255,0.94)");
     spacedText(ctx, String(opts.brandTag).toUpperCase(), tx + dotR * 3.2, tagY, tagSize * 0.16);
     ctx.restore();
   }
 
-  // 진행 바
-  const barH = Math.max(4, base * 0.006);
-  ctx.fillStyle = "rgba(255,255,255,0.16)";
-  ctx.fillRect(0, H - barH, W, barH);
+  // 상단 진행 프로그레스 바
+  const barH = Math.max(6, base * 0.008);
+  ctx.fillStyle = "rgba(0,0,0,0.34)";
+  ctx.fillRect(0, 0, W, barH);
   const bg2 = ctx.createLinearGradient(0, 0, W, 0);
   bg2.addColorStop(0, p.accent || "#FFD166");
   bg2.addColorStop(1, "#ffffff");
   ctx.fillStyle = bg2;
-  ctx.fillRect(0, H - barH, W * progress, barH);
-
-  // 장면 전환 (짧은 페이드)
-  const fadeIn = 0.28;
-  const fadeOut = 0.28;
-  let blackA = 0;
-  if (localT < fadeIn) blackA = 1 - localT / fadeIn;
-  else if (localT > dur - fadeOut) blackA = (localT - (dur - fadeOut)) / fadeOut;
-  const introA = t < 0.45 ? 1 - t / 0.45 : 0;
-  const outroA = t > tl.total - 0.55 ? (t - (tl.total - 0.55)) / 0.55 : 0;
-  const a = Math.max(blackA, introA, outroA);
-  if (a > 0) {
-    ctx.fillStyle = `rgba(0,0,0,${Math.min(1, a)})`;
-    ctx.fillRect(0, 0, W, H);
+  const pw = Math.max(barH, W * progress);
+  roundRect(ctx, 0, 0, pw, barH, barH / 2);
+  ctx.fill();
+  if (progress > 0.005) {
+    ctx.beginPath();
+    ctx.arc(Math.min(W - barH, pw - barH / 2), barH / 2, barH * 0.8, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
   }
 }
 
