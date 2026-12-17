@@ -1,16 +1,19 @@
 <!DOCTYPE html>
 <html lang="ko">
-<head><meta charset="utf-8"><title>ffmpeg test</title>
-<style>body{background:#0b0e17;color:#e6e9f2;font-family:monospace;padding:16px}pre{white-space:pre-wrap}</style>
+<head><meta charset="utf-8"><title>ffmpeg test v2</title>
+<style>body{background:#0b0e17;color:#e6e9f2;font-family:monospace;padding:16px}pre{white-space:pre-wrap;font-size:12px}</style>
 </head>
 <body>
-<h3>ffmpeg.wasm AAC 변환 테스트</h3>
+<h3>ffmpeg.wasm (UMD) AAC 변환 테스트 v2</h3>
 <button id="go">시작</button>
 <pre id="log"></pre>
 <video id="v" controls style="max-width:320px"></video>
-<script type="module">
+
+<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/util.js"></script>
+<script>
 const logEl = document.getElementById("log");
-const out = { steps: [], done: false };
+const out = { steps: [], done: false, variant: "umd" };
 window.__ff = out;
 function log(s) { out.steps.push(((performance.now() / 1000) | 0) + "s " + s); logEl.textContent = out.steps.join("\n"); }
 
@@ -40,43 +43,39 @@ async function recordClip() {
   });
   await new Promise((r) => { rec.onstop = r; rec.stop(); });
   osc.stop();
-  const blob = new Blob(chunks, { type: "video/mp4" });
-  log("recorded " + (blob.size / 1024).toFixed(0) + "KB mime=" + rec.mimeType);
-  return blob;
+  return new Blob(chunks, { type: "video/mp4" });
 }
 
 document.getElementById("go").addEventListener("click", async () => {
   document.getElementById("go").disabled = true;
   try {
+    log("FFmpegWASM present: " + (typeof FFmpegWASM) + " util: " + (typeof FFmpegUtil));
     const src = await recordClip();
-    out.srcSize = src.size;
-
-    const { FFmpeg } = await import("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/+esm");
-    const { toBlobURL } = await import("https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/+esm");
-    log("modules loaded");
+    log("recorded " + (src.size / 1024).toFixed(0) + "KB");
+    const { FFmpeg } = FFmpegWASM;
+    const { toBlobURL } = FFmpegUtil;
     const ffmpeg = new FFmpeg();
-    ffmpeg.on("log", (e) => { if (out.steps.length < 60) log("ff: " + e.message.slice(0, 160)); });
-    const base = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm";
-    log("loading core…");
-    await ffmpeg.load({
+    ffmpeg.on("log", (e) => { if (out.steps.length < 80) log("ff: " + String(e.message).slice(0, 140)); });
+    const base = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd";
+    log("loading core (umd)…");
+    const loadP = ffmpeg.load({
       coreURL: await toBlobURL(base + "/ffmpeg-core.js", "text/javascript"),
       wasmURL: await toBlobURL(base + "/ffmpeg-core.wasm", "application/wasm"),
-      classWorkerURL: await toBlobURL("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/worker.js", "text/javascript"),
     });
-    log("core loaded");
-    const buf = new Uint8Array(await src.arrayBuffer());
-    await ffmpeg.writeFile("in.mp4", buf);
+    const res = await Promise.race([loadP.then(() => "ok"), new Promise((r) => setTimeout(() => r("timeout"), 100000))]);
+    log("load: " + res);
+    if (res !== "ok") { out.error = "load timeout"; out.done = true; return; }
+    await ffmpeg.writeFile("in.mp4", new Uint8Array(await src.arrayBuffer()));
     const t = performance.now();
     await ffmpeg.exec(["-i", "in.mp4", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "out.mp4"]);
-    log("exec done in " + ((performance.now() - t) / 1000).toFixed(1) + "s");
+    log("exec " + ((performance.now() - t) / 1000).toFixed(1) + "s");
     const data = await ffmpeg.readFile("out.mp4");
     const outBlob = new Blob([data.buffer], { type: "video/mp4" });
     out.outSize = outBlob.size;
     log("out " + (outBlob.size / 1024).toFixed(0) + "KB");
-    const url = URL.createObjectURL(outBlob);
     const v = document.getElementById("v");
-    v.src = url;
-    await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error("video err")); setTimeout(() => rej(new Error("timeout")), 8000); });
+    v.src = URL.createObjectURL(outBlob);
+    await new Promise((res2, rej) => { v.onloadedmetadata = res2; v.onerror = () => rej(new Error("video err")); setTimeout(() => rej(new Error("meta timeout")), 10000); });
     out.meta = { duration: v.duration, w: v.videoWidth, h: v.videoHeight };
     log("playable " + JSON.stringify(out.meta));
     out.ok = true;
