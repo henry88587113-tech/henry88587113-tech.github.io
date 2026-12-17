@@ -1,8 +1,8 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=9";
-import { buildBgmBuffer } from "./bgm.js?v=9";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=9";
-import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=9";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=10";
+import { buildBgmBuffer } from "./bgm.js?v=10";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=10";
+import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=10";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -22,7 +22,7 @@ const state = {
   presetId: null,
   brandName: "",
   bgm: { style: "upbeat", volume: 0.14 },
-  quality: "1080",
+  quality: (window.innerWidth < 820 || (navigator.hardwareConcurrency || 8) <= 4) ? "720" : "1080",
   scenes: [],
   resultURL: null,
   resultExt: "mp4",
@@ -45,6 +45,7 @@ function init() {
   if (!restored) setRatio("9:16", { silent: true });
   syncVoiceUI();
   syncBgmUI();
+  syncQualityUI();
   detectFormat();
   if (!restored) goStep(1);
   renderSceneList();
@@ -1101,6 +1102,10 @@ function resetProject() {
 }
 
 /* ================= 기타 ================= */
+function syncQualityUI() {
+  $$("#quality-seg button").forEach((b) => b.classList.toggle("is-active", b.dataset.quality === state.quality));
+}
+
 function syncBgmUI() {
   $("#bgm-select").value = state.bgm.style;
   $("#bgm-volume").value = Math.round(state.bgm.volume * 100);
@@ -1121,6 +1126,13 @@ function toast(msg, kind) {
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => drawPreview());
 }
+
+// 오류 기록 (확인용 · 화면에는 띄우지 않음)
+window.__errors = [];
+window.addEventListener("error", (e) => { try { window.__errors.push(String(e.message || e.type)); } catch (_) {} });
+window.addEventListener("unhandledrejection", (e) => {
+  try { window.__errors.push("rejection: " + String((e.reason && e.reason.message) || e.reason)); } catch (_) {}
+});
 
 window.addEventListener("beforeunload", (e) => {
   if (activeRun) { e.preventDefault(); e.returnValue = ""; }

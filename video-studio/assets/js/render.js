@@ -322,7 +322,7 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
   }
 
   // 제목/부제 크기 준비
-  const titleSize = Math.round(base * (isVertical ? 0.098 : 0.082));
+  const titleSize = Math.round(base * (isVertical ? 0.092 : 0.080));
   const subSize = Math.round(base * (isVertical ? 0.045 : 0.036));
   const titleBlock = scene.title
     ? fitBlock(ctx, scene.title, { maxWidth: maxTextW, maxLines: 3, size: titleSize, minSize: Math.round(titleSize * 0.55), weight: 900, lineHeight: 1.16 })
@@ -331,12 +331,12 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
     ? fitBlock(ctx, scene.subtitle, { maxWidth: maxTextW, maxLines: 2, size: subSize, minSize: Math.round(subSize * 0.7), weight: 600, lineHeight: 1.32 })
     : null;
 
-  const gapT = base * 0.028;
+  const gapT = base * 0.036;
   const accentH = Math.max(4, base * 0.008);
   const accentW = base * 0.085;
   let blockH = accentH + gapT;
   if (titleBlock) blockH += titleBlock.total;
-  if (subBlock) blockH += gapT * 0.7 + subBlock.total;
+  if (subBlock) blockH += gapT + subBlock.total;
 
   // 세로 배치는 중앙 정렬, 사진은 하단 정렬
   let blockTop;
@@ -384,7 +384,7 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
     ctx.shadowOffsetY = base * 0.004;
     drawLines(titleBlock, textFg, 900);
     ctx.restore();
-    y += gapT * 0.7;
+    y += gapT * 1.05;
   }
   if (subBlock) {
     drawLines(subBlock, textDim, 600);
