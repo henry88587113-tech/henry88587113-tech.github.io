@@ -244,7 +244,7 @@ function renderSceneList() {
       <div class="scene-body">
         <div class="thumb ${wide ? "wide" : ""}${hasMedia ? " has-media" : ""}" data-role="thumb" data-act="show" title="눌러서 이 장면 미리보기">
           <canvas class="thumb-canvas" width="${wide ? 320 : 112}" height="${wide ? 180 : 199}"></canvas>
-          <label class="thumb-upload">${uploadLabel}
+          <label class="thumb-upload" role="button" tabindex="0" aria-label="${uploadLabel}" title="${uploadLabel}">${uploadLabel}
             <input type="file" accept="image/*,video/mp4,video/webm" hidden data-act="media">
           </label>
           ${hasMedia ? `<button type="button" class="thumb-remove" data-act="clearmedia" title="사진·영상 지우기" aria-label="사진·영상 지우기">지우기</button>` : ""}
@@ -898,6 +898,12 @@ function setAiBusy(busy) {
   const input = $("#ai-command");
   if (input) input.disabled = busy;
   $$("#ai-chips .ai-chip").forEach((c) => { c.disabled = busy; });
+}
+
+function resetAiUi() {
+  const input = $("#ai-command");
+  if (input) input.value = "";
+  setAiStatus("AI가 장면과 성우 음성을 모두 준비하면 3단계에서 바로 미리보기·영상 저장이 가능합니다.");
 }
 
 async function runAiCreate() {
@@ -1585,6 +1591,7 @@ function resetProject() {
   state.rate = "+0%";
   state.bgm = { style: "upbeat", volume: 0.14 };
   state.transition = "fade";
+  resetAiUi();
   $("#rate-select").value = state.rate;
   $("#bgm-select").value = "upbeat";
   $("#bgm-volume").value = 14;
