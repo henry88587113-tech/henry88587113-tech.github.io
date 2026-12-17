@@ -1,8 +1,8 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=16";
-import { buildBgmBuffer } from "./bgm.js?v=16";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=16";
-import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=16";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=17";
+import { buildBgmBuffer } from "./bgm.js?v=17";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=17";
+import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=17";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -202,7 +202,7 @@ function renderSceneList() {
       </div>
       <div class="scene-body">
         <div class="thumb ${wide ? "wide" : ""}" data-role="thumb" data-act="show" title="눌러서 이 장면 미리보기">
-          <canvas class="thumb-canvas" width="112" height="199"></canvas>
+          <canvas class="thumb-canvas" width="${wide ? 320 : 112}" height="${wide ? 180 : 199}"></canvas>
           <label class="thumb-upload">사진 바꾸기
             <input type="file" accept="image/*" hidden data-act="image">
           </label>
