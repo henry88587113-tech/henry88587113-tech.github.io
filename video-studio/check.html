@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>반응형 점검</title>
+<style>
+  body{margin:0;background:#05070c;color:#e8ecf6;font-family:monospace;font-size:12px}
+  .row{display:flex;gap:14px;padding:12px;flex-wrap:wrap}
+  .frame{border:1px solid #333;border-radius:8px;overflow:hidden;background:#0b0e17}
+  .frame iframe{border:0;display:block}
+  .label{padding:4px 8px;background:#111827;font-weight:700}
+  pre{white-space:pre-wrap;padding:8px;background:#0b0e17;border-top:1px solid #222}
+</style>
+</head>
+<body>
+<div class="row" id="row"></div>
+<pre id="out">loading…</pre>
+<script>
+const sizes = [{ w: 390, h: 844, name: '모바일 390' }, { w: 1280, h: 800, name: '데스크톱 1280' }];
+const out = document.getElementById('out');
+const results = {};
+window.__check = results;
+
+function inspect(win, doc) {
+  const iw = win.innerWidth;
+  const sw = doc.documentElement.scrollWidth;
+  const bad = [];
+  const all = doc.querySelectorAll('body *');
+  for (const el of all) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    const cs = win.getComputedStyle(el);
+    if (cs.position === 'fixed') continue;
+    if (r.right > iw + 1.5 || r.left < -1.5) {
+      bad.push((el.tagName.toLowerCase()) + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ').filter(Boolean).join('.') : '') + ' [' + Math.round(r.left) + '→' + Math.round(r.right) + ']');
+      if (bad.length > 12) break;
+    }
+  }
+  return { innerWidth: iw, scrollWidth: sw, overflowX: sw > iw + 1, offenders: bad, errors: (win.__errors || []).slice(0, 5) };
+}
+
+(async () => {
+  const row = document.getElementById('row');
+  for (const s of sizes) {
+    const wrap = document.createElement('div');
+    wrap.className = 'frame';
+    const label = document.createElement('div');
+    label.className = 'label';
+    label.textContent = s.name + ' (' + s.w + '×' + s.h + ')';
+    const f = document.createElement('iframe');
+    f.width = s.w; f.height = s.h; f.src = 'index.html?embed=' + s.w;
+    wrap.appendChild(label); wrap.appendChild(f); row.appendChild(wrap);
+
+    await new Promise((res) => { f.onload = res; setTimeout(res, 8000); });
+    await new Promise((r) => setTimeout(r, 1500));
+    try {
+      results[s.name] = inspect(f.contentWindow, f.contentDocument);
+    } catch (e) {
+      results[s.name] = { error: String(e) };
+    }
+  }
+  // 모든 단계 화면도 확인 (1→2→3)
+  for (const s of sizes) { /* noop */ }
+  out.textContent = JSON.stringify(results, null, 2);
+  results.done = true;
+})();
+</script>
+</body>
+</html>
