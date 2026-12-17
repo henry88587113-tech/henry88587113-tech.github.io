@@ -423,7 +423,7 @@ function goStep(n, { silent } = {}) {
   });
   $("#btn-prev").hidden = n === 1;
   $("#btn-next").hidden = n === 3;
-  if (n === 3) updateAll();
+  if (n === 3) { updateAll(); probeFormat(); }
   if (!silent) window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -632,10 +632,9 @@ function updateSummary() {
 /* ================= 렌더링(재생/녹화) ================= */
 function pickMime() {
   if (typeof MediaRecorder === "undefined") return "";
+  // 오디오 코덱은 브라우저가 고르게 둡니다.
+  // (크롬은 AAC 인코더가 없어 mp4a 를 지정하면 실패하고, 엣지·사파리는 AAC를 고릅니다)
   const list = [
-    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-    "video/mp4;codecs=avc1.4d0028,mp4a.40.2",
-    "video/mp4;codecs=avc1,mp4a.40.2",
     "video/mp4;codecs=avc1",
     "video/mp4",
     "video/webm;codecs=vp9,opus",
@@ -659,16 +658,59 @@ function formatInfo(actualMime) {
 
 function detectFormat() {
   const badge = $("#fmt-badge");
-  const m = pickMime();
-  if (!m) { badge.textContent = "이 브라우저는 영상 저장 미지원"; badge.className = "fmt-badge"; return; }
-  const info = formatInfo(m);
+  if (typeof MediaRecorder === "undefined") {
+    badge.textContent = "이 브라우저는 영상 저장 미지원";
+    badge.className = "fmt-badge";
+    return;
+  }
+  const info = formatInfo(pickMime());
+  state.resultExt = info.ext;
+  badge.textContent = info.isMp4 ? "MP4 · 형식 확인 중…" : "WebM 저장";
+  badge.className = "fmt-badge" + (info.isMp4 ? " mp4" : "");
+}
+
+// 실제로 어떤 코덱이 나오는지 확인 (브라우저가 몰래 다른 코덱을 고르므로 실측)
+let formatProbed = false;
+async function probeFormat() {
+  if (formatProbed || typeof MediaRecorder === "undefined") return;
+  formatProbed = true;
+  try {
+    const ac = await ensureAudio();
+    const c = document.createElement("canvas");
+    c.width = 64; c.height = 64;
+    const cx = c.getContext("2d");
+    cx.fillStyle = "#000"; cx.fillRect(0, 0, 64, 64);
+    const st = c.captureStream(5);
+    const dest = ac.createMediaStreamDestination();
+    const osc = ac.createOscillator();
+    const g = ac.createGain(); g.gain.value = 0.0001;
+    osc.connect(g); g.connect(dest); osc.start();
+    const mixed = new MediaStream([...st.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    const rec = new MediaRecorder(mixed, { mimeType: pickMime(), videoBitsPerSecond: 200000 });
+    const done = new Promise((r) => { rec.onstop = r; });
+    rec.start();
+    const actual = rec.mimeType;
+    try { rec.stop(); } catch (_) {}
+    await Promise.race([done, new Promise((r) => setTimeout(r, 2000))]);
+    st.getTracks().forEach((t) => t.stop());
+    try { osc.stop(); } catch (_) {}
+    state.actualMime = actual || pickMime();
+    paintFormatBadge(state.actualMime);
+  } catch (_) {
+    paintFormatBadge(pickMime());
+  }
+}
+
+function paintFormatBadge(mime) {
+  const badge = $("#fmt-badge");
+  const info = formatInfo(mime);
   state.resultExt = info.ext;
   if (info.isMp4 && info.aac) { badge.textContent = "MP4 · H.264/AAC"; badge.className = "fmt-badge mp4"; }
   else if (info.isMp4) { badge.textContent = "MP4 · H.264"; badge.className = "fmt-badge mp4"; }
   else { badge.textContent = "WebM 저장"; badge.className = "fmt-badge"; }
   const hint = $("#render-hint");
   if (hint) {
-    hint.textContent = info.isMp4
+    hint.textContent = info.ext === "mp4"
       ? "영상 길이만큼 실제로 재생하며 만듭니다. 20초 영상은 약 20초 걸립니다. 만드는 동안 이 화면을 닫지 마세요."
       : "이 브라우저는 WebM으로 저장됩니다(유튜브 업로드 가능). 틱톡·인스타용 MP4는 크롬 최신 버전이나 엣지에서 저장하세요.";
   }
@@ -770,12 +812,17 @@ async function runTimeline({ mode, onProgress }) {
     rec.start(400);
   }
 
+  let recError = null;
+  if (rec) rec.onerror = (e) => { recError = (e && e.error && e.error.name) || "recorder_error"; };
+
   return new Promise((resolve) => {
     let stopped = false;
     let raf = 0;
+    let watchdog = 0;
 
     const cleanup = () => {
       cancelAnimationFrame(raf);
+      clearTimeout(watchdog);
       sources.forEach((s) => { try { s.stop(); } catch (_) {} });
       try { bgmGain.disconnect(); } catch (_) {}
       try { voiceGain.disconnect(); } catch (_) {}
@@ -787,16 +834,23 @@ async function runTimeline({ mode, onProgress }) {
       cleanup();
       let blob = null;
       if (rec) {
-        const done = new Promise((res) => { rec.onstop = res; });
-        try { rec.stop(); } catch (_) {}
-        await done;
+        const done = new Promise((res) => {
+          rec.onstop = () => res("stop");
+          rec.onerror = () => res("error");
+        });
+        try {
+          if (rec.state !== "inactive") rec.stop();
+        } catch (_) { /* 이미 멈춤 */ }
+        const how = await Promise.race([done, new Promise((r) => setTimeout(() => r("timeout"), 8000))]);
+        if (how === "timeout") recError = recError || "stop_timeout";
         if (videoTrack) { try { videoTrack.stop(); } catch (_) {} }
         if (!cancelled && chunks.length) {
-          blob = new Blob(chunks, { type: (rec.mimeType || "").split(";")[0] || "video/webm" });
+          const type = (rec.mimeType || "").split(";")[0] || "video/mp4";
+          blob = new Blob(chunks, { type });
         }
       }
       try { master.disconnect(); } catch (_) {}
-      resolve({ blob, cancelled });
+      resolve({ blob, cancelled, error: recError });
     };
 
     const tick = () => {
@@ -806,9 +860,13 @@ async function runTimeline({ mode, onProgress }) {
       drawFrame(ctx, W, H, scenes, t, tl, { brandTag: state.brandTag });
       if (onProgress) onProgress(Math.max(0, Math.min(1, now / tl.total)), Math.max(0, now), tl.total);
       if (now >= tl.total + 0.05) { finish(false); return; }
+      if (recError) { finish(false); return; }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
+
+    // 화면이 백그라운드로 가면 requestAnimationFrame이 멈추므로 안전장치
+    watchdog = setTimeout(() => { if (!stopped) finish(false); }, (tl.total + 6) * 1000);
 
     activeRun = { cancel: () => finish(true) };
   }).finally(() => { activeRun = null; });
@@ -875,7 +933,7 @@ async function startRender() {
 
     const tl = computeTimeline(state.scenes);
     setBusyUI(true, `영상 만드는 중… ${tl.total.toFixed(0)}초짜리`);
-    const { blob, cancelled } = await runTimeline({
+    const { blob, cancelled, error } = await runTimeline({
       mode: "record",
       onProgress: (p, t, total) => {
         $("#progress-bar").style.width = (p * 100).toFixed(1) + "%";
@@ -890,7 +948,9 @@ async function startRender() {
       return;
     }
     if (!blob || !blob.size) {
-      toast("영상 파일이 만들어지지 않았습니다. 다시 시도해 주세요.", "err");
+      toast(error
+        ? `영상 파일을 만들지 못했습니다 (${error}). 화질을 '빠르게 720'으로 바꿔 다시 시도해 주세요.`
+        : "영상 파일이 만들어지지 않았습니다. 화질을 '빠르게 720'으로 바꿔 다시 시도해 주세요.", "err");
       return;
     }
     showResult(blob);
