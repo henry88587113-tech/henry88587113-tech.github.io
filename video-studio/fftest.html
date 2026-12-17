@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>ffmpeg test</title>
+<style>body{background:#0b0e17;color:#e6e9f2;font-family:monospace;padding:16px}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<h3>ffmpeg.wasm AAC 변환 테스트</h3>
+<button id="go">시작</button>
+<pre id="log"></pre>
+<video id="v" controls style="max-width:320px"></video>
+<script type="module">
+const logEl = document.getElementById("log");
+const out = { steps: [], done: false };
+window.__ff = out;
+function log(s) { out.steps.push(((performance.now() / 1000) | 0) + "s " + s); logEl.textContent = out.steps.join("\n"); }
+
+async function recordClip() {
+  const c = document.createElement("canvas");
+  c.width = 640; c.height = 360;
+  const ctx = c.getContext("2d");
+  const ac = new AudioContext({ sampleRate: 48000 });
+  const dest = ac.createMediaStreamDestination();
+  const osc = ac.createOscillator(); const g = ac.createGain(); g.gain.value = 0.2;
+  osc.connect(g); g.connect(dest); osc.start();
+  const st = c.captureStream(30);
+  const mixed = new MediaStream([...st.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const rec = new MediaRecorder(mixed, { mimeType: "video/mp4;codecs=avc1", videoBitsPerSecond: 2500000, audioBitsPerSecond: 128000 });
+  const chunks = [];
+  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  rec.start(200);
+  const t0 = performance.now();
+  await new Promise((res) => {
+    const loop = () => {
+      const t = (performance.now() - t0) / 1000;
+      ctx.fillStyle = "#123"; ctx.fillRect(0, 0, 640, 360);
+      ctx.fillStyle = "#fff"; ctx.font = "700 44px sans-serif"; ctx.fillText("t=" + t.toFixed(1), 40, 200);
+      if (t < 3) requestAnimationFrame(loop); else res();
+    };
+    loop();
+  });
+  await new Promise((r) => { rec.onstop = r; rec.stop(); });
+  osc.stop();
+  const blob = new Blob(chunks, { type: "video/mp4" });
+  log("recorded " + (blob.size / 1024).toFixed(0) + "KB mime=" + rec.mimeType);
+  return blob;
+}
+
+document.getElementById("go").addEventListener("click", async () => {
+  document.getElementById("go").disabled = true;
+  try {
+    const src = await recordClip();
+    out.srcSize = src.size;
+
+    const { FFmpeg } = await import("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/+esm");
+    const { toBlobURL } = await import("https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/+esm");
+    log("modules loaded");
+    const ffmpeg = new FFmpeg();
+    ffmpeg.on("log", (e) => { if (out.steps.length < 60) log("ff: " + e.message.slice(0, 160)); });
+    const base = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm";
+    log("loading core…");
+    await ffmpeg.load({
+      coreURL: await toBlobURL(base + "/ffmpeg-core.js", "text/javascript"),
+      wasmURL: await toBlobURL(base + "/ffmpeg-core.wasm", "application/wasm"),
+      classWorkerURL: await toBlobURL("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/worker.js", "text/javascript"),
+    });
+    log("core loaded");
+    const buf = new Uint8Array(await src.arrayBuffer());
+    await ffmpeg.writeFile("in.mp4", buf);
+    const t = performance.now();
+    await ffmpeg.exec(["-i", "in.mp4", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "out.mp4"]);
+    log("exec done in " + ((performance.now() - t) / 1000).toFixed(1) + "s");
+    const data = await ffmpeg.readFile("out.mp4");
+    const outBlob = new Blob([data.buffer], { type: "video/mp4" });
+    out.outSize = outBlob.size;
+    log("out " + (outBlob.size / 1024).toFixed(0) + "KB");
+    const url = URL.createObjectURL(outBlob);
+    const v = document.getElementById("v");
+    v.src = url;
+    await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error("video err")); setTimeout(() => rej(new Error("timeout")), 8000); });
+    out.meta = { duration: v.duration, w: v.videoWidth, h: v.videoHeight };
+    log("playable " + JSON.stringify(out.meta));
+    out.ok = true;
+  } catch (e) {
+    log("ERR " + e.name + " " + e.message);
+    out.error = e.name + ":" + e.message;
+  }
+  out.done = true;
+});
+</script>
+</body>
+</html>
