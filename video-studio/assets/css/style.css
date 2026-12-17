@@ -21,6 +21,7 @@
   --grad:linear-gradient(135deg,#7c5cff 0%,#4f8bff 55%,#22d3ee 100%);
 }
 *{box-sizing:border-box}
+[hidden]{display:none !important}
 html,body{margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
 body{
