@@ -1,9 +1,9 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=18";
-import { buildBgmBuffer } from "./bgm.js?v=18";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=18";
-import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=18";
-import { generateVideoPlan } from "./aiplan.js?v=18";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=19";
+import { buildBgmBuffer } from "./bgm.js?v=19";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=19";
+import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=19";
+import { generateVideoPlan } from "./aiplan.js?v=19";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
