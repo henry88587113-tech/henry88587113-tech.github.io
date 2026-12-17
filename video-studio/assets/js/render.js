@@ -385,7 +385,7 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
     ctx.shadowOffsetY = base * 0.004;
     drawLines(titleBlock, textFg, 900);
     ctx.restore();
-    y += gapT * 1.05;
+    y += gapT * 1.45;
   }
   if (subBlock) {
     drawLines(subBlock, textDim, 600);
