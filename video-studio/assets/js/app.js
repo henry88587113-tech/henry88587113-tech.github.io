@@ -1257,7 +1257,8 @@ async function testRecorderMime(mime, ac) {
     const opts = { videoBitsPerSecond: 250000 };
     if (mime) opts.mimeType = mime;
     rec = new MediaRecorder(mixed, opts);
-    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    let gotChunk = false;
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) { gotChunk = true; chunks.push(e.data); } };
     const done = new Promise((res) => {
       rec.onstop = () => res("stop");
       rec.onerror = (e) => res("error:" + ((e && e.error && e.error.name) || ""));
@@ -1268,7 +1269,8 @@ async function testRecorderMime(mime, ac) {
       const iv = setInterval(() => {
         const el = performance.now() - t0;
         paint(el);
-        if (el >= 320) { clearInterval(iv); resolve(); }
+        // 0.3초 이상 그리되, 인코더가 차가워 첫 조각이 늦게 올 때는 최대 1초까지 기다립니다.
+        if (el >= 320 && (gotChunk || el >= 1000)) { clearInterval(iv); resolve(); }
       }, 40);
     });
     try { if (rec.state !== "inactive") rec.stop(); } catch (_) { /* 무시 */ }
