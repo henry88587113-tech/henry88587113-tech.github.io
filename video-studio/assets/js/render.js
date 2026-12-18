@@ -626,6 +626,12 @@ const BRAND_LIVE_TAGS = {
   배틀링고: "BATTLELINGO", 말문클릭: "MALMUNCLICK", 코리언클릭: "KOREANCLICK",
   영고: "SPEAK YOUNG GO", 플레이온: "PLAYON", "영상 스튜디오": "VIDEO STUDIO",
 };
+/* 브랜드별로 정식으로 인정하는 태그(띄어쓰기 버전 포함) — AI가 "BATTLE"·"BATLINGGO"처럼
+   줄이거나 잘못 쓴 태그는 정식 태그로 되돌리고, 프리셋의 의도된 태그(KOREAN CLICK 등)는 살립니다. */
+const BRAND_TAG_ALIASES = {
+  배틀링고: ["BATTLELINGO"], 말문클릭: ["MALMUNCLICK", "KOREANCLICK"], 코리언클릭: ["KOREANCLICK"],
+  영고: ["SPEAKYOUNGGO"], 플레이온: ["PLAYON"], "영상 스튜디오": ["VIDEOSTUDIO"],
+};
 const BRAND_SITE_IDS = {
   배틀링고: "battlelingo", 말문클릭: "koreanclick", 코리언클릭: "koreanclick",
   영고: "younggo", 플레이온: "playon",
@@ -640,14 +646,12 @@ export function liveBrandLabel(opts) {
   const tag = String(opts.brandTag || "").trim().toUpperCase();
   const bn = String(opts.brandName || "").trim();
   const known = BRAND_LIVE_TAGS[bn];
-  // AI가 브랜드 태그를 "BATTLE"처럼 짧게 줄여 보내면 브랜드명에 맞는 정식 태그(BATTLELINGO)로 되돌립니다.
+  // AI가 브랜드 태그를 "BATTLE"처럼 줄이거나 "BATLINGGO"처럼 잘못 쓴 경우 브랜드명에 맞는 정식 태그로 되돌립니다.
   if (known) {
-    const norm = tag.replace(/\s+/g, "");
-    const knownNorm = known.replace(/\s+/g, "");
-    if (!norm || (knownNorm.startsWith(norm) && norm.length < knownNorm.length)) {
-      return known;
-    }
-    return tag;
+    const norm = tag.replace(/[^A-Z0-9]/g, "");
+    const aliases = BRAND_TAG_ALIASES[bn] || [known.replace(/[^A-Z0-9]/g, "")];
+    if (norm && aliases.includes(norm)) return tag;
+    return known;
   }
   if (tag) return tag;
   if (bn) return bn.toUpperCase();
