@@ -1611,10 +1611,13 @@ function showResult(blob) {
     updateSimpleUI();
     // 초간단 모드에서는 저장 버튼이 바로 보이게 그 자리로 이동합니다.
     if (document.body.classList.contains("mode-simple")) {
-      setTimeout(() => {
+      const bringSave = () => {
         const target = $("#s-download") || sres;
         try { target.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {}
-      }, 150);
+      };
+      setTimeout(bringSave, 150);
+      // 영상이 로드되면 화면 높이가 바뀌므로 한 번 더 맞춰 줍니다.
+      if (sv) sv.addEventListener("loadedmetadata", () => setTimeout(bringSave, 250), { once: true });
     }
   }
   toast("영상이 완성됐습니다! 아래에서 저장하세요", "ok");
