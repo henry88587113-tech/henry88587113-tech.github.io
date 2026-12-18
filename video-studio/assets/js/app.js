@@ -1580,7 +1580,11 @@ function showResult(blob) {
   const sv = $("#s-result-video");
   if (sv) {
     sv.src = url;
-    sv.onloadedmetadata = () => { try { sv.currentTime = Math.min(1.2, Math.max(0.2, (sv.duration || 2) * 0.05)); } catch (_) {} };
+    const seekPoster = () => {
+      try { sv.currentTime = Math.min(1.2, Math.max(0.2, (sv.duration || 2) * 0.05)); } catch (_) {}
+    };
+    sv.onloadedmetadata = seekPoster;
+    sv.onloadeddata = seekPoster;
   }
   const sa = $("#s-download");
   if (sa) { sa.href = url; sa.download = name; }
