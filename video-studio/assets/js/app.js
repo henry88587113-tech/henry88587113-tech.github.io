@@ -1,17 +1,29 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=22";
-import { buildBgmBuffer } from "./bgm.js?v=22";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=22";
-import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK } from "./render.js?v=22";
-import { generateVideoPlan } from "./aiplan.js?v=22";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=23";
+import { buildBgmBuffer } from "./bgm.js?v=23";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=23";
+import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK } from "./render.js?v=23";
+import { generateVideoPlan } from "./aiplan.js?v=23";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
+// 모바일 기기 판별 — 모바일에서는 720p·2.5Mbps로 자동 낮춰 하드웨어 인코더 과부하·중단을 막습니다.
+const UA = navigator.userAgent || "";
+const IS_ANDROID = /Android/i.test(UA);
+const IS_MOBILE = IS_ANDROID || /iPhone|iPad|iPod|Mobile/i.test(UA) || window.innerWidth <= 768;
+
 const RATIOS = {
-  "9:16": { w: 1080, h: 1920, label: "세로 9:16", file: "쇼츠" },
-  "16:9": { w: 1920, h: 1080, label: "가로 16:9", file: "가로" },
+  "9:16": { w: 1080, h: 1920, w720: 720, h720: 1280, label: "세로 9:16", file: "쇼츠" },
+  "16:9": { w: 1920, h: 1080, w720: 1280, h720: 720, label: "가로 16:9", file: "가로" },
 };
+
+// 화질 설정에 해당하는 실제 캔버스(=녹화 영상) 크기
+function canvasSize(ratio = state.ratio, quality = state.quality) {
+  const r = RATIOS[ratio] || RATIOS["9:16"];
+  if (quality === "720") return { w: r.w720, h: r.h720 };
+  return { w: r.w, h: r.h };
+}
 
 const state = {
   step: 1,
@@ -24,7 +36,7 @@ const state = {
   brandName: "",
   bgm: { style: "upbeat", volume: 0.14 },
   transition: "fade",
-  quality: (window.innerWidth < 820 || (navigator.hardwareConcurrency || 8) <= 4) ? "720" : "1080",
+  quality: (IS_MOBILE || window.innerWidth < 820 || (navigator.hardwareConcurrency || 8) <= 4) ? "720" : "1080",
   scenes: [],
   resultURL: null,
   resultExt: "mp4",
@@ -171,7 +183,7 @@ function setRatio(ratio, { silent } = {}) {
   state.ratio = ratio;
   $$(".ratio-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.ratio === ratio));
   syncSimpleRatio();
-  const size = RATIOS[ratio];
+  const size = canvasSize(ratio);
   $("#preview-size").textContent = `${size.w}×${size.h}`;
   const stage = $("#stage");
   stage.classList.toggle("vertical", ratio === "9:16");
@@ -199,11 +211,23 @@ function canvasCtx() {
 
 function setupCanvasCanvasElement() {
   const c = $("#canvas");
-  const size = RATIOS[state.ratio];
+  const size = canvasSize();
   if (c.width !== size.w || c.height !== size.h) {
     c.width = size.w;
     c.height = size.h;
   }
+}
+
+// 화질을 바꾸면 캔버스(=녹화 영상) 크기를 즉시 바꾸고 미리보기를 다시 그립니다.
+function applyQuality() {
+  const size = canvasSize();
+  $("#preview-size").textContent = `${size.w}×${size.h}`;
+  setupCanvasCanvasElement();
+  const c = $("#canvas");
+  const ctx = canvasCtx();
+  ctx.clearRect(0, 0, c.width, c.height);
+  if (activeRun && activeRun.redraw) activeRun.redraw(); else updateAll();
+  saveProject();
 }
 
 /* ================= 장면 목록 ================= */
@@ -476,7 +500,7 @@ function bindEvents() {
     b.addEventListener("click", () => {
       state.quality = b.dataset.quality;
       $$("#quality-seg button").forEach((x) => x.classList.toggle("is-active", x === b));
-      saveProject();
+      applyQuality();
     });
   });
 
@@ -661,9 +685,13 @@ function attachVideo(s) {
   const v = document.createElement("video");
   v.className = "pool-video";
   v.muted = true;
+  v.defaultMuted = true;
   v.loop = true;
   v.playsInline = true;
   v.setAttribute("playsinline", "");
+  v.setAttribute("webkit-playsinline", "");
+  v.setAttribute("x5-playsinline", "");
+  v.setAttribute("muted", "");
   v.preload = "auto";
   v.src = s.videoSrc;
   v.addEventListener("loadeddata", () => {
@@ -1114,26 +1142,34 @@ function updateSummary() {
 }
 
 /* ================= 렌더링(재생/녹화) ================= */
+// 환경별로 먼저 시도할 녹화 형식 순서.
+// 안드로이드 크롬은 video/mp4;codecs=avc1 을 지원한다고 답하면서도 captureStream 캔버스
+// 비디오 프레임 인코딩에 실패해 오디오만 남기는 경우가 있어 webm(vp8/opus)을 먼저 씁니다.
+function mimeCandidates() {
+  if (typeof MediaRecorder === "undefined") return [];
+  const list = IS_ANDROID
+    ? ["video/webm;codecs=vp8,opus", "video/webm", "video/webm;codecs=vp9,opus", "video/mp4;codecs=avc1", "video/mp4"]
+    : ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+  const out = [];
+  for (const m of list) {
+    try { if (MediaRecorder.isTypeSupported(m) && !out.includes(m)) out.push(m); } catch (_) { /* 무시 */ }
+  }
+  return out;
+}
+
 function pickMime() {
   if (typeof MediaRecorder === "undefined") return "";
-  // 오디오 코덱은 브라우저가 고르게 둡니다.
-  // (크롬은 AAC 인코더가 없어 mp4a 를 지정하면 실패하고, 엣지·사파리는 AAC를 고릅니다)
-  const list = [
-    "video/mp4;codecs=avc1",
-    "video/mp4",
-    "video/webm;codecs=vp9,opus",
-    "video/webm;codecs=vp8,opus",
-    "video/webm",
-  ];
-  for (const m of list) {
-    try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (_) { /* 무시 */ }
+  // probeFormat()이 실녹화로 확인한 형식이 있으면 그것을 최우선으로 씁니다.
+  if (state.recordMime) {
+    try { if (MediaRecorder.isTypeSupported(state.recordMime)) return state.recordMime; } catch (_) { /* 무시 */ }
   }
-  return "";
+  const list = mimeCandidates();
+  return list.length ? list[0] : "";
 }
 
 // 실제로 어떤 형식이 나오는지(브라우저가 몰래 다른 코덱을 고르기도 함)
 function formatInfo(actualMime) {
-  const m = String(actualMime || pickMime() || "");
+  const m = String(actualMime || state.actualMime || pickMime() || "");
   const isMp4 = m.includes("mp4");
   const aac = /mp4a\.40/.test(m);
   const opus = /opus/i.test(m);
@@ -1153,36 +1189,140 @@ function detectFormat() {
   badge.className = "fmt-badge" + (info.isMp4 ? " mp4" : "");
 }
 
-// 실제로 어떤 코덱이 나오는지 확인 (브라우저가 몰래 다른 코덱을 고르므로 실측)
-let formatProbed = false;
-async function probeFormat() {
-  if (formatProbed || typeof MediaRecorder === "undefined") return;
-  formatProbed = true;
+// 녹화된 blob을 실제로 열어 첫 프레임이 디코딩되는지(검은 화면이 아닌지) 확인합니다.
+function blobHasVideoFrame(blob) {
+  return new Promise((resolve) => {
+    if (!blob || blob.size < 3072) { resolve(false); return; }
+    let done = false;
+    const url = URL.createObjectURL(blob);
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { v.pause(); v.removeAttribute("src"); v.load(); } catch (_) { /* 무시 */ }
+      try { URL.revokeObjectURL(url); } catch (_) { /* 무시 */ }
+      resolve(ok);
+    };
+    const inspect = () => {
+      try {
+        if (!v.videoWidth || !v.videoHeight) { finish(false); return; }
+        const c = document.createElement("canvas");
+        c.width = 32; c.height = 32;
+        const cx = c.getContext("2d");
+        cx.drawImage(v, 0, 0, 32, 32);
+        const d = cx.getImageData(0, 0, 32, 32).data;
+        let lit = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i] > 40 || d[i + 1] > 40 || d[i + 2] > 40) lit++;
+        }
+        finish(lit > 10);
+      } catch (_) { finish(false); }
+    };
+    const timer = setTimeout(() => finish(false), 2200);
+    v.onloadeddata = () => { if (v.readyState >= 2) inspect(); };
+    v.onerror = () => finish(false);
+    v.src = url;
+    const pr = v.play();
+    if (pr && pr.catch) pr.catch(() => {});
+  });
+}
+
+// 64×64 이상 빨강/파랑 캔버스 프레임을 0.3초 실제로 녹화해 blob 크기와 비디오 디코딩을 실측합니다.
+async function testRecorderMime(mime, ac) {
+  const size = 96;
+  const c = document.createElement("canvas");
+  c.width = size; c.height = size;
+  const cx = c.getContext("2d");
+  const paint = (el) => {
+    cx.fillStyle = (Math.floor(el / 80) % 2) ? "#ff2d2d" : "#2d6bff";
+    cx.fillRect(0, 0, size, size);
+    cx.fillStyle = "#ffffff";
+    cx.fillRect(8, 8, 24, 24);
+  };
+  paint(0);
+  const st = c.captureStream(15);
+  const dest = ac.createMediaStreamDestination();
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
+  g.gain.value = 0.0001;
+  osc.connect(g); g.connect(dest); osc.start();
+  const mixed = new MediaStream([...st.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const chunks = [];
+  let rec = null;
   try {
-    const ac = await ensureAudio();
-    const c = document.createElement("canvas");
-    c.width = 64; c.height = 64;
-    const cx = c.getContext("2d");
-    cx.fillStyle = "#000"; cx.fillRect(0, 0, 64, 64);
-    const st = c.captureStream(5);
-    const dest = ac.createMediaStreamDestination();
-    const osc = ac.createOscillator();
-    const g = ac.createGain(); g.gain.value = 0.0001;
-    osc.connect(g); g.connect(dest); osc.start();
-    const mixed = new MediaStream([...st.getVideoTracks(), ...dest.stream.getAudioTracks()]);
-    const rec = new MediaRecorder(mixed, { mimeType: pickMime(), videoBitsPerSecond: 200000 });
-    const done = new Promise((r) => { rec.onstop = r; });
-    rec.start();
-    const actual = rec.mimeType;
-    try { rec.stop(); } catch (_) {}
-    await Promise.race([done, new Promise((r) => setTimeout(r, 2000))]);
-    st.getTracks().forEach((t) => t.stop());
-    try { osc.stop(); } catch (_) {}
-    state.actualMime = actual || pickMime();
-    paintFormatBadge(state.actualMime);
-  } catch (_) {
-    paintFormatBadge(pickMime());
+    const opts = { videoBitsPerSecond: 250000 };
+    if (mime) opts.mimeType = mime;
+    rec = new MediaRecorder(mixed, opts);
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    const done = new Promise((res) => {
+      rec.onstop = () => res("stop");
+      rec.onerror = (e) => res("error:" + ((e && e.error && e.error.name) || ""));
+    });
+    rec.start(100);
+    const t0 = performance.now();
+    await new Promise((resolve) => {
+      const iv = setInterval(() => {
+        const el = performance.now() - t0;
+        paint(el);
+        if (el >= 320) { clearInterval(iv); resolve(); }
+      }, 40);
+    });
+    try { if (rec.state !== "inactive") rec.stop(); } catch (_) { /* 무시 */ }
+    const how = await Promise.race([done, new Promise((r) => setTimeout(() => r("timeout"), 2500))]);
+    if (rec.state !== "inactive") { try { rec.stop(); } catch (_) { /* 무시 */ } }
+    const actualMime = rec.mimeType || mime || "";
+    const type = actualMime.split(";")[0] || "video/webm";
+    const blob = new Blob(chunks, { type });
+    if (how !== "stop" || blob.size < 3072) {
+      return { ok: false, how, size: blob.size, mime: actualMime, reason: blob.size < 3072 ? "too_small" : how };
+    }
+    const decodable = await blobHasVideoFrame(blob);
+    return { ok: decodable, how, size: blob.size, mime: actualMime, decodable };
+  } catch (e) {
+    return { ok: false, mime: mime || "", reason: String((e && e.message) || e) };
+  } finally {
+    st.getTracks().forEach((t) => { try { t.stop(); } catch (_) { /* 무시 */ } });
+    try { osc.stop(); } catch (_) { /* 무시 */ }
+    try { g.disconnect(); } catch (_) { /* 무시 */ }
   }
+}
+
+// 실제로 어떤 코덱이 나오는지 확인합니다. 브라우저가 "지원한다"고 답해도 실제 캔버스 프레임
+// 인코딩에 실패하는 경우가 있어, 0.3초 실녹화로 blob 크기(≥3KB)와 비디오 디코딩까지 확인한 뒤
+// 안 되면 다음 후보(안드로이드에서는 webm 폴백 포함)로 자동 전환합니다.
+let formatProbed = false;
+let formatProbePromise = null;
+async function probeFormat() {
+  if (formatProbed) return state.actualMime || pickMime();
+  if (typeof MediaRecorder === "undefined") return "";
+  if (formatProbePromise) return formatProbePromise;
+  formatProbePromise = (async () => {
+    const cands = mimeCandidates();
+    const trials = [];
+    let workingCandidate = "";
+    let workingActual = "";
+    try {
+      const ac = await ensureAudio();
+      for (const m of cands) {
+        const r = await testRecorderMime(m, ac);
+        trials.push({ tryMime: m, ...r });
+        if (r.ok) { workingCandidate = m; workingActual = r.mime || m; break; }
+      }
+    } catch (_) { /* 아래에서 기본값으로 처리 */ }
+    if (!workingCandidate) workingCandidate = cands[0] || "";
+    if (!workingActual) workingActual = workingCandidate;
+    state.recordMime = workingCandidate;
+    state.actualMime = workingActual;
+    state.probeTrials = trials;
+    formatProbed = true;
+    paintFormatBadge(workingActual);
+    return workingActual;
+  })();
+  try { return await formatProbePromise; } finally { formatProbePromise = null; }
 }
 
 function paintFormatBadge(mime) {
@@ -1195,8 +1335,8 @@ function paintFormatBadge(mime) {
   const hint = $("#render-hint");
   if (hint) {
     hint.textContent = info.ext === "mp4"
-      ? "영상 길이만큼 실제로 재생하며 만듭니다. 20초 영상은 약 20초 걸립니다. 만드는 동안 이 화면을 닫지 마세요."
-      : "이 브라우저는 WebM으로 저장됩니다(유튜브 업로드 가능). 틱톡·인스타용 MP4는 크롬 최신 버전이나 엣지에서 저장하세요.";
+      ? "영상 길이만큼 실제로 재생하며 만듭니다. 20초 영상은 약 20초 걸립니다. 녹화 중에는 화면을 끄거나 다른 앱으로 이동하지 마세요."
+      : "이 브라우저는 WebM으로 저장됩니다(유튜브 업로드 가능). 녹화 중에는 화면을 끄거나 다른 앱으로 이동하지 마세요. 틱톡·인스타용 MP4는 크롬 최신 버전이나 엣지에서 저장하세요.";
   }
 }
 
@@ -1259,7 +1399,17 @@ async function runTimeline({ mode, onProgress }) {
 
   // 동영상 장면이 첫 프레임부터 바로 재생되도록 미리 준비합니다.
   const videoScenes = scenes.filter((s) => s.kind === "video" && s.videoEl && s.videoSrc);
-  if (videoScenes.length) await Promise.all(videoScenes.map((s) => waitVideoReady(s.videoEl, 5000)));
+  if (videoScenes.length) {
+    // 모바일 브라우저가 동영상을 전체 화면 플레이어로 가로채지 않고 캔버스에 계속 그릴 수 있게 합니다.
+    videoScenes.forEach((s) => {
+      try {
+        s.videoEl.playsInline = true;
+        s.videoEl.setAttribute("playsinline", "");
+        s.videoEl.setAttribute("webkit-playsinline", "");
+      } catch (_) { /* 무시 */ }
+    });
+    await Promise.all(videoScenes.map((s) => waitVideoReady(s.videoEl, 5000)));
+  }
 
   setupCanvasCanvasElement();
   const c = $("#canvas");
@@ -1341,8 +1491,10 @@ async function runTimeline({ mode, onProgress }) {
     if (videoTrack) mixed.addTrack(videoTrack);
     dest.stream.getAudioTracks().forEach((tr) => mixed.addTrack(tr));
     const mime = pickMime();
+    // 모바일은 하드웨어 인코더가 멈추지 않도록 720p·2.5Mbps로 낮춥니다.
+    const videoBitrate = IS_MOBILE ? 2500000 : (state.quality === "1080" ? 8000000 : 4500000);
     const opts = {
-      videoBitsPerSecond: state.quality === "1080" ? 8000000 : 4500000,
+      videoBitsPerSecond: videoBitrate,
       audioBitsPerSecond: 128000,
     };
     if (mime) opts.mimeType = mime;
@@ -1357,6 +1509,7 @@ async function runTimeline({ mode, onProgress }) {
   return new Promise((resolve) => {
     let stopped = false;
     let raf = 0;
+    let rafFallback = 0;
     let watchdog = 0;
     let lastWatchdogArm = 0;
 
@@ -1379,6 +1532,7 @@ async function runTimeline({ mode, onProgress }) {
 
     const cleanup = () => {
       cancelAnimationFrame(raf);
+      clearTimeout(rafFallback);
       clearTimeout(watchdog);
       sources.forEach((s) => { try { s.stop(); } catch (_) {} });
       pauseVideos();
@@ -1465,9 +1619,26 @@ async function runTimeline({ mode, onProgress }) {
       if (onProgress) onProgress(Math.max(0, Math.min(1, now / tl.total)), Math.max(0, now), tl.total);
       if (now >= tl.total + 0.05) { finish(false); return; }
       if (recError) { finish(false); return; }
-      raf = requestAnimationFrame(tick);
+      scheduleNext();
     };
-    raf = requestAnimationFrame(tick);
+    // requestAnimationFrame이 멈추거나 아주 느려지는 모바일 환경에서도 120ms 안에 다음 프레임을 그려
+    // (초당 약 8프레임) 녹화가 끊기지 않게 합니다. 평소에는 rAF가 먼저 실행되고 대체 타이머는 취소됩니다.
+    const scheduleNext = () => {
+      if (stopped) return;
+      cancelAnimationFrame(raf);
+      clearTimeout(rafFallback);
+      let fired = false;
+      const run = () => {
+        if (fired || stopped) return;
+        fired = true;
+        cancelAnimationFrame(raf);
+        clearTimeout(rafFallback);
+        tick();
+      };
+      raf = requestAnimationFrame(run);
+      rafFallback = setTimeout(run, 120);
+    };
+    scheduleNext();
     armWatchdog(true);
 
     activeRun = { mode, cancel: () => finish(true), redraw: redrawNow };
@@ -1501,6 +1672,11 @@ function setBusyUI(busy, label, mode = "record") {
   if (dot) dot.classList.toggle("busy", anyBusy);
   const pw = $("#progress-wrap");
   if (pw) pw.hidden = !anyBusy;
+  // 녹화 중에는 화면을 끄거나 다른 앱으로 이동하지 말라는 안내를 세 곳(상세·간단·미리보기)에 함께 보여 줍니다.
+  ["#rec-notice", "#s-rec-notice", "#pv-rec-notice"].forEach((sel) => {
+    const el = $(sel);
+    if (el) el.hidden = !isRecord;
+  });
   if (label) {
     const pt = $("#progress-text"); if (pt) pt.textContent = label;
   }
@@ -1627,6 +1803,10 @@ async function startRender() {
 
   $("#result-card").hidden = true;
   try {
+    setBusyUI(true, "녹화 준비 중…", "record");
+    // 이 기기에서 비디오 프레임이 실제로 저장되는 형식(코덱)을 먼저 실측합니다.
+    // (안드로이드 크롬에서 MP4가 지원된다고 답해도 실제로는 오디오만 저장되는 경우를 webm으로 자동 폴백)
+    try { await probeFormat(); } catch (_) { /* 무시 */ }
     setBusyUI(true, "음성 준비 중…", "record");
     const { fail } = await prepareVoices((d, n) => {
       if (!n) return;
@@ -1796,7 +1976,8 @@ function restoreProject() {
     state.presetId = d.presetId || null;
     state.bgm = d.bgm || { style: "upbeat", volume: 0.14 };
     state.transition = ["fade", "slide", "zoom", "cut"].includes(d.transition) ? d.transition : "fade";
-    state.quality = d.quality === "720" ? "720" : "1080";
+    // 모바일에서는 예전에 1080으로 저장된 작업도 720p로 자동 하향합니다.
+    state.quality = (d.quality === "720" || IS_MOBILE) ? "720" : "1080";
     state.scenes = d.scenes.map((s) => makeScene({
       kind: s.kind, bg: s.bg, title: s.title, subtitle: s.subtitle,
       narration: s.narration, holdDur: s.holdDur, imageSrc: s.imageSrc,
@@ -1848,13 +2029,14 @@ function resetProject() {
   simple.media.forEach((m) => { if (m.videoSrc) { try { URL.revokeObjectURL(m.videoSrc); } catch (_) {} } });
   simple.media = [];
   simple.plan = null;
+  simple.planPrompt = null;
   simple.done = false;
   const sp = $("#s-prompt");
   if (sp) sp.value = "";
   const sres = $("#s-result");
   if (sres) sres.hidden = true;
   renderSimpleMedia();
-  setSimpleStatus("한 줄만 적고 <b>✨ 자동 채우기</b>를 누르면 대본·자막·목소리가 자동으로 들어갑니다.");
+  setSimpleStatus("한 줄만 적고 아래 <b>🎬 바로 영상 만들기</b>를 누르면 대본·자막·목소리가 자동으로 들어가고 영상까지 한 번에 완성됩니다.");
   renderSceneList(); updateAll();
   goStep(1);
   toast("새로 시작합니다");
@@ -1866,11 +2048,13 @@ function resetProject() {
 const simple = {
   media: [],   // { id, kind, name, imageSrc, img, videoSrc, videoDur, videoW, videoH, start, len, volAuto, vol }
   plan: null,  // { brandName, brandTag, bgm, transition, scenes:[{title,subtitle,narration,bg}] }
+  planPrompt: null, // 이미 대본을 만든 명령어 (같은 명령어면 다시 AI를 부르지 않고 바로 녹화)
   busy: false,
   done: false,
   statusMode: null,     // "filled"이면 영상 길이가 바뀔 때마다 2번 안내 문구도 함께 갱신합니다.
   statusSource: "AI",
 };
+const AUTO_LINK_LABEL = "✨ 대본만 먼저 보기 (녹화 없이)";
 let simpleSeq = 0;
 
 function planFromScenes(scenes) {
@@ -1891,6 +2075,7 @@ function planFromScenes(scenes) {
 function adoptProjectIntoSimple() {
   if (!state.scenes.length) return;
   simple.plan = planFromScenes(state.scenes);
+  simple.planPrompt = null;
   simple.media = [];
   state.scenes.forEach((s) => {
     if (s.kind === "image" && s.imageSrc) {
@@ -1933,13 +2118,13 @@ function estimateTotal() {
 function filledStatusHtml() {
   const srcTxt = simple.statusSource || "AI";
   const sec = Math.round(estimateTotal());
-  return `✅ ${srcTxt}가 장면 <b>${state.scenes.length}개</b>의 대본·자막·목소리를 채웠어요 · 약 ${sec}초<br>이제 아래 <b>3번 [영상 만들기]</b>만 누르면 됩니다.`;
+  return `✅ ${srcTxt}가 장면 <b>${state.scenes.length}개</b>의 대본·자막·목소리를 채웠어요 · 약 ${sec}초<br>이제 아래 <b>🎬 바로 영상 만들기</b>만 누르면 한 번에 완성됩니다.`;
 }
 
 function makeLabel() {
-  if (!state.scenes.length) return "🎬 영상 만들기 (약 20초)";
+  if (!state.scenes.length) return "🎬 바로 영상 만들기";
   const sec = Math.max(1, Math.round(estimateTotal()));
-  return `${simple.done ? "🎬 다시 만들기" : "🎬 영상 만들기"} (약 ${sec}초)`;
+  return `${simple.done ? "🎬 다시 만들기" : "🎬 바로 영상 만들기"} (약 ${sec}초)`;
 }
 
 function updateSimpleUI() {
@@ -1950,7 +2135,7 @@ function updateSimpleUI() {
   const note = $("#s-make-note");
   if (note) {
     if (!state.scenes.length) {
-      note.textContent = "영상은 이 기기 안에서 만들어져요. 누르고 잠깐 기다리면 끝납니다.";
+      note.textContent = "영상은 이 기기 안에서 만들어져요. 버튼 한 번만 누르면 대본·자막·목소리 준비부터 녹화까지 한 번에 끝납니다.";
     } else {
       const sec = Math.round(estimateTotal());
       note.textContent = `장면 ${state.scenes.length}개 · 약 ${sec}초 · ${RATIOS[state.ratio].label} · 만드는 데 약 ${sec}초 걸려요`;
@@ -2215,59 +2400,79 @@ function composeFromSimple({ freshText = false } = {}) {
   saveProject();
 }
 
-/* ---------- 2단계: 한 줄 → 자동 채우기 ---------- */
-async function simpleAutoFill() {
-  if (simple.busy || activeRun) return;
+/* ---------- 2단계: 한 줄 → 대본·자막·목소리 자동 채우기 ----------
+   [🎬 바로 영상 만들기] 안에서도 먼저 자동 실행된 뒤 녹화까지 이어집니다.
+   보조 링크 [✨ 대본만 먼저 보기]를 누르면 녹화 없이 대본만 먼저 채웁니다. */
+async function simpleAutoFill({ fromMake = false } = {}) {
+  if (simple.busy || activeRun) return false;
   const input = $("#s-prompt");
   let text = ((input && input.value) || "").trim();
   if (!text) {
+    // 명령어가 비어 있으면 기본 프리셋 문구로 바로 만들어 줍니다.
     text = "우리 서비스 홍보";
     if (input) input.value = text;
   }
   simple.busy = true;
   simple.done = false;
   const btn = $("#s-autofill");
+  const makeBtn = $("#s-make");
   if (btn) { btn.disabled = true; btn.textContent = "만드는 중…"; }
+  if (fromMake && makeBtn) { makeBtn.disabled = true; makeBtn.textContent = "✨ 대본·자막 준비 중…"; }
   const res = $("#s-result");
   if (res) res.hidden = true;
   setSimpleStatus("✨ AI가 대본을 쓰고 있어요… 잠깐만 기다려 주세요.");
   try {
     const plan = await generateVideoPlan(text, { lang: state.lang, ratio: state.ratio });
     simple.plan = plan;
+    simple.planPrompt = text;
     composeFromSimple({ freshText: true });
     renderSimpleMedia();
     const srcTxt = plan.source === "ai" ? "AI" : "템플릿";
     simple.statusSource = srcTxt;
     setSimpleStatus(filledStatusHtml(), "filled");
-    toast("대본·자막·목소리가 준비됐습니다", "ok");
+    if (!fromMake) toast("대본·자막·목소리가 준비됐습니다", "ok");
+    return true;
   } catch (err) {
     setSimpleStatus("자동 채우기에 실패했어요: " + ((err && err.message) || err));
     toast("자동 채우기 실패: " + ((err && err.message) || err), "err");
     console.error(err);
+    return false;
   } finally {
     simple.busy = false;
-    if (btn) { btn.disabled = false; btn.textContent = "✨ 자동 채우기"; }
+    if (btn) { btn.disabled = false; btn.textContent = AUTO_LINK_LABEL; }
     updateSimpleUI();
+    if (fromMake && makeBtn) {
+      makeBtn.disabled = false;
+      makeBtn.textContent = makeLabel();
+    }
   }
 }
 
-/* ---------- 3단계: 영상 만들기 ---------- */
+/* ---------- 3단계: 버튼 하나로 대본 준비 → 녹화까지 한 번에 ---------- */
 async function simpleMake() {
   if (simple.busy || (activeRun && activeRun.mode === "record")) return;
   const prompt = (($("#s-prompt") || {}).value || "").trim();
-  if (!state.scenes.length) {
-    if (prompt) await simpleAutoFill();
-    if (!state.scenes.length) {
-      toast("먼저 사진을 올리거나, 2번에 무슨 영상인지 적어 주세요", "err");
-      const input = $("#s-prompt");
-      if (input) input.focus();
+  const hasPrompt = prompt.length > 0;
+  // 같은 명령어로 이미 대본을 채워 둔 경우(대본만 먼저 보기 등)에는 다시 AI를 부르지 않고 바로 녹화합니다.
+  const planMatches = hasPrompt && simple.planPrompt === prompt && state.scenes.length > 0;
+  const needsPlan = hasPrompt ? !planMatches : state.scenes.length === 0;
+  if (needsPlan) {
+    const ok = await simpleAutoFill({ fromMake: true });
+    if (!ok && !state.scenes.length) {
+      toast("영상을 만들 대본을 준비하지 못했습니다. 잠시 후 다시 시도해 주세요", "err");
       return;
     }
+  }
+  if (!state.scenes.length) {
+    toast("먼저 사진을 올리거나, 2번에 무슨 영상인지 적어 주세요", "err");
+    const input = $("#s-prompt");
+    if (input) input.focus();
+    return;
   }
   const res = $("#s-result");
   if (res) res.hidden = true;
   simple.done = false;
-  // 미리보기 재생 중에 [영상 만들기]를 누르면, startRender가 미리보기를 멈추고 이어서 내보냅니다.
+  // 미리보기 재생 중에 버튼을 누르면 startRender가 미리보기를 멈추고 이어서 내보냅니다.
   await startRender();
 }
 
@@ -2303,7 +2508,7 @@ function initSimple() {
       if (!chip || simple.busy) return;
       const input = $("#s-prompt");
       if (input) input.value = chip.dataset.prompt || chip.textContent.trim();
-      simpleAutoFill();
+      setSimpleStatus("명령어가 들어갔어요. 아래 <b>🎬 바로 영상 만들기</b>를 누르면 대본·목소리·녹화까지 한 번에 완성됩니다.");
     });
   }
   const fill = $("#s-autofill");
@@ -2311,7 +2516,7 @@ function initSimple() {
   const prompt = $("#s-prompt");
   if (prompt) {
     prompt.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); simpleAutoFill(); }
+      if (e.key === "Enter") { e.preventDefault(); simpleMake(); }
     });
   }
 
@@ -2386,6 +2591,11 @@ init();
 // 테스트/디버그용 (읽기 전용)
 window.__studio = {
   get state() { return state; },
+  get mobile() { return IS_MOBILE; },
+  get android() { return IS_ANDROID; },
   computeTimeline: () => computeTimeline(state.scenes),
+  canvasSize: () => canvasSize(),
   pickMime,
+  mimeCandidates,
+  probeFormat,
 };

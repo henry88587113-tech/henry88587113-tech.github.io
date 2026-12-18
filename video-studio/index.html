@@ -7,7 +7,7 @@
 <meta name="description" content="사진과 한 줄 설명만 넣으면 성우 음성·자막·음악까지 자동으로 붙는 무료 영상 제작 스튜디오. 서버비 0원, 사용 횟수 무제한." />
 <meta name="theme-color" content="#0A0C12" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%236C5CE7'/%3E%3Cpath d='M40 32l26 18-26 18z' fill='white'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="assets/css/style.css?v=22" />
+<link rel="stylesheet" href="assets/css/style.css?v=23" />
 </head>
 <body class="mode-simple">
 <header class="topbar">
@@ -66,14 +66,13 @@
           <h2 class="sstep-title">무슨 영상인가요?</h2>
           <div class="sinput-row">
             <input type="text" id="s-prompt" maxlength="120" autocomplete="off" placeholder="예) 배틀링고 홍보" aria-label="무슨 영상인지 한 줄로 적기" />
-            <button class="btn primary sfill" id="s-autofill" type="button">✨ 자동 채우기</button>
           </div>
           <div class="schips" id="s-chips">
             <button type="button" class="schip" data-prompt="배틀링고 홍보">배틀링고 홍보</button>
             <button type="button" class="schip" data-prompt="말문클릭 소개">말문클릭 소개</button>
             <button type="button" class="schip" data-prompt="코리언클릭 학생 영상">코리언클릭 학생 영상</button>
           </div>
-          <p class="sstatus" id="s-status">한 줄만 적고 <b>✨ 자동 채우기</b>를 누르면 대본·자막·목소리가 자동으로 들어갑니다.</p>
+          <p class="sstatus" id="s-status">한 줄만 적고 아래 <b>🎬 바로 영상 만들기</b>를 누르면 대본·자막·목소리가 자동으로 들어가고 영상까지 한 번에 완성됩니다.</p>
           <div class="sratio" role="group" aria-label="화면 비율">
             <button type="button" class="sratio-btn is-active" data-ratio="9:16">
               <span class="sr-ico" aria-hidden="true">📱</span>
@@ -86,6 +85,7 @@
               <span class="sr-d">16:9 · 유튜브·제안서</span>
             </button>
           </div>
+          <button type="button" class="slink" id="s-autofill">✨ 대본만 먼저 보기 (녹화 없이)</button>
         </div>
       </section>
 
@@ -94,15 +94,16 @@
         <div class="snum">3</div>
         <div class="sstep-body">
           <h2 class="sstep-title">영상 만들기</h2>
-          <button class="btn primary sbig" id="s-make" type="button">🎬 영상 만들기 (약 20초)</button>
+          <button class="btn primary sbig" id="s-make" type="button">🎬 바로 영상 만들기</button>
           <div class="sbar-wrap" id="s-progress-wrap" hidden>
             <div class="progress"><span id="s-progress-bar"></span></div>
             <div class="progress-meta">
               <span id="s-progress-text">준비 중…</span>
               <span id="s-progress-time"></span>
             </div>
+            <p class="rec-notice" id="s-rec-notice" hidden>📵 녹화 중에는 화면을 끄거나 다른 앱으로 이동하지 마세요</p>
           </div>
-          <p class="sstatus" id="s-make-note">영상은 이 기기 안에서 만들어져요. 누르고 잠깐 기다리면 끝납니다.</p>
+          <p class="sstatus" id="s-make-note">영상은 이 기기 안에서 만들어져요. 버튼 한 번만 누르면 대본·자막·목소리 준비부터 녹화까지 한 번에 끝납니다.</p>
           <div class="sresult" id="s-result" hidden>
             <video id="s-result-video" controls playsinline preload="metadata"></video>
             <a class="btn primary sbig save" id="s-download" download>💾 내 컴퓨터에 저장하기</a>
@@ -272,8 +273,9 @@
             <span id="progress-text">준비 중…</span>
             <span id="progress-time"></span>
           </div>
+          <p class="rec-notice" id="rec-notice" hidden>📵 녹화 중에는 화면을 끄거나 다른 앱으로 이동하지 마세요</p>
         </div>
-        <p class="hint" id="render-hint">영상 길이만큼 실제로 재생하며 만듭니다. 20초 영상은 약 20초 걸립니다. 만드는 동안 이 화면을 닫지 마세요.</p>
+        <p class="hint" id="render-hint">영상 길이만큼 실제로 재생하며 만듭니다. 20초 영상은 약 20초 걸립니다. 녹화 중에는 화면을 끄거나 다른 앱으로 이동하지 마세요.</p>
       </div>
 
       <div class="card result-card" id="result-card" hidden>
@@ -313,6 +315,7 @@
       <div class="pv-progress" id="pv-progress" hidden>
         <div class="pv-bar"><span id="pv-bar-fill"></span></div>
         <div class="pv-meta"><b id="pv-pct">0%</b><span id="pv-note">준비 중…</span></div>
+        <p class="rec-notice" id="pv-rec-notice" hidden>📵 녹화 중에는 화면을 끄거나 다른 앱으로 이동하지 마세요</p>
       </div>
       <div class="preview-foot">
         <button class="mini-btn" id="btn-play-inline" type="button" title="미리보기 재생">▶ 미리보기</button>
@@ -329,8 +332,8 @@
     <h2>이렇게 쓰면 됩니다 (딱 3단계)</h2>
     <ol class="howto">
       <li><b>1 · 사진이나 동영상 올리기</b> — 큰 점선 박스를 누르고 사진(여러 장 가능)이나 동영상을 고릅니다. 안 올려도 됩니다. 30초가 넘는 긴 동영상은 <b>앞 20초만</b> 자동으로 쓰고, 시작 초·길이는 직접 바꿀 수 있습니다.</li>
-      <li><b>2 · 무슨 영상인가요?</b> — <code>배틀링고 홍보</code>처럼 한 줄만 적고 <b>✨ 자동 채우기</b>를 누르면 대본·자막·성우 목소리가 자동으로 들어갑니다. 예시 칩을 눌러도 됩니다. 세로 쇼츠 / 가로 유튜브도 버튼 하나로 고릅니다.</li>
-      <li><b>3 · 영상 만들기</b> — <b>🎬 영상 만들기</b>를 누르면 오른쪽 미리보기에서 진행률이 차오르고, 끝나면 <b>💾 내 컴퓨터에 저장하기</b> 버튼이 뜹니다.</li>
+      <li><b>2 · 무슨 영상인가요?</b> — <code>배틀링고 홍보</code>처럼 한 줄만 적고 <b>세로 쇼츠 / 가로 유튜브</b>를 고릅니다. 예시 칩을 눌러도 됩니다. 대본만 먼저 보고 싶으면 <b>✨ 대본만 먼저 보기</b>를 누르세요.</li>
+      <li><b>3 · 영상 만들기</b> — 큰 <b>🎬 바로 영상 만들기</b> 버튼 하나만 누르면 AI 대본·자막·성우 목소리 준비부터 녹화까지 한 번에 끝나고, <b>💾 내 컴퓨터에 저장하기</b> 버튼이 뜹니다.</li>
     </ol>
     <h3>더 고치고 싶을 때</h3>
     <p class="howto-p">위쪽 <b>⚙️ 세부 편집</b>을 누르면 예전 1·2·3단계 편집 화면이 열립니다. 장면 순서, 장면마다 다른 대본, 원본 소리, 영상 맞춤, 전환 효과, 화질, 언어·성우까지 모두 고칠 수 있습니다. 다시 <b>✨ 초간단 모드</b>를 누르면 쉬운 화면으로 돌아옵니다.</p>
@@ -350,6 +353,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="assets/js/app.js?v=22"></script>
+<script type="module" src="assets/js/app.js?v=23"></script>
 </body>
 </html>

@@ -574,6 +574,16 @@ body.mode-detail .simple{display:none !important}
 .sstatus b{color:#fff}
 #s-media-status{color:#a9f5d0}
 
+/* 보조 링크 · 대본만 먼저 보기 */
+.slink{
+  align-self:flex-start;width:max-content;max-width:100%;
+  background:none;border:0;padding:2px 2px;margin:0;
+  font-size:12.5px;font-weight:700;color:#b7c2ff;text-decoration:underline;
+  text-underline-offset:3px;cursor:pointer;
+}
+.slink:hover{color:#fff}
+.slink:disabled{opacity:.55;cursor:wait}
+
 /* 2단계 · 비율 큰 버튼 2개 */
 .sratio{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sratio-btn{
@@ -606,6 +616,17 @@ body.mode-detail .simple{display:none !important}
   background:linear-gradient(180deg,rgba(61,220,151,.1),transparent 50%),rgba(255,255,255,.02);
 }
 .sresult video{width:auto;max-width:100%;height:auto;max-height:52vh;margin:0 auto;border-radius:12px;background:#000;display:block}
+
+/* 녹화 중 화면 유지 안내 */
+.rec-notice{
+  margin:10px 0 0;padding:10px 12px;border-radius:12px;
+  background:linear-gradient(135deg,rgba(255,190,60,.22),rgba(255,120,80,.16));
+  border:1px solid rgba(255,196,80,.62);color:#ffe7a8;
+  font-size:13px;font-weight:800;line-height:1.45;text-align:center;letter-spacing:-.1px;
+  box-shadow:0 8px 22px -16px rgba(255,180,60,.9);
+  word-break:keep-all;
+}
+.pv-progress .rec-notice{font-size:11.5px;font-weight:700;padding:6px 8px;margin-top:6px}
 
 /* 미리보기 카드 진행률 */
 .pv-progress{margin-top:10px}
