@@ -1,9 +1,9 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=19";
-import { buildBgmBuffer } from "./bgm.js?v=19";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=19";
-import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=19";
-import { generateVideoPlan } from "./aiplan.js?v=19";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=20";
+import { buildBgmBuffer } from "./bgm.js?v=20";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=20";
+import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=20";
+import { generateVideoPlan } from "./aiplan.js?v=20";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -1287,6 +1287,7 @@ async function runTimeline({ mode, onProgress }) {
     let stopped = false;
     let raf = 0;
     let watchdog = 0;
+    let lastWatchdogArm = 0;
 
     const pauseVideos = () => {
       videoScenes.forEach((s) => {
@@ -1331,8 +1332,19 @@ async function runTimeline({ mode, onProgress }) {
       resolve({ blob, cancelled, error: recError });
     };
 
+    // 화면이 백그라운드로 가거나 멈춰서 requestAnimationFrame이 8초 넘게 안 돌 때만 종료합니다.
+    // (느린 기기에서 그리기가 잠깐 느려지는 것만으로 영상이 잘리지 않도록 매번 되감습니다)
+    const armWatchdog = (force) => {
+      const pn = performance.now();
+      if (!force && pn - lastWatchdogArm < 1000) return;
+      lastWatchdogArm = pn;
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => { if (!stopped) finish(false); }, 8000);
+    };
+
     const tick = () => {
       if (stopped) return;
+      armWatchdog(false);
       const now = ac.currentTime - t0;
       const t = Math.max(0, Math.min(tl.total, now));
 
@@ -1374,9 +1386,7 @@ async function runTimeline({ mode, onProgress }) {
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-
-    // 화면이 백그라운드로 가면 requestAnimationFrame이 멈추므로 안전장치
-    watchdog = setTimeout(() => { if (!stopped) finish(false); }, (tl.total + 6) * 1000);
+    armWatchdog(true);
 
     activeRun = { cancel: () => finish(true) };
   }).finally(() => { activeRun = null; });
