@@ -1609,6 +1609,10 @@ function showResult(blob) {
       ? `완성! ${mb.toFixed(1)}MB · WebM 파일이에요. 유튜브에는 바로 올릴 수 있어요.`
       : `완성! ${mb.toFixed(1)}MB · ${isMp4 ? "MP4" : "WebM"} 파일이에요. 유튜브·틱톡·인스타그램에 올릴 수 있어요.`;
     updateSimpleUI();
+    // 초간단 모드에서는 저장 버튼이 바로 보이게 그 자리로 이동합니다.
+    if (document.body.classList.contains("mode-simple")) {
+      setTimeout(() => sres.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+    }
   }
   toast("영상이 완성됐습니다! 아래에서 저장하세요", "ok");
 }
