@@ -1611,7 +1611,10 @@ function showResult(blob) {
     updateSimpleUI();
     // 초간단 모드에서는 저장 버튼이 바로 보이게 그 자리로 이동합니다.
     if (document.body.classList.contains("mode-simple")) {
-      setTimeout(() => sres.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+      setTimeout(() => {
+        const target = $("#s-download") || sres;
+        try { target.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {}
+      }, 150);
     }
   }
   toast("영상이 완성됐습니다! 아래에서 저장하세요", "ok");
