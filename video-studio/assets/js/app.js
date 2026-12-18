@@ -1571,14 +1571,17 @@ function showResult(blob) {
 
   const v = $("#result-video");
   v.src = url;
-  v.onloadedmetadata = () => { try { v.currentTime = Math.min(0.6, (v.duration || 1) * 0.05); } catch (_) {} };
+  v.onloadedmetadata = () => { try { v.currentTime = Math.min(1.2, Math.max(0.2, (v.duration || 2) * 0.05)); } catch (_) {} };
   const a = $("#btn-download");
   a.href = url;
   a.download = name;
 
   // 초간단 모드: 큰 저장 버튼과 미리보기 영상도 같은 파일로 연결합니다.
   const sv = $("#s-result-video");
-  if (sv) sv.src = url;
+  if (sv) {
+    sv.src = url;
+    sv.onloadedmetadata = () => { try { sv.currentTime = Math.min(1.2, Math.max(0.2, (sv.duration || 2) * 0.05)); } catch (_) {} };
+  }
   const sa = $("#s-download");
   if (sa) { sa.href = url; sa.download = name; }
   simple.done = true;
