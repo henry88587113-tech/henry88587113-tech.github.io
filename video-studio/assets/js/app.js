@@ -1,9 +1,9 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=21";
-import { buildBgmBuffer } from "./bgm.js?v=21";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=21";
-import { computeTimeline, drawFrame, sceneDuration, videoWindow, LEAD_IN, FONT_STACK } from "./render.js?v=21";
-import { generateVideoPlan } from "./aiplan.js?v=21";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=22";
+import { buildBgmBuffer } from "./bgm.js?v=22";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=22";
+import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK } from "./render.js?v=22";
+import { generateVideoPlan } from "./aiplan.js?v=22";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -170,13 +170,24 @@ function setRatio(ratio, { silent } = {}) {
   if (!RATIOS[ratio]) return;
   state.ratio = ratio;
   $$(".ratio-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.ratio === ratio));
+  syncSimpleRatio();
   const size = RATIOS[ratio];
   $("#preview-size").textContent = `${size.w}×${size.h}`;
   const stage = $("#stage");
   stage.classList.toggle("vertical", ratio === "9:16");
   stage.classList.toggle("horizontal", ratio === "16:9");
   setupCanvasCanvasElement();
-  updateAll();
+  // 비율이 바뀌면 새 캔버스 크기로 즉시 비우고(clearRect) 전체 프레임을 다시 그립니다.
+  const c = $("#canvas");
+  const ctx = canvasCtx();
+  ctx.clearRect(0, 0, c.width, c.height);
+  if (activeRun && activeRun.redraw) {
+    // 미리보기 재생 중이면 재생 위치를 그대로 유지한 채 새 비율의 전체 프레임을 바로 다시 그립니다.
+    activeRun.redraw();
+    updateMetaUI();
+  } else {
+    updateAll();
+  }
   if (!silent) saveProject();
 }
 
@@ -310,7 +321,7 @@ function updateSceneCard(i) {
   const s = state.scenes[i];
   if (!el || !s) return;
   const len = el.querySelector('[data-role="len"]');
-  const dur = sceneDuration(s);
+  const dur = estimatedSceneDuration(s);
   len.textContent = `${dur.toFixed(1)}초${s.audioDur ? "" : " (예상)"}`;
   const kindEl = el.querySelector('[data-role="kind"]');
   if (kindEl) {
@@ -444,10 +455,18 @@ function bindEvents() {
   $("#btn-prev").addEventListener("click", () => goStep(Math.max(1, state.step - 1)));
 
   $("#btn-voice-test").addEventListener("click", testVoice);
-  $("#btn-preview").addEventListener("click", () => previewPlayback());
-  $("#btn-play-inline").addEventListener("click", () => { goStep(3, { silent: true }); previewPlayback(); });
+  $("#btn-preview").addEventListener("click", () => {
+    if (previewRunning) { stopPreview(); return; }
+    previewPlayback();
+  });
+  $("#btn-play-inline").addEventListener("click", () => {
+    if (previewRunning) { stopPreview(); return; }
+    if (activeRun) return;
+    goStep(3, { silent: true });
+    previewPlayback();
+  });
   $("#btn-render").addEventListener("click", () => startRender());
-  $("#btn-stop").addEventListener("click", () => { if (activeRun) activeRun.cancel(); });
+  $("#btn-stop").addEventListener("click", () => { if (activeRun) activeRun.cancel(); else stopPreview(); });
   $("#btn-again").addEventListener("click", () => {
     $("#result-card").hidden = true;
     goStep(3);
@@ -870,12 +889,13 @@ async function synthScene(i) {
   }
 }
 
-async function prepareVoices(onStep) {
+async function prepareVoices(onStep, shouldStop) {
   const targets = [];
   state.scenes.forEach((s, i) => { if (s.narration.trim() && !s.audio) targets.push(i); });
   let done = 0;
   const fail = [];
   for (const i of targets) {
+    if (shouldStop && shouldStop()) break;
     try {
       await synthScene(i);
     } catch (e) {
@@ -998,7 +1018,7 @@ async function runAiCreate() {
     // 전 장면 성우 음성 자동 생성
     goStep(3, { silent: true });
     $("#progress-wrap").hidden = false;
-    setBusyUI(true, "성우 음성 준비 중…");
+    setBusyUI(true, "성우 음성 준비 중…", "prepare");
     $("#progress-bar").style.width = "0%";
     const { fail } = await prepareVoices((d, n) => {
       $("#progress-text").textContent = `성우 음성 만드는 중… ${d}/${n}`;
@@ -1009,7 +1029,7 @@ async function runAiCreate() {
       // 사용자 조작 없이도 다음 “미리보기/영상 만들기” 클릭 시 바로 소리가 나도록 미리 시도
       try { await Promise.race([ac.resume(), new Promise((r) => setTimeout(r, 400))]); } catch (_) {}
     }
-    setBusyUI(false);
+    setBusyUI(false, null, "prepare");
     $("#progress-wrap").hidden = true;
     $("#progress-bar").style.width = "0%";
     updateAll();
@@ -1021,7 +1041,7 @@ async function runAiCreate() {
     }
     setAiStatus(`✅ ${srcTxt} 완료 — 장면 ${n}개 · ${(LANG_BY_ID[state.lang] || LANGS[0]).name} 성우 음성 준비됨. 3단계에서 [미리보기 재생] 또는 [영상 만들기]를 누르세요.`);
   } catch (err) {
-    setBusyUI(false);
+    setBusyUI(false, null, "prepare");
     $("#progress-wrap").hidden = true;
     setAiStatus("자동 제작에 실패했습니다: " + ((err && err.message) || err));
     toast("자동 제작 실패: " + ((err && err.message) || err), "err");
@@ -1069,22 +1089,27 @@ function drawPreview() {
 
 function updateAll() {
   drawPreview();
+  updateMetaUI();
+}
+
+/* 화면에 보이는 영상 길이·요약·비율 문구를 모두 같은 계산 함수(totalDuration)로 맞춥니다. */
+function updateMetaUI() {
   updateSummary();
-  const tl = computeTimeline(state.scenes);
+  const total = totalDuration(state.scenes);
   const n = state.scenes.length;
-  $("#preview-meta").textContent = `장면 ${n}개 · ${n ? tl.total.toFixed(1) : "0.0"}초`;
+  $("#preview-meta").textContent = `장면 ${n}개 · ${n ? total.toFixed(1) : "0.0"}초`;
   updateSimpleUI();
 }
 
 function updateSummary() {
-  const tl = computeTimeline(state.scenes);
+  const total = totalDuration(state.scenes);
   const narrated = state.scenes.filter((s) => s.narration.trim()).length;
   const ready = state.scenes.filter((s) => s.audio).length;
   const size = RATIOS[state.ratio];
   $("#summary").innerHTML = `
     <div class="sum-item"><div class="k">화면</div><div class="v">${size.label}</div></div>
     <div class="sum-item"><div class="k">장면</div><div class="v">${state.scenes.length}개</div></div>
-    <div class="sum-item"><div class="k">영상 길이</div><div class="v">${state.scenes.length ? tl.total.toFixed(1) + "초" : "-"}</div></div>
+    <div class="sum-item"><div class="k">영상 길이</div><div class="v">${state.scenes.length ? total.toFixed(1) + "초" : "-"}</div></div>
     <div class="sum-item"><div class="k">음성</div><div class="v">${narrated ? `${ready}/${narrated} 준비` : "없음"}</div></div>`;
 }
 
@@ -1238,10 +1263,16 @@ async function runTimeline({ mode, onProgress }) {
 
   setupCanvasCanvasElement();
   const c = $("#canvas");
-  const W = c.width, H = c.height;
   const ctx = canvasCtx();
 
-  drawFrame(ctx, W, H, scenes, LEAD_IN + 0.02, tl, { brandTag: state.brandTag, transition: state.transition });
+  // 매 프레임 현재 캔버스 크기를 다시 읽고, 전체를 지운 뒤 그립니다.
+  // (재생 도중 9:16 ↔ 16:9로 바꿔도 새 크기로 전체 프레임이 즉시 그려져 잔상이 남지 않습니다)
+  const drawNow = (t) => {
+    const W = c.width, H = c.height;
+    ctx.clearRect(0, 0, W, H);
+    drawFrame(ctx, W, H, scenes, t, tl, { brandTag: state.brandTag, transition: state.transition });
+  };
+  drawNow(LEAD_IN + 0.02);
 
   const master = ac.createGain();
   master.gain.value = 1;
@@ -1328,6 +1359,14 @@ async function runTimeline({ mode, onProgress }) {
     let raf = 0;
     let watchdog = 0;
     let lastWatchdogArm = 0;
+
+    // 비율 전환 직후처럼 외부에서 즉시 다시 그려야 할 때, 재생 위치를 유지한 채 현재 프레임을 다시 그립니다.
+    const redrawNow = () => {
+      if (stopped) return;
+      const now = ac.currentTime - t0;
+      const t = Math.max(0, Math.min(tl.total, now));
+      drawNow(t);
+    };
 
     const pauseVideos = () => {
       videoScenes.forEach((s) => {
@@ -1422,7 +1461,7 @@ async function runTimeline({ mode, onProgress }) {
         }
       }
 
-      drawFrame(ctx, W, H, scenes, t, tl, { brandTag: state.brandTag, transition: state.transition });
+      drawNow(t);
       if (onProgress) onProgress(Math.max(0, Math.min(1, now / tl.total)), Math.max(0, now), tl.total);
       if (now >= tl.total + 0.05) { finish(false); return; }
       if (recError) { finish(false); return; }
@@ -1431,39 +1470,72 @@ async function runTimeline({ mode, onProgress }) {
     raf = requestAnimationFrame(tick);
     armWatchdog(true);
 
-    activeRun = { cancel: () => finish(true) };
+    activeRun = { mode, cancel: () => finish(true), redraw: redrawNow };
   }).finally(() => { activeRun = null; });
 }
 
-function setBusyUI(busy, label) {
-  $("#btn-preview").disabled = busy;
-  $("#btn-render").disabled = busy;
-  $("#btn-stop").hidden = !busy;
-  $("#live-dot").classList.toggle("busy", !!busy);
-  $("#progress-wrap").hidden = !busy;
-  if (label) $("#progress-text").textContent = label;
+/* busy UI — mode: "preview"(미리보기) · "record"(MP4 내보내기) · "prepare"(준비)
+   미리보기 중에는 미리보기 버튼만 ⏹ 미리보기 멈춤으로 바뀌고,
+   3번 [영상 만들기]는 실제 내보내기(record·prepare) 때만 '만드는 중…'이 됩니다. */
+function setBusyUI(busy, label, mode = "record") {
+  const isPreview = !!busy && mode === "preview";
+  const isRecord = !!busy && mode === "record";
+  const isPrepare = !!busy && mode === "prepare";
+  const anyBusy = isPreview || isRecord || isPrepare;
 
-  // 초간단 모드에도 같은 상태를 보여 줍니다.
+  // 세부 편집 3단계 버튼
+  const bp = $("#btn-preview");
+  if (bp) {
+    bp.textContent = isPreview ? "⏹ 미리보기 멈춤" : "미리보기 재생";
+    bp.classList.toggle("is-playing", isPreview);
+    bp.disabled = isRecord || isPrepare;
+  }
+  const br = $("#btn-render");
+  if (br) {
+    br.textContent = isRecord ? "⏳ 만드는 중…" : "영상 만들기";
+    br.disabled = isRecord || isPrepare;
+  }
+  const bs = $("#btn-stop");
+  if (bs) bs.hidden = !isRecord;
+  const dot = $("#live-dot");
+  if (dot) dot.classList.toggle("busy", anyBusy);
+  const pw = $("#progress-wrap");
+  if (pw) pw.hidden = !anyBusy;
+  if (label) {
+    const pt = $("#progress-text"); if (pt) pt.textContent = label;
+  }
+
+  // 미리보기 카드의 ▶ 미리보기 버튼 — 미리보기 중에만 ⏹ 멈춤으로 바뀝니다.
+  const inline = $("#btn-play-inline");
+  if (inline) {
+    inline.textContent = isPreview ? "⏹ 미리보기 멈춤" : "▶ 미리보기";
+    inline.classList.toggle("is-playing", isPreview);
+    inline.disabled = isRecord || isPrepare;
+  }
+
+  // 초간단 모드 3번 [영상 만들기] — 실제 내보내기 때만 '만드는 중…' + 비활성화
   const sm = $("#s-make");
   if (sm) {
-    sm.disabled = busy;
-    sm.textContent = busy ? "🎬 만드는 중…" : makeLabel();
+    sm.disabled = isRecord || isPrepare;
+    sm.textContent = (isRecord || isPrepare) ? "🎬 만드는 중…" : makeLabel();
   }
   const sw = $("#s-progress-wrap");
-  if (sw) sw.hidden = !busy;
-  const st = $("#s-progress-text");
-  if (st && label) st.textContent = label;
+  if (sw) sw.hidden = !anyBusy;
+  if (label) {
+    const st = $("#s-progress-text"); if (st) st.textContent = label;
+  }
   const pv = $("#pv-progress");
-  if (pv) pv.hidden = !busy;
-  const pn = $("#pv-note");
-  if (pn && busy && label) pn.textContent = label;
-  if (busy) {
-    const sb = $("#s-progress-bar");
-    if (sb) sb.style.width = "0%";
-    const pf = $("#pv-bar-fill");
-    if (pf) pf.style.width = "0%";
-    const pp = $("#pv-pct");
-    if (pp) pp.textContent = "0%";
+  if (pv) pv.hidden = !anyBusy;
+  if (label) {
+    const pn = $("#pv-note"); if (pn) pn.textContent = label;
+  }
+  if (anyBusy) {
+    const bar = $("#progress-bar"); if (bar) bar.style.width = "0%";
+    const sb = $("#s-progress-bar"); if (sb) sb.style.width = "0%";
+    const pf = $("#pv-bar-fill"); if (pf) pf.style.width = "0%";
+    const pp = $("#pv-pct"); if (pp) pp.textContent = "0%";
+    const pt = $("#progress-time"); if (pt) pt.textContent = "";
+    const st2 = $("#s-progress-time"); if (st2) st2.textContent = "";
   }
 }
 
@@ -1479,35 +1551,64 @@ function paintProgress(p, t, total) {
   const pp = $("#pv-pct"); if (pp) pp.textContent = Math.round((Number(p) || 0) * 100) + "%";
 }
 
+/* 미리보기 실행 상태 — 재생 버튼 하나만 문구가 바뀌고, stopPreview()는 진행 중인 미리보기를 멈춥니다. */
+let previewRunning = false;
+let previewCancelRequested = false;
+let previewEndResolvers = [];
+
+function waitPreviewEnd() {
+  if (!previewRunning) return Promise.resolve();
+  return new Promise((resolve) => previewEndResolvers.push(resolve));
+}
+
+function stopPreview() {
+  if (!previewRunning) return;
+  previewCancelRequested = true;
+  if (activeRun && activeRun.mode === "preview") {
+    try { activeRun.cancel(); } catch (_) {}
+  }
+}
+
 async function previewPlayback() {
   if (!state.scenes.length) { toast("먼저 장면을 만들어 주세요"); return; }
-  if (activeRun) return;
+  if (previewRunning || (activeRun && activeRun.mode === "record")) return;
+  previewRunning = true;
+  previewCancelRequested = false;
+  let cancelled = false;
   try {
-    setBusyUI(true, "음성 준비 중…");
+    setBusyUI(true, "음성 준비 중…", "preview");
     const { fail } = await prepareVoices((d, n) => {
-      if (n) $("#progress-text").textContent = `음성 준비 중… ${d}/${n}`;
-    });
-    if (fail.length) toast(`음성 ${fail.length}개를 만들지 못했습니다 (나머지로 재생)`, "err");
-    updateAll();
-    setBusyUI(true, "미리보기 재생 중…");
-    let last = 0;
-    const { cancelled } = await runTimeline({
-      mode: "preview",
-      onProgress: (p, t, total) => {
-        paintProgress(p, t, total);
-        last = p;
-      },
-    });
-    setBusyUI(false);
-    $("#progress-bar").style.width = "0%";
-    $("#progress-text").textContent = cancelled ? "미리보기를 멈췄습니다" : "미리보기 끝";
-    $("#progress-wrap").hidden = false;
-    setTimeout(() => { if (!activeRun) $("#progress-wrap").hidden = true; }, 2500);
-    drawPreview();
+      if (!n) return;
+      const txt = `음성 준비 중… ${d}/${n}`;
+      const pt = $("#progress-text"); if (pt) pt.textContent = txt;
+      const st = $("#s-progress-text"); if (st) st.textContent = txt;
+      const pn = $("#pv-note"); if (pn) pn.textContent = txt;
+    }, () => previewCancelRequested);
+    if (previewCancelRequested) {
+      cancelled = true;
+    } else {
+      if (fail.length) toast(`음성 ${fail.length}개를 만들지 못했습니다 (나머지로 재생)`, "err");
+      updateAll();
+      setBusyUI(true, "미리보기 재생 중…", "preview");
+      const res = await runTimeline({
+        mode: "preview",
+        onProgress: (p, t, total) => { paintProgress(p, t, total); },
+      });
+      cancelled = !!res.cancelled;
+    }
   } catch (err) {
-    setBusyUI(false);
     toast("미리보기 실패: " + (err.message || err), "err");
     console.error(err);
+  } finally {
+    previewRunning = false;
+    previewCancelRequested = false;
+    setBusyUI(false, null, "preview");
+    const bar = $("#progress-bar"); if (bar) bar.style.width = "0%";
+    const pt = $("#progress-text"); if (pt) pt.textContent = cancelled ? "미리보기를 멈췄습니다" : "미리보기 끝";
+    const pw = $("#progress-wrap"); if (pw) pw.hidden = false;
+    setTimeout(() => { if (!activeRun && !previewRunning) { const w = $("#progress-wrap"); if (w) w.hidden = true; } }, 2500);
+    updateAll();
+    previewEndResolvers.splice(0).forEach((r) => r());
   }
 }
 
@@ -1517,26 +1618,35 @@ async function startRender() {
     toast("이 브라우저는 영상 저장을 지원하지 않습니다. 크롬 최신 버전을 써 주세요.", "err");
     return;
   }
+  // 미리보기가 재생 중이면 먼저 멈추고, 완전히 끝난 뒤 이어서 내보내기를 시작합니다.
+  if (previewRunning) {
+    stopPreview();
+    await waitPreviewEnd();
+  }
   if (activeRun) return;
 
   $("#result-card").hidden = true;
   try {
-    setBusyUI(true, "음성 준비 중…");
+    setBusyUI(true, "음성 준비 중…", "record");
     const { fail } = await prepareVoices((d, n) => {
-      if (n) $("#progress-text").textContent = `음성 준비 중… ${d}/${n}`;
+      if (!n) return;
+      const txt = `음성 준비 중… ${d}/${n}`;
+      const pt = $("#progress-text"); if (pt) pt.textContent = txt;
+      const st = $("#s-progress-text"); if (st) st.textContent = txt;
+      const pn = $("#pv-note"); if (pn) pn.textContent = txt;
     });
     if (fail.length) toast(`음성 ${fail.length}개 실패 — 그 장면은 무음으로 만듭니다`, "err");
     updateAll();
 
-    const tl = computeTimeline(state.scenes);
-    setBusyUI(true, `영상 만드는 중… ${tl.total.toFixed(0)}초짜리`);
+    const totalSec = totalDuration(state.scenes);
+    setBusyUI(true, `영상 만드는 중… ${totalSec.toFixed(0)}초짜리`, "record");
     const { blob, cancelled, error } = await runTimeline({
       mode: "record",
-      onProgress: (p, t, total) => {
-        paintProgress(p, t, total);
+      onProgress: (p, t, tot) => {
+        paintProgress(p, t, tot);
       },
     });
-    setBusyUI(false);
+    setBusyUI(false, null, "record");
 
     if (cancelled) {
       toast("영상 만들기를 멈췄습니다");
@@ -1551,7 +1661,7 @@ async function startRender() {
     }
     showResult(blob);
   } catch (err) {
-    setBusyUI(false);
+    setBusyUI(false, null, "record");
     toast("영상 만들기 실패: " + (err.message || err), "err");
     console.error(err);
   } finally {
@@ -1758,6 +1868,8 @@ const simple = {
   plan: null,  // { brandName, brandTag, bgm, transition, scenes:[{title,subtitle,narration,bg}] }
   busy: false,
   done: false,
+  statusMode: null,     // "filled"이면 영상 길이가 바뀔 때마다 2번 안내 문구도 함께 갱신합니다.
+  statusSource: "AI",
 };
 let simpleSeq = 0;
 
@@ -1803,32 +1915,30 @@ function setMode(mode, { silent } = {}) {
   if (!silent) window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function setSimpleStatus(html) {
+function setSimpleStatus(html, mode) {
   const el = $("#s-status");
   if (el) el.innerHTML = html;
+  simple.statusMode = mode || null;
 }
 
 function syncSimpleRatio() {
   $$(".sratio-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.ratio === state.ratio));
 }
 
-/* 성우 음성을 만들기 전에도 실제 영상 길이에 가깝게 어림잡습니다(한국어 기준 약 5.6자/초). */
+/* 화면에 보이는 영상 길이는 모두 render.js의 totalDuration 하나만 씁니다(미리보기·요약·2번·3번). */
 function estimateTotal() {
-  if (!state.scenes.length) return 0;
-  let total = 0.85; // 시작·끝 여백
-  state.scenes.forEach((s) => {
-    const narr = String(s.narration || "").trim();
-    const narrEst = narr ? Math.max(1.6, narr.length / 5.6 + 0.62) : Math.max(1.5, Number(s.holdDur) || 3);
-    const base = s.audioDur ? Math.max(1.6, s.audioDur + 0.62) : narrEst;
-    const clip = s.kind === "video" ? videoWindow(s).len : 0;
-    total += Math.max(base, clip > 0.2 ? clip : 0);
-  });
-  return total;
+  return totalDuration(state.scenes);
+}
+
+function filledStatusHtml() {
+  const srcTxt = simple.statusSource || "AI";
+  const sec = Math.round(estimateTotal());
+  return `✅ ${srcTxt}가 장면 <b>${state.scenes.length}개</b>의 대본·자막·목소리를 채웠어요 · 약 ${sec}초<br>이제 아래 <b>3번 [영상 만들기]</b>만 누르면 됩니다.`;
 }
 
 function makeLabel() {
   if (!state.scenes.length) return "🎬 영상 만들기 (약 20초)";
-  const sec = Math.max(8, Math.round(estimateTotal()));
+  const sec = Math.max(1, Math.round(estimateTotal()));
   return `${simple.done ? "🎬 다시 만들기" : "🎬 영상 만들기"} (약 ${sec}초)`;
 }
 
@@ -1838,13 +1948,19 @@ function updateSimpleUI() {
   const btn = $("#s-make");
   if (btn && !btn.disabled) btn.textContent = makeLabel();
   const note = $("#s-make-note");
-  if (note && !activeRun) {
+  if (note) {
     if (!state.scenes.length) {
       note.textContent = "영상은 이 기기 안에서 만들어져요. 누르고 잠깐 기다리면 끝납니다.";
     } else {
       const sec = Math.round(estimateTotal());
       note.textContent = `장면 ${state.scenes.length}개 · 약 ${sec}초 · ${RATIOS[state.ratio].label} · 만드는 데 약 ${sec}초 걸려요`;
     }
+  }
+  // 자동 채우기 직후의 2번 안내 문구도 영상 길이가 바뀌면(음성 준비 후 등) 함께 맞춥니다.
+  if (simple.statusMode === "filled" && state.scenes.length) {
+    const el = $("#s-status");
+    const html = filledStatusHtml();
+    if (el && el.innerHTML !== html) el.innerHTML = html;
   }
   updateSimpleMediaStatus();
 }
@@ -2120,9 +2236,9 @@ async function simpleAutoFill() {
     simple.plan = plan;
     composeFromSimple({ freshText: true });
     renderSimpleMedia();
-    const tl = estimateTotal();
     const srcTxt = plan.source === "ai" ? "AI" : "템플릿";
-    setSimpleStatus(`✅ ${srcTxt}가 장면 <b>${state.scenes.length}개</b>의 대본·자막·목소리를 채웠어요 · 약 ${Math.round(tl)}초<br>이제 아래 <b>3번 [영상 만들기]</b>만 누르면 됩니다.`);
+    simple.statusSource = srcTxt;
+    setSimpleStatus(filledStatusHtml(), "filled");
     toast("대본·자막·목소리가 준비됐습니다", "ok");
   } catch (err) {
     setSimpleStatus("자동 채우기에 실패했어요: " + ((err && err.message) || err));
@@ -2137,7 +2253,7 @@ async function simpleAutoFill() {
 
 /* ---------- 3단계: 영상 만들기 ---------- */
 async function simpleMake() {
-  if (activeRun || simple.busy) return;
+  if (simple.busy || (activeRun && activeRun.mode === "record")) return;
   const prompt = (($("#s-prompt") || {}).value || "").trim();
   if (!state.scenes.length) {
     if (prompt) await simpleAutoFill();
@@ -2151,6 +2267,7 @@ async function simpleMake() {
   const res = $("#s-result");
   if (res) res.hidden = true;
   simple.done = false;
+  // 미리보기 재생 중에 [영상 만들기]를 누르면, startRender가 미리보기를 멈추고 이어서 내보냅니다.
   await startRender();
 }
 

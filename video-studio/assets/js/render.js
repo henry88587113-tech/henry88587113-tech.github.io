@@ -39,6 +39,36 @@ export function sceneDuration(scene) {
 export const LEAD_IN = 0.35;
 export const TAIL = 0.5;
 
+/* 성우 음성이 아직 준비되지 않은 장면의 길이를 대본 글자 수로 어림잡습니다(한국어 기준 약 5.6자/초).
+   목소리가 이미 준비된 장면은 실제 audioDur를 그대로 씁니다.
+   화면(미리보기·요약·2번·3번 버튼 문구)에 보이는 "영상 길이"는 모두 이 함수 하나만 참조합니다. */
+export const NARR_CHARS_PER_SEC = 5.6;
+
+export function estimatedSceneDuration(scene) {
+  let base;
+  if (scene.audioDur && scene.audioDur > 0.2) {
+    base = Math.max(1.6, scene.audioDur + 0.62);
+  } else {
+    const narr = String(scene.narration || "").trim();
+    base = narr
+      ? Math.max(1.6, narr.length / NARR_CHARS_PER_SEC + 0.62)
+      : Math.max(1.5, Number(scene.holdDur) || 3.0);
+  }
+  if (scene.kind === "video") {
+    const { len } = videoWindow(scene);
+    if (len > 0.2) base = Math.max(base, len);
+  }
+  return base;
+}
+
+/* 화면 표시용 단일 영상 길이 계산 함수 (장면 0개면 0). */
+export function totalDuration(scenes) {
+  if (!scenes || !scenes.length) return 0;
+  let total = LEAD_IN + TAIL;
+  for (const s of scenes) total += estimatedSceneDuration(s);
+  return total;
+}
+
 export function computeTimeline(scenes) {
   const durs = scenes.map(sceneDuration);
   const starts = [];
@@ -275,14 +305,10 @@ function getXfBuffer(w, h) {
 /* ---------------- 메인 프레임 ---------------- */
 export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
   if (!scenes.length) {
-    const base0 = Math.min(W, H);
+    // 장면이 없을 때는 배경만 깔아 둡니다. 안내 문구는 HTML 오버레이(#stage-empty) 하나만 보여 줍니다.
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = "#0d1019";
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "rgba(255,255,255,0.35)";
-    ctx.font = font(700, base0 * 0.045);
-    ctx.textAlign = "center";
-    ctx.fillText("장면을 추가해 주세요", W / 2, H / 2);
     return;
   }
 
@@ -423,17 +449,18 @@ function drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t) {
   const captionChunks = chunkNarration(scene.narration);
   const cap = activeChunk(captionChunks, Math.min(1, localT / Math.max(0.6, dur * 0.92)));
 
-  // 자막 상자 크기 계산
+  // 자막 상자 크기 계산 (가로 16:9는 화면이 넓어 글씨가 작아 보이지 않도록 크기·패딩을 키웁니다)
   let capBox = null;
   if (cap) {
-    const capSize = Math.round(base * 0.037);
+    const capSize = Math.round(base * (isVertical ? 0.037 : 0.052));
     ctx.font = font(700, capSize);
-    const capLines = wrapLines(ctx, cap.text, maxTextW - base * 0.05);
-    const lh = capSize * 1.35;
-    const bx = pad * 0.55;
+    const capLines = wrapLines(ctx, cap.text, maxTextW - base * (isVertical ? 0.05 : 0.04));
+    const lh = capSize * (isVertical ? 1.35 : 1.3);
+    const bx = isVertical ? pad * 0.55 : Math.round(pad * 0.72);
     const bw = W - bx * 2;
-    const bh = capLines.length * lh + base * 0.05;
-    capBox = { capSize, capLines, lh, bx, bw, bh, y: H - pad * 0.85 - bh };
+    const padY = base * (isVertical ? 0.05 : 0.072);
+    const bh = capLines.length * lh + padY;
+    capBox = { capSize, capLines, lh, bx, bw, bh, padY, y: H - pad * 0.85 - bh };
   }
 
   // 제목/부제 크기 준비
@@ -535,7 +562,7 @@ function drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t) {
     ctx.textAlign = "center";
     ctx.shadowColor = "rgba(0,0,0,0.45)";
     ctx.shadowBlur = base * 0.008;
-    const startY = capBox.y + base * 0.025 + capBox.capSize * 0.92;
+    const startY = capBox.y + capBox.padY / 2 + capBox.capSize * 0.92;
     capBox.capLines.forEach((line, i) => {
       ctx.fillText(line, W / 2, startY + i * capBox.lh);
     });

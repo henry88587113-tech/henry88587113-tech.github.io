@@ -327,8 +327,8 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border:0;border-radiu
   position:relative;border-radius:12px;overflow:hidden;background:#04060b;
   display:grid;place-items:center;border:1px solid var(--line-strong);
 }
-.stage.vertical{aspect-ratio:9/16;max-height:min(56vh,600px)}
-.stage.horizontal{aspect-ratio:16/9}
+.stage.vertical{aspect-ratio:9/16;max-height:min(56vh,600px);max-width:100%;margin:0 auto}
+.stage.horizontal{aspect-ratio:16/9;width:100%;margin:0 auto}
 .stage canvas{display:block;width:100%;height:100%;object-fit:contain}
 .stage-empty{
   position:absolute;inset:0;display:grid;place-items:center;text-align:center;
@@ -342,6 +342,8 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border:0;border-radiu
   padding:6px 11px;font-size:12px;color:var(--txt-dim);
 }
 .mini-btn:hover{background:rgba(255,255,255,.1);color:#fff}
+.mini-btn.is-playing,.btn.is-playing{border-color:rgba(255,209,102,.7);color:#ffe6a3;background:rgba(255,209,102,.14)}
+.mini-btn.is-playing:hover,.btn.is-playing:hover{background:rgba(255,209,102,.22);color:#fff}
 
 /* ---------- 단계 이동 ---------- */
 .step-nav{display:flex;justify-content:space-between;gap:10px;margin-top:2px}
