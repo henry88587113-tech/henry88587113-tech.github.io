@@ -483,3 +483,164 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border:0;border-radiu
   .field.inline{flex:1 1 100%;justify-content:space-between}
   .field.inline select{min-width:0;flex:0 1 60%}
 }
+
+/* =========================================================
+   초간단 모드 (기본 화면) — 초등학생도 한 번에 쓰는 3단계
+   ========================================================= */
+body.mode-simple .stepper,
+body.mode-simple .step,
+body.mode-simple .step-nav{display:none !important}
+body.mode-detail .simple{display:none !important}
+
+.simple{display:flex;flex-direction:column;gap:14px}
+.sstep{
+  position:relative;display:flex;gap:14px;
+  background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,0) 46%),var(--panel);
+  border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow);
+}
+.snum{
+  flex:0 0 46px;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;
+  font-size:22px;font-weight:900;background:var(--grad);color:#fff;
+  box-shadow:0 10px 24px -12px rgba(124,92,255,.95);
+}
+.sstep-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:12px}
+.sstep-title{font-size:19px;letter-spacing:-.3px;line-height:1.3}
+.sstep-opt{font-size:13px;color:var(--txt-mute);font-weight:600;letter-spacing:0}
+
+/* 1단계 · 큰 점선 박스 */
+.dropzone{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  min-height:132px;padding:22px 16px;border:2px dashed rgba(124,92,255,.6);border-radius:16px;
+  background:rgba(124,92,255,.09);cursor:pointer;text-align:center;
+  transition:background .18s,border-color .18s,transform .12s;
+}
+.dropzone:hover,.dropzone.is-over{background:rgba(124,92,255,.2);border-color:#a78bfa}
+.dropzone:active{transform:scale(.995)}
+.dz-icon{font-size:30px;line-height:1}
+.dz-main{font-size:17.5px;font-weight:800;color:#fff}
+.dz-sub{font-size:12.5px;color:var(--txt-dim);line-height:1.5}
+
+.smedia{display:flex;flex-direction:column;gap:8px}
+.smedia-item{
+  display:flex;gap:10px;align-items:center;
+  background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:13px;padding:9px;
+}
+.smedia-thumb{
+  position:relative;flex:0 0 64px;width:64px;height:64px;border-radius:10px;overflow:hidden;background:#05070d;
+}
+.smedia-thumb img,.smedia-thumb video{width:100%;height:100%;object-fit:cover;display:block}
+.smeta{
+  position:absolute;left:4px;bottom:4px;font-size:10px;font-weight:700;
+  background:rgba(0,0,0,.7);border-radius:6px;padding:1px 5px;color:#fff;
+}
+.smedia-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:6px}
+.smedia-name{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strim-toggle{
+  display:inline-flex;align-items:center;gap:7px;width:max-content;cursor:pointer;
+  font-size:12.5px;color:#e6e0ff;background:rgba(124,92,255,.18);
+  border:1px solid rgba(124,92,255,.5);border-radius:999px;padding:4px 11px;
+}
+.strim-toggle input{width:15px;height:15px;accent-color:#7c5cff;margin:0}
+.strim-nums{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--txt-dim);align-items:center}
+.strim-nums label{display:inline-flex;align-items:center;gap:4px}
+.strim-nums input{
+  width:62px;padding:5px 6px;border-radius:8px;font-size:12.5px;
+  background:var(--bg-2);border:1px solid var(--line);color:var(--txt);
+}
+.smedia-del{
+  flex:0 0 auto;width:30px;height:30px;border-radius:9px;padding:0;
+  border:1px solid rgba(255,107,129,.4);background:rgba(255,107,129,.12);color:#ffb3bd;
+  font-size:13px;line-height:1;
+}
+.smedia-del:hover{background:rgba(255,107,129,.28);color:#fff}
+
+/* 2단계 · 한 줄 입력 */
+.sinput-row{display:flex;gap:9px;align-items:stretch}
+.sinput-row input[type=text]{
+  flex:1 1 auto;min-width:0;font-size:16px;padding:14px 15px;border-radius:13px;
+  border-color:rgba(124,92,255,.5);background:rgba(8,10,17,.72);
+}
+.sfill{flex:0 0 auto;font-size:15px;padding:14px 20px;border-radius:13px}
+.sfill:disabled{opacity:.6;cursor:wait}
+.schips{display:flex;flex-wrap:wrap;gap:8px}
+.schip{
+  border:1px solid var(--line-strong);background:rgba(255,255,255,.05);
+  border-radius:999px;padding:8px 14px;font-size:13.5px;color:var(--txt-dim);transition:.15s;
+}
+.schip:hover{background:rgba(124,92,255,.3);color:#fff;border-color:rgba(124,92,255,.75)}
+.sstatus{font-size:13px;color:var(--txt-dim);line-height:1.55}
+.sstatus b{color:#fff}
+#s-media-status{color:#a9f5d0}
+
+/* 2단계 · 비율 큰 버튼 2개 */
+.sratio{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sratio-btn{
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;
+  border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;
+  background:rgba(255,255,255,.03);color:var(--txt-dim);transition:.18s;
+}
+.sratio-btn:hover{border-color:var(--line-strong);background:rgba(255,255,255,.07)}
+.sratio-btn.is-active{
+  border-color:rgba(124,92,255,.9);color:#fff;
+  background:linear-gradient(180deg,rgba(124,92,255,.22),rgba(124,92,255,.05));
+  box-shadow:0 0 0 3px rgba(124,92,255,.16);
+}
+.sr-ico{font-size:20px;line-height:1.2}
+.sr-t{font-size:15.5px;font-weight:800;color:var(--txt)}
+.sratio-btn.is-active .sr-t{color:#fff}
+.sr-d{font-size:11.5px;color:var(--txt-mute);word-break:keep-all;line-height:1.35}
+
+/* 3단계 · 큰 만들기 버튼 */
+.sbig{
+  width:100%;min-height:58px;font-size:18px;font-weight:900;letter-spacing:-.2px;
+  border-radius:15px;
+}
+.sbig:disabled{opacity:.6;cursor:wait}
+.sbig.save{font-size:17px;min-height:56px;background:linear-gradient(135deg,#12b981,#0ea5a5);box-shadow:0 14px 30px -16px rgba(18,185,129,.95);color:#04231b}
+.sbar-wrap{margin-top:2px}
+.sresult{
+  display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:15px;
+  border:1px solid rgba(61,220,151,.4);
+  background:linear-gradient(180deg,rgba(61,220,151,.1),transparent 50%),rgba(255,255,255,.02);
+}
+.sresult video{width:auto;max-width:100%;height:auto;max-height:52vh;margin:0 auto;border-radius:12px;background:#000;display:block}
+
+/* 미리보기 카드 진행률 */
+.pv-progress{margin-top:10px}
+.pv-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.pv-bar span{display:block;height:100%;width:0%;background:var(--grad);transition:width .18s linear}
+.pv-meta{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--txt-mute);margin-top:6px}
+.pv-meta b{color:var(--accent-3);font-size:12.5px}
+
+.howto-p{color:var(--txt-dim);font-size:13.5px;line-height:1.7;margin:0 0 4px}
+.modal-box code{background:rgba(255,255,255,.08);border-radius:5px;padding:1px 5px;font-size:12.5px}
+
+@media (max-width:1080px){
+  /* 아직 아무것도 없으면 모바일에서 미리보기 카드를 숨겨 스크롤을 줄입니다 */
+  body.mode-simple:not(.has-scenes) .side{display:none}
+  body.mode-simple .stage.vertical{max-height:min(38vh,340px);max-width:min(230px,50vw)}
+}
+@media (max-width:640px){
+  .sstep{padding:14px;gap:10px;border-radius:17px}
+  .snum{flex-basis:38px;width:38px;height:38px;border-radius:11px;font-size:18px}
+  .sstep-title{font-size:16.5px}
+  .sstep-opt{font-size:12px;display:block;margin-top:2px}
+  .dropzone{min-height:116px;padding:18px 12px}
+  .dz-main{font-size:16px}
+  .sinput-row{flex-direction:column}
+  .sfill{width:100%}
+  .sratio{grid-template-columns:1fr 1fr;gap:8px}
+  .sratio-btn{padding:11px 12px}
+  .sr-t{font-size:14px}
+  .sbig{min-height:56px;font-size:16.5px}
+  .smedia-thumb{flex-basis:54px;width:54px;height:54px}
+  .topbar-actions .chip{padding:6px 10px;font-size:12px}
+  .brand-text em{font-size:10px}
+  .brand-text strong{font-size:15px}
+}
+@media (max-width:400px){
+  .topbar-inner{padding:8px 10px;gap:8px}
+  .topbar-actions{gap:5px}
+  .topbar-actions .chip{padding:5px 8px;font-size:11.5px}
+  .sstep-title{font-size:15.5px}
+}

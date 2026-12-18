@@ -1,9 +1,9 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=20";
-import { buildBgmBuffer } from "./bgm.js?v=20";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=20";
-import { computeTimeline, drawFrame, sceneDuration, LEAD_IN, FONT_STACK } from "./render.js?v=20";
-import { generateVideoPlan } from "./aiplan.js?v=20";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=21";
+import { buildBgmBuffer } from "./bgm.js?v=21";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=21";
+import { computeTimeline, drawFrame, sceneDuration, videoWindow, LEAD_IN, FONT_STACK } from "./render.js?v=21";
+import { generateVideoPlan } from "./aiplan.js?v=21";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -54,6 +54,9 @@ function init() {
   if (!restored) goStep(1);
   renderSceneList();
   updateAll();
+  adoptProjectIntoSimple();
+  initSimple();
+  setMode("simple", { silent: true });
 }
 
 function buildLangGrid() {
@@ -148,7 +151,11 @@ function makeScene(extra = {}) {
     videoDur: extra.videoDur || 0,
     videoW: extra.videoW || 0,
     videoH: extra.videoH || 0,
-    videoVol: extra.videoVol ?? 0,      // 0 = 무음(기본), 1 = 원래 소리 100%
+    videoVol: extra.videoVol ?? 0,      // 0 = 무음, 1 = 원래 소리 100%
+    videoVolAuto: extra.videoVolAuto ?? false,  // 올릴 때 자동으로 정한 소리인지(대본이 생기면 70%로 낮춤)
+    videoStart: extra.videoStart ?? 0,  // 원본에서 쓰기 시작할 초
+    videoLen: extra.videoLen ?? 0,      // 쓸 길이(초), 0 = 시작부터 끝까지
+    mediaId: extra.mediaId ?? null,     // 초간단 모드에서 올린 파일 id
     videoFit: extra.videoFit || "cover",
     videoEl: null,
     audio: null,
@@ -206,7 +213,13 @@ function fmtClock(sec) {
 }
 
 function sceneKindLabel(s) {
-  if (s.kind === "video") return s.videoSrc ? `동영상 장면 · ${fmtClock(s.videoDur)}` : "동영상 장면 · 다시 올리기";
+  if (s.kind === "video") {
+    if (!s.videoSrc) return "동영상 장면 · 다시 올리기";
+    const { start, len, total } = videoWindow(s);
+    const trimmed = start > 0.05 || (len > 0 && len < total - 0.3);
+    if (!trimmed) return `동영상 장면 · ${fmtClock(total)}`;
+    return `동영상 장면 · ${fmtClock(total)} 중 ${fmtClock(start)}~${fmtClock(start + len)}`;
+  }
   if (s.kind === "image") return "사진 장면";
   return "타이틀 카드";
 }
@@ -348,7 +361,10 @@ function updateSceneCard(i) {
       vEl.preload = "metadata";
       vEl.src = s.videoSrc;
       vEl.addEventListener("loadedmetadata", () => {
-        try { vEl.currentTime = Math.min(0.15, (vEl.duration || 1) * 0.1); } catch (_) {}
+        try {
+          const st = Math.max(0, Number(s.videoStart) || 0);
+          vEl.currentTime = Math.min(st + 0.15, Math.max(0, (vEl.duration || 1) - 0.1));
+        } catch (_) {}
       }, { once: true });
       view.prepend(vEl);
     }
@@ -474,6 +490,16 @@ function bindEvents() {
     if (f === "narration") {
       const s = state.scenes[i];
       s.audio = null; s.audioDur = null; s.voiceErr = "";
+      // 올릴 때 자동으로 정한 원본 소리라면, 대본이 생기면 70%로 낮춥니다.
+      if (s.kind === "video" && s.videoVolAuto) {
+        s.videoVol = s.narration.trim() ? 0.7 : 1;
+        const slider = card.querySelector('input[data-f="videoVol"]');
+        if (slider) slider.value = Math.round(s.videoVol * 100);
+        const volnum = card.querySelector('[data-role="volnum"]');
+        if (volnum) volnum.textContent = Math.round(s.videoVol * 100) + "%";
+        const entry = s.videoEl ? videoAudio.get(s.videoEl) : null;
+        if (entry) entry.gain.gain.value = s.videoVol;
+      }
       updateSceneCard(i);
     }
     if (f === "title" || f === "subtitle") updateSceneCard(i);
@@ -657,14 +683,21 @@ async function addVideoScene(file, { render = true } = {}) {
   const src = URL.createObjectURL(file);
   let meta;
   try { meta = await loadVideoMeta(src); } catch (e) { try { URL.revokeObjectURL(src); } catch (_) {} throw e; }
+  const dur = Number.isFinite(meta.dur) && meta.dur > 0 ? meta.dur : 0;
   const s = makeScene({
     kind: "video",
     bg: state.scenes.length % PALETTES.length,
     videoSrc: src,
     videoName: file.name || "동영상",
+    videoDur: dur,
+    videoW: meta.w, videoH: meta.h,
+    // 성우 대본이 없을 때는 원래 소리를 100%로 들려 줍니다(예전처럼 10%로 작아지지 않게).
+    videoVol: 1,
+    videoVolAuto: true,
+    // 30초가 넘는 긴 동영상은 앞 20초만 씁니다(사용자가 바꿀 수 있음).
+    videoStart: 0,
+    videoLen: dur > 30 ? 20 : 0,
   });
-  s.videoDur = Number.isFinite(meta.dur) && meta.dur > 0 ? meta.dur : 0;
-  s.videoW = meta.w; s.videoH = meta.h;
   s.videoEl = attachVideo(s);
   state.scenes.push(s);
   if (render) { renderSceneList(); updateAll(); saveProject(); }
@@ -748,12 +781,17 @@ async function setSceneMedia(i, file) {
     s.imageSrc = null; s.img = null;
     s.videoSrc = src;
     s.videoName = file.name || "동영상";
-    s.videoDur = Number.isFinite(meta.dur) && meta.dur > 0 ? meta.dur : 0;
+    const dur = Number.isFinite(meta.dur) && meta.dur > 0 ? meta.dur : 0;
+    s.videoDur = dur;
     s.videoW = meta.w; s.videoH = meta.h;
+    s.videoStart = 0;
+    s.videoLen = dur > 30 ? 20 : 0;
+    s.videoVol = 1;
+    s.videoVolAuto = true;
     s.videoEl = attachVideo(s);
     revokeIfUnused(oldSrc);
     renderSceneList(); updateAll(); saveProject();
-    toast(`동영상(${fmtClock(s.videoDur)})을 넣었습니다`, "ok");
+    toast(`동영상(${fmtClock(dur)})을 넣었습니다${dur > 30 ? " · 앞 20초만 씁니다" : ""}`, "ok");
     return;
   }
   if (!isImageFile(file)) {
@@ -1016,7 +1054,8 @@ function drawPreview() {
     const s = state.scenes[Math.min(previewScene, state.scenes.length - 1)];
     if (s && s.kind === "video" && s.videoEl && s.videoSrc) {
       const v = s.videoEl;
-      const target = Math.min(0.6, Math.max(0, (s.videoDur || 0) * 0.3));
+      const win = videoWindow(s);
+      const target = win.start + Math.min(0.6, Math.max(0, win.len - 0.06));
       if (v.readyState >= 1 && !v.seeking && !v.__seekingPreview && Math.abs(v.currentTime - target) > 0.2) {
         v.__seekingPreview = true;
         try { v.currentTime = target; } catch (_) { v.__seekingPreview = false; }
@@ -1034,6 +1073,7 @@ function updateAll() {
   const tl = computeTimeline(state.scenes);
   const n = state.scenes.length;
   $("#preview-meta").textContent = `장면 ${n}개 · ${n ? tl.total.toFixed(1) : "0.0"}초`;
+  updateSimpleUI();
 }
 
 function updateSummary() {
@@ -1360,20 +1400,23 @@ async function runTimeline({ mode, onProgress }) {
           if (wantV) {
             const v = wantV.videoEl;
             const local = Math.max(0, t - tl.starts[actIdx]);
-            const d = (isFinite(v.duration) && v.duration > 0) ? v.duration : (wantV.videoDur || 0);
-            try { v.currentTime = d > 0.05 ? (local % d) : local; } catch (_) {}
+            const { start, len } = videoWindow(wantV);
+            try { v.currentTime = start + (len > 0.05 ? (local % len) : 0); } catch (_) {}
             const pr = v.play();
             if (pr && pr.catch) pr.catch(() => {});
           }
         } else if (curVideo) {
           const v = curVideo.videoEl;
           const local = Math.max(0, t - tl.starts[actIdx]);
-          const d = (isFinite(v.duration) && v.duration > 0) ? v.duration : (curVideo.videoDur || 0);
+          const { start, len } = videoWindow(curVideo);
           if (v.paused && now < tl.total) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); }
-          if (d > 0.5 && !v.paused && !v.seeking) {
-            const expect = local % d;
+          if (len > 0.15 && !v.seeking && (v.currentTime >= start + len - 0.03 || v.currentTime < start - 0.08)) {
+            // 잘라 쓴 구간 끝에 오면 시작 지점으로 되감아 반복합니다.
+            try { v.currentTime = start + (local % len); } catch (_) {}
+          } else if (len > 0.5 && !v.paused && !v.seeking) {
+            const expect = start + (local % len);
             let diff = Math.abs(v.currentTime - expect);
-            if (diff > d / 2) diff = d - diff;
+            if (diff > len / 2) diff = len - diff;
             if (diff > 0.9) { try { v.currentTime = expect; } catch (_) {} }
           }
         }
@@ -1399,6 +1442,41 @@ function setBusyUI(busy, label) {
   $("#live-dot").classList.toggle("busy", !!busy);
   $("#progress-wrap").hidden = !busy;
   if (label) $("#progress-text").textContent = label;
+
+  // 초간단 모드에도 같은 상태를 보여 줍니다.
+  const sm = $("#s-make");
+  if (sm) {
+    sm.disabled = busy;
+    sm.textContent = busy ? "🎬 만드는 중…" : makeLabel();
+  }
+  const sw = $("#s-progress-wrap");
+  if (sw) sw.hidden = !busy;
+  const st = $("#s-progress-text");
+  if (st && label) st.textContent = label;
+  const pv = $("#pv-progress");
+  if (pv) pv.hidden = !busy;
+  const pn = $("#pv-note");
+  if (pn && busy && label) pn.textContent = label;
+  if (busy) {
+    const sb = $("#s-progress-bar");
+    if (sb) sb.style.width = "0%";
+    const pf = $("#pv-bar-fill");
+    if (pf) pf.style.width = "0%";
+    const pp = $("#pv-pct");
+    if (pp) pp.textContent = "0%";
+  }
+}
+
+/* 진행률을 상세 화면·초간단 화면·미리보기 세 곳에 함께 표시합니다. */
+function paintProgress(p, t, total) {
+  const pct = (Math.max(0, Math.min(1, Number(p) || 0)) * 100).toFixed(1);
+  const time = `${(Number(t) || 0).toFixed(1)} / ${(Number(total) || 0).toFixed(1)}초`;
+  const bar = $("#progress-bar"); if (bar) bar.style.width = pct + "%";
+  const pt = $("#progress-time"); if (pt) pt.textContent = time;
+  const sb = $("#s-progress-bar"); if (sb) sb.style.width = pct + "%";
+  const stime = $("#s-progress-time"); if (stime) stime.textContent = time;
+  const pf = $("#pv-bar-fill"); if (pf) pf.style.width = pct + "%";
+  const pp = $("#pv-pct"); if (pp) pp.textContent = Math.round((Number(p) || 0) * 100) + "%";
 }
 
 async function previewPlayback() {
@@ -1416,8 +1494,7 @@ async function previewPlayback() {
     const { cancelled } = await runTimeline({
       mode: "preview",
       onProgress: (p, t, total) => {
-        $("#progress-bar").style.width = (p * 100).toFixed(1) + "%";
-        $("#progress-time").textContent = `${t.toFixed(1)} / ${total.toFixed(1)}초`;
+        paintProgress(p, t, total);
         last = p;
       },
     });
@@ -1456,8 +1533,7 @@ async function startRender() {
     const { blob, cancelled, error } = await runTimeline({
       mode: "record",
       onProgress: (p, t, total) => {
-        $("#progress-bar").style.width = (p * 100).toFixed(1) + "%";
-        $("#progress-time").textContent = `${t.toFixed(1)} / ${total.toFixed(1)}초`;
+        paintProgress(p, t, total);
       },
     });
     setBusyUI(false);
@@ -1500,6 +1576,13 @@ function showResult(blob) {
   a.href = url;
   a.download = name;
 
+  // 초간단 모드: 큰 저장 버튼과 미리보기 영상도 같은 파일로 연결합니다.
+  const sv = $("#s-result-video");
+  if (sv) sv.src = url;
+  const sa = $("#s-download");
+  if (sa) { sa.href = url; sa.download = name; }
+  simple.done = true;
+
   const mb = blob.size / (1024 * 1024);
   const codecTxt = isMp4 ? (info.aac ? "H.264 + AAC" : "H.264") : (info.opus ? "VP9/VP8 + Opus" : "WebM");
   $("#result-desc").textContent =
@@ -1511,6 +1594,15 @@ function showResult(blob) {
       : "MP4 파일입니다. 유튜브에는 그대로 올릴 수 있습니다. 틱톡·인스타그램은 AAC 오디오를 요구하므로, 그쪽에 올릴 때는 휴대폰이나 엣지 브라우저에서 만드는 편이 안전합니다.");
   $("#result-card").hidden = false;
   $("#result-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  const sres = $("#s-result");
+  if (sres) {
+    sres.hidden = false;
+    const srn = $("#s-result-note");
+    if (srn) srn.textContent = !isMp4
+      ? `완성! ${mb.toFixed(1)}MB · WebM 파일이에요. 유튜브에는 바로 올릴 수 있어요.`
+      : `완성! ${mb.toFixed(1)}MB · ${isMp4 ? "MP4" : "WebM"} 파일이에요. 유튜브·틱톡·인스타그램에 올릴 수 있어요.`;
+    updateSimpleUI();
+  }
   toast("영상이 완성됐습니다! 아래에서 저장하세요", "ok");
 }
 
@@ -1546,6 +1638,7 @@ function saveProject() {
         // 동영상 파일 내용은 용량 때문에 저장하지 않고 이름·길이·설정만 남깁니다.
         videoName: s.kind === "video" ? (s.videoName || "동영상") : "",
         videoDur: s.kind === "video" ? (s.videoDur || 0) : 0,
+        videoStart: s.videoStart || 0, videoLen: s.videoLen || 0,
         videoVol: s.videoVol || 0, videoFit: s.videoFit || "cover",
       })),
     };
@@ -1581,6 +1674,7 @@ function restoreProject() {
       kind: s.kind, bg: s.bg, title: s.title, subtitle: s.subtitle,
       narration: s.narration, holdDur: s.holdDur, imageSrc: s.imageSrc,
       videoName: s.videoName || "", videoDur: s.videoDur || 0,
+      videoStart: s.videoStart || 0, videoLen: s.videoLen || 0,
       videoVol: Number(s.videoVol) || 0, videoFit: s.videoFit === "contain" ? "contain" : "cover",
     }));
     $("#transition-select").value = state.transition;
@@ -1623,9 +1717,492 @@ function resetProject() {
   $$(".preset-btn").forEach((b) => b.classList.remove("is-active"));
   syncVoiceUI();
   setRatio("9:16", { silent: true });
+  // 초간단 모드 상태도 같이 비웁니다.
+  simple.media.forEach((m) => { if (m.videoSrc) { try { URL.revokeObjectURL(m.videoSrc); } catch (_) {} } });
+  simple.media = [];
+  simple.plan = null;
+  simple.done = false;
+  const sp = $("#s-prompt");
+  if (sp) sp.value = "";
+  const sres = $("#s-result");
+  if (sres) sres.hidden = true;
+  renderSimpleMedia();
+  setSimpleStatus("한 줄만 적고 <b>✨ 자동 채우기</b>를 누르면 대본·자막·목소리가 자동으로 들어갑니다.");
   renderSceneList(); updateAll();
   goStep(1);
   toast("새로 시작합니다");
+}
+
+/* ================= 초간단 모드 (기본 화면) ================= */
+/* 화면은 딱 3단계: ① 사진·동영상 올리기(선택) ② 한 줄로 무슨 영상인지 ③ 영상 만들기
+   올린 파일은 프리셋 뒤에 붙이지 않고 "내 파일 중심"으로 장면을 새로 구성합니다. */
+const simple = {
+  media: [],   // { id, kind, name, imageSrc, img, videoSrc, videoDur, videoW, videoH, start, len, volAuto, vol }
+  plan: null,  // { brandName, brandTag, bgm, transition, scenes:[{title,subtitle,narration,bg}] }
+  busy: false,
+  done: false,
+};
+let simpleSeq = 0;
+
+function planFromScenes(scenes) {
+  if (!scenes || !scenes.length) return null;
+  return {
+    brandName: state.brandName || "",
+    brandTag: state.brandTag || "",
+    bgm: state.bgm.style,
+    transition: state.transition,
+    source: "project",
+    scenes: scenes.map((s) => ({
+      title: s.title || "", subtitle: s.subtitle || "", narration: s.narration || "", bg: s.bg,
+    })),
+  };
+}
+
+/* 새로 고침으로 되살린 작업 내용을 초간단 화면에서도 이어 쓸 수 있게 맞춰 줍니다. */
+function adoptProjectIntoSimple() {
+  if (!state.scenes.length) return;
+  simple.plan = planFromScenes(state.scenes);
+  simple.media = [];
+  state.scenes.forEach((s) => {
+    if (s.kind === "image" && s.imageSrc) {
+      const m = { id: ++simpleSeq, kind: "image", name: "사진", imageSrc: s.imageSrc, img: s.img || null };
+      if (!m.img) {
+        loadImage(s.imageSrc).then((img) => { m.img = img; s.img = img; }).catch(() => {});
+      }
+      simple.media.push(m);
+      s.mediaId = m.id;
+    }
+  });
+}
+
+function setMode(mode, { silent } = {}) {
+  const isSimple = mode !== "detail";
+  document.body.classList.toggle("mode-simple", isSimple);
+  document.body.classList.toggle("mode-detail", !isSimple);
+  const btn = $("#btn-detail");
+  if (btn) btn.textContent = isSimple ? "⚙️ 세부 편집" : "✨ 초간단 모드";
+  if (!isSimple) goStep(state.scenes.length ? 2 : 1, { silent: true });
+  updateAll();
+  if (!silent) window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function setSimpleStatus(html) {
+  const el = $("#s-status");
+  if (el) el.innerHTML = html;
+}
+
+function syncSimpleRatio() {
+  $$(".sratio-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.ratio === state.ratio));
+}
+
+/* 성우 음성을 만들기 전에도 실제 영상 길이에 가깝게 어림잡습니다(한국어 기준 약 5.6자/초). */
+function estimateTotal() {
+  if (!state.scenes.length) return 0;
+  let total = 0.85; // 시작·끝 여백
+  state.scenes.forEach((s) => {
+    const narr = String(s.narration || "").trim();
+    const narrEst = narr ? Math.max(1.6, narr.length / 5.6 + 0.62) : Math.max(1.5, Number(s.holdDur) || 3);
+    const base = s.audioDur ? Math.max(1.6, s.audioDur + 0.62) : narrEst;
+    const clip = s.kind === "video" ? videoWindow(s).len : 0;
+    total += Math.max(base, clip > 0.2 ? clip : 0);
+  });
+  return total;
+}
+
+function makeLabel() {
+  if (!state.scenes.length) return "🎬 영상 만들기 (약 20초)";
+  const sec = Math.max(8, Math.round(estimateTotal()));
+  return `${simple.done ? "🎬 다시 만들기" : "🎬 영상 만들기"} (약 ${sec}초)`;
+}
+
+function updateSimpleUI() {
+  document.body.classList.toggle("has-scenes", state.scenes.length > 0);
+  syncSimpleRatio();
+  const btn = $("#s-make");
+  if (btn && !btn.disabled) btn.textContent = makeLabel();
+  const note = $("#s-make-note");
+  if (note && !activeRun) {
+    if (!state.scenes.length) {
+      note.textContent = "영상은 이 기기 안에서 만들어져요. 누르고 잠깐 기다리면 끝납니다.";
+    } else {
+      const sec = Math.round(estimateTotal());
+      note.textContent = `장면 ${state.scenes.length}개 · 약 ${sec}초 · ${RATIOS[state.ratio].label} · 만드는 데 약 ${sec}초 걸려요`;
+    }
+  }
+  updateSimpleMediaStatus();
+}
+
+function updateSimpleMediaStatus() {
+  const el = $("#s-media-status");
+  if (!el) return;
+  if (!simple.media.length) {
+    el.hidden = true;
+    el.textContent = "";
+    return;
+  }
+  const nImg = simple.media.filter((m) => m.kind === "image").length;
+  const nVid = simple.media.length - nImg;
+  const trimmed = simple.media.filter((m) => m.kind === "video" && m.len > 0).length;
+  const parts = [];
+  if (nImg) parts.push(`사진 ${nImg}장`);
+  if (nVid) parts.push(`동영상 ${nVid}개`);
+  el.hidden = false;
+  el.innerHTML = `${parts.join(" · ")}를 내 영상으로 씁니다${trimmed ? ` · 긴 동영상 ${trimmed}개는 앞 20초만` : ""}`;
+}
+
+/* ---------- 1단계: 파일 올리기 ---------- */
+async function simpleAddMedia(files) {
+  const arr = Array.from(files || []);
+  if (!arr.length || simple.busy || activeRun) return;
+  simple.busy = true;
+  simple.done = false;
+  const res = $("#s-result");
+  if (res) res.hidden = true;
+  toast("사진·동영상을 넣는 중…");
+  let added = 0, fail = 0;
+  for (const file of arr) {
+    try {
+      if (isImageFile(file)) {
+        const dataUrl = await downscaleImage(file);
+        const img = await loadImage(dataUrl);
+        simple.media.push({ id: ++simpleSeq, kind: "image", name: file.name || "사진", imageSrc: dataUrl, img });
+        added++;
+      } else if (isVideoFile(file)) {
+        const src = URL.createObjectURL(file);
+        let meta;
+        try {
+          meta = await loadVideoMeta(src);
+        } catch (err) {
+          try { URL.revokeObjectURL(src); } catch (_) {}
+          throw err;
+        }
+        const dur = Number.isFinite(meta.dur) && meta.dur > 0 ? meta.dur : 0;
+        simple.media.push({
+          id: ++simpleSeq, kind: "video", name: file.name || "동영상",
+          videoSrc: src, videoDur: dur, videoW: meta.w, videoH: meta.h,
+          start: 0,
+          len: dur > 30 ? 20 : 0,   // 30초가 넘으면 앞 20초만 (기본 켜짐)
+          volAuto: true,            // 대본이 없으면 100%, 생기면 70%
+        });
+        added++;
+      } else {
+        fail++;
+      }
+    } catch (err) {
+      fail++;
+      console.warn("파일 넣기 실패", err);
+    }
+  }
+  simple.busy = false;
+  composeFromSimple();
+  renderSimpleMedia();
+  updateSimpleUI();
+  if (added) {
+    const longOne = simple.media.some((m) => m.kind === "video" && m.len > 0);
+    toast(`${added}개를 넣었습니다${longOne ? " · 긴 동영상은 앞 20초만 씁니다" : ""}`, "ok");
+    setSimpleStatus(longOne
+      ? "넣었습니다. 긴 동영상은 <b>앞 20초만</b> 쓰도록 맞춰 뒀어요. 아래에서 시작·길이를 바꿀 수 있습니다. 이제 2번으로 가서 무슨 영상인지 적어 주세요."
+      : "넣었습니다. 이제 2번으로 가서 무슨 영상인지 적어 주세요.");
+  }
+  if (fail) toast(`${fail}개 파일은 열지 못했습니다 (사진 PNG·JPG, 동영상 MP4·WebM)`, "err");
+}
+
+function renderSimpleMedia() {
+  const wrap = $("#s-media");
+  if (!wrap) return;
+  const media = simple.media;
+  if (!media.length) {
+    wrap.hidden = true;
+    wrap.innerHTML = "";
+    updateSimpleMediaStatus();
+    return;
+  }
+  wrap.hidden = false;
+  wrap.innerHTML = media.map((m, i) => {
+    const isVid = m.kind === "video";
+    const thumb = isVid
+      ? `<video src="${escAttr(m.videoSrc || "")}" muted playsinline preload="metadata"></video>`
+      : `<img src="${escAttr(m.imageSrc || "")}" alt="">`;
+    const trim = isVid ? `
+        <label class="strim-toggle"><input type="checkbox" data-sm="trim" ${m.len > 0 ? "checked" : ""}><span>앞 20초만 쓰기</span></label>
+        <div class="strim-nums">
+          <label>시작 <input type="number" data-sm="start" min="0" max="${Math.max(0, Math.floor(m.videoDur || 0))}" step="1" value="${Math.round(m.start || 0)}">초</label>
+          <label>길이 <input type="number" data-sm="len" min="1" max="${Math.max(1, Math.ceil(m.videoDur || 20))}" step="1" value="${Math.round(m.len || m.videoDur || 20)}">초</label>
+        </div>` : "";
+    return `
+      <div class="smedia-item" data-mid="${m.id}">
+        <div class="smedia-thumb">${thumb}<span class="smeta">${isVid ? "🎬" : "🖼️"} ${i + 1}</span></div>
+        <div class="smedia-info">
+          <div class="smedia-name">${escHtml(m.name)}${isVid ? ` · ${fmtClock(m.videoDur || 0)}` : ""}</div>
+          ${trim}
+        </div>
+        <button type="button" class="smedia-del" data-sm="del" aria-label="이 파일 빼기" title="이 파일 빼기">✕</button>
+      </div>`;
+  }).join("");
+  updateSimpleMediaStatus();
+}
+
+function onSimpleMediaClick(e) {
+  const btn = e.target.closest("[data-sm='del']");
+  if (!btn) return;
+  const item = btn.closest("[data-mid]");
+  if (!item) return;
+  const id = Number(item.dataset.mid);
+  const idx = simple.media.findIndex((m) => m.id === id);
+  if (idx < 0) return;
+  const [m] = simple.media.splice(idx, 1);
+  simple.done = false;
+  const res = $("#s-result");
+  if (res) res.hidden = true;
+  composeFromSimple();
+  renderSimpleMedia();
+  updateSimpleUI();
+  if (m && m.videoSrc) {
+    const used = state.scenes.some((s) => s.videoSrc === m.videoSrc) || simple.media.some((x) => x.videoSrc === m.videoSrc);
+    if (!used) { try { URL.revokeObjectURL(m.videoSrc); } catch (_) {} }
+  }
+  if (!simple.media.length) setSimpleStatus("파일을 모두 뺐습니다. 사진 없이 대본만으로도 영상을 만들 수 있어요.");
+}
+
+function onSimpleMediaChange(e) {
+  const item = e.target.closest("[data-mid]");
+  if (!item) return;
+  const m = simple.media.find((x) => x.id === Number(item.dataset.mid));
+  if (!m || m.kind !== "video") return;
+  const dur = Math.max(0, m.videoDur || 0);
+  const kind = e.target.dataset.sm;
+  if (kind === "trim") {
+    m.len = e.target.checked ? Math.max(1, Math.min(20, Math.round(dur || 20))) : 0;
+  } else if (kind === "start") {
+    let st = Math.round(Number(e.target.value) || 0);
+    st = Math.max(0, Math.min(st, Math.max(0, Math.floor(dur) - 1)));
+    m.start = st;
+    if (m.len > 0) m.len = Math.max(1, Math.min(m.len, Math.round(dur - st)));
+  } else if (kind === "len") {
+    let len = Math.round(Number(e.target.value) || 0);
+    len = Math.max(1, Math.min(len, Math.max(1, Math.round(dur - (m.start || 0)))));
+    m.len = len;
+  } else {
+    return;
+  }
+  applyMediaTrim(m);
+  renderSimpleMedia();
+  updateSimpleUI();
+}
+
+function applyMediaTrim(m) {
+  state.scenes.forEach((s, i) => {
+    if (s.mediaId !== m.id) return;
+    s.videoStart = Math.max(0, Number(m.start) || 0);
+    s.videoLen = Math.max(0, Number(m.len) || 0);
+    updateSceneCard(i);
+  });
+  scheduleRedraw();
+  updateAll();
+  saveProject();
+}
+
+/* ---------- 장면 새로 구성 ---------- */
+/* 내 파일을 중심으로 장면을 다시 만듭니다. (프리셋 뒤에 붙이지 않음)
+   이미 쓴 대본은 같은 자리에서 유지하고, 자동 채우기를 눌렀을 때만(freshText) 새 대본으로 바꿉니다. */
+function composeFromSimple({ freshText = false } = {}) {
+  const plan = simple.plan;
+  const planScenes = (plan && plan.scenes) || [];
+  const media = simple.media;
+  if (!media.length && !planScenes.length) return;
+  const n = Math.max(media.length, planScenes.length);
+  const prev = state.scenes.slice();
+  prev.forEach((s) => detachVideo(s));
+
+  const next = [];
+  for (let i = 0; i < n; i++) {
+    const md = media[i];
+    const ps = planScenes[i];
+    const old = prev[i];
+    const text = (k) => {
+      if (freshText) return ps ? (ps[k] || "") : "";
+      // 이미 초간단 모드에서 내 파일과 함께 쓰던 장면이면 그 글을 그대로 살립니다.
+      if (old && md && old.mediaId === md.id && old[k]) return old[k];
+      if (ps && ps[k]) return ps[k];
+      // 프리셋·다른 작업에서 온 글은 내 파일에 붙이지 않습니다.
+      return "";
+    };
+    const bg = ps && ps.bg != null ? ps.bg : (old ? old.bg : (i % PALETTES.length));
+    const narration = text("narration");
+    const hasNarr = String(narration || "").trim().length > 0;
+    if (md) {
+      const s = makeScene({
+        kind: md.kind,
+        bg,
+        title: text("title"),
+        subtitle: text("subtitle"),
+        narration,
+        imageSrc: md.imageSrc || null,
+        videoSrc: md.videoSrc || null,
+        videoName: md.videoName || md.name || "",
+        videoDur: md.videoDur || 0,
+        videoW: md.videoW || 0,
+        videoH: md.videoH || 0,
+        mediaId: md.id,
+      });
+      s.img = md.img || null;
+      if (md.kind === "video") {
+        s.videoStart = Math.max(0, Number(md.start) || 0);
+        s.videoLen = Math.max(0, Number(md.len) || 0);
+        s.videoVolAuto = !!md.volAuto;
+        s.videoVol = md.volAuto ? (hasNarr ? 0.7 : 1) : (md.vol != null ? md.vol : 1);
+        if (md.videoSrc) s.videoEl = attachVideo(s);
+      }
+      next.push(s);
+    } else {
+      next.push(makeScene({ kind: "card", bg, title: text("title"), subtitle: text("subtitle"), narration }));
+    }
+  }
+  state.scenes = next;
+
+  // 더 이상 쓰지 않는 동영상 주소를 정리합니다(초간단 목록에 남아 있으면 유지).
+  prev.forEach((s) => {
+    const src = s.videoSrc;
+    if (!src) return;
+    const stillScene = state.scenes.some((x) => x.videoSrc === src);
+    const stillMedia = simple.media.some((m) => m.videoSrc === src);
+    if (!stillScene && !stillMedia) { try { URL.revokeObjectURL(src); } catch (_) {} }
+  });
+
+  if (plan) {
+    state.brandTag = plan.brandTag || state.brandTag || "";
+    state.brandName = plan.brandName || state.brandName || "";
+    if (plan.bgm) state.bgm.style = plan.bgm;
+    if (plan.transition) state.transition = plan.transition;
+    syncBgmUI();
+    syncTransitionUI();
+  }
+  renderSceneList();
+  updateAll();
+  saveProject();
+}
+
+/* ---------- 2단계: 한 줄 → 자동 채우기 ---------- */
+async function simpleAutoFill() {
+  if (simple.busy || activeRun) return;
+  const input = $("#s-prompt");
+  let text = ((input && input.value) || "").trim();
+  if (!text) {
+    text = "우리 서비스 홍보";
+    if (input) input.value = text;
+  }
+  simple.busy = true;
+  simple.done = false;
+  const btn = $("#s-autofill");
+  if (btn) { btn.disabled = true; btn.textContent = "만드는 중…"; }
+  const res = $("#s-result");
+  if (res) res.hidden = true;
+  setSimpleStatus("✨ AI가 대본을 쓰고 있어요… 잠깐만 기다려 주세요.");
+  try {
+    const plan = await generateVideoPlan(text, { lang: state.lang, ratio: state.ratio });
+    simple.plan = plan;
+    composeFromSimple({ freshText: true });
+    renderSimpleMedia();
+    const tl = estimateTotal();
+    const srcTxt = plan.source === "ai" ? "AI" : "템플릿";
+    setSimpleStatus(`✅ ${srcTxt}가 장면 <b>${state.scenes.length}개</b>의 대본·자막·목소리를 채웠어요 · 약 ${Math.round(tl)}초<br>이제 아래 <b>3번 [영상 만들기]</b>만 누르면 됩니다.`);
+    toast("대본·자막·목소리가 준비됐습니다", "ok");
+  } catch (err) {
+    setSimpleStatus("자동 채우기에 실패했어요: " + ((err && err.message) || err));
+    toast("자동 채우기 실패: " + ((err && err.message) || err), "err");
+    console.error(err);
+  } finally {
+    simple.busy = false;
+    if (btn) { btn.disabled = false; btn.textContent = "✨ 자동 채우기"; }
+    updateSimpleUI();
+  }
+}
+
+/* ---------- 3단계: 영상 만들기 ---------- */
+async function simpleMake() {
+  if (activeRun || simple.busy) return;
+  const prompt = (($("#s-prompt") || {}).value || "").trim();
+  if (!state.scenes.length) {
+    if (prompt) await simpleAutoFill();
+    if (!state.scenes.length) {
+      toast("먼저 사진을 올리거나, 2번에 무슨 영상인지 적어 주세요", "err");
+      const input = $("#s-prompt");
+      if (input) input.focus();
+      return;
+    }
+  }
+  const res = $("#s-result");
+  if (res) res.hidden = true;
+  simple.done = false;
+  await startRender();
+}
+
+function initSimple() {
+  const fileInput = $("#s-file");
+  if (!fileInput) return;
+  fileInput.addEventListener("change", (e) => {
+    // FileList는 value를 비우면 같이 비워지므로 먼저 배열로 복사합니다.
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    simpleAddMedia(files);
+  });
+
+  const drop = $("#s-drop");
+  if (drop) {
+    ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => {
+      e.preventDefault();
+      drop.classList.add("is-over");
+    }));
+    ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => {
+      e.preventDefault();
+      drop.classList.remove("is-over");
+    }));
+    drop.addEventListener("drop", (e) => {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) simpleAddMedia(e.dataTransfer.files);
+    });
+  }
+
+  const chips = $("#s-chips");
+  if (chips) {
+    chips.addEventListener("click", (e) => {
+      const chip = e.target.closest(".schip");
+      if (!chip || simple.busy) return;
+      const input = $("#s-prompt");
+      if (input) input.value = chip.dataset.prompt || chip.textContent.trim();
+      simpleAutoFill();
+    });
+  }
+  const fill = $("#s-autofill");
+  if (fill) fill.addEventListener("click", () => simpleAutoFill());
+  const prompt = $("#s-prompt");
+  if (prompt) {
+    prompt.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); simpleAutoFill(); }
+    });
+  }
+
+  $$(".sratio-btn").forEach((b) => b.addEventListener("click", () => {
+    setRatio(b.dataset.ratio);
+    syncSimpleRatio();
+    updateSimpleUI();
+    saveProject();
+  }));
+
+  const make = $("#s-make");
+  if (make) make.addEventListener("click", () => simpleMake());
+
+  const media = $("#s-media");
+  if (media) {
+    media.addEventListener("click", onSimpleMediaClick);
+    media.addEventListener("change", onSimpleMediaChange);
+  }
+
+  const detail = $("#btn-detail");
+  if (detail) detail.addEventListener("click", () => setMode(document.body.classList.contains("mode-simple") ? "detail" : "simple"));
+
+  syncSimpleRatio();
+  renderSimpleMedia();
+  updateSimpleUI();
 }
 
 /* ================= 기타 ================= */

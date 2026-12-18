@@ -4,12 +4,12 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>영상 스튜디오 · 0원 무제한 자동 영상 제작</title>
-<meta name="description" content="사진과 대본만 넣으면 성우 음성·자막·음악까지 자동으로 붙는 무료 영상 제작 스튜디오. 서버비 0원, 사용 횟수 무제한." />
+<meta name="description" content="사진과 한 줄 설명만 넣으면 성우 음성·자막·음악까지 자동으로 붙는 무료 영상 제작 스튜디오. 서버비 0원, 사용 횟수 무제한." />
 <meta name="theme-color" content="#0A0C12" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%236C5CE7'/%3E%3Cpath d='M40 32l26 18-26 18z' fill='white'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="assets/css/style.css?v=20" />
+<link rel="stylesheet" href="assets/css/style.css?v=21" />
 </head>
-<body>
+<body class="mode-simple">
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
@@ -22,6 +22,7 @@
       </span>
     </div>
     <div class="topbar-actions">
+      <button class="chip" id="btn-detail" type="button">⚙️ 세부 편집</button>
       <button class="chip" id="btn-help" type="button">사용법</button>
       <button class="chip" id="btn-new" type="button">새로 시작</button>
     </div>
@@ -40,8 +41,79 @@
   <!-- ===================== 편집 패널 ===================== -->
   <section class="panel" id="panel">
 
-    <!-- STEP 1 -->
-    <div class="step" data-step="1">
+    <!-- ===================== 초간단 모드 (기본 화면) ===================== -->
+    <div class="simple" id="simple">
+      <!-- STEP 1 -->
+      <section class="sstep" id="sstep1">
+        <div class="snum">1</div>
+        <div class="sstep-body">
+          <h2 class="sstep-title">사진이나 동영상 넣기 <span class="sstep-opt">(안 넣어도 돼요)</span></h2>
+          <label class="dropzone" id="s-drop">
+            <input type="file" id="s-file" accept="image/*,video/mp4,video/webm" multiple hidden>
+            <span class="dz-icon" aria-hidden="true">📁</span>
+            <span class="dz-main">사진이나 동영상 올리기</span>
+            <span class="dz-sub">여기를 누르면 파일을 고를 수 있어요<br>긴 동영상은 앞 20초만 자동으로 씁니다</span>
+          </label>
+          <div class="smedia" id="s-media" hidden></div>
+          <p class="sstatus" id="s-media-status" hidden></p>
+        </div>
+      </section>
+
+      <!-- STEP 2 -->
+      <section class="sstep" id="sstep2">
+        <div class="snum">2</div>
+        <div class="sstep-body">
+          <h2 class="sstep-title">무슨 영상인가요?</h2>
+          <div class="sinput-row">
+            <input type="text" id="s-prompt" maxlength="120" autocomplete="off" placeholder="예) 배틀링고 홍보" aria-label="무슨 영상인지 한 줄로 적기" />
+            <button class="btn primary sfill" id="s-autofill" type="button">✨ 자동 채우기</button>
+          </div>
+          <div class="schips" id="s-chips">
+            <button type="button" class="schip" data-prompt="배틀링고 홍보">배틀링고 홍보</button>
+            <button type="button" class="schip" data-prompt="말문클릭 소개">말문클릭 소개</button>
+            <button type="button" class="schip" data-prompt="코리언클릭 학생 영상">코리언클릭 학생 영상</button>
+          </div>
+          <p class="sstatus" id="s-status">한 줄만 적고 <b>✨ 자동 채우기</b>를 누르면 대본·자막·목소리가 자동으로 들어갑니다.</p>
+          <div class="sratio" role="group" aria-label="화면 비율">
+            <button type="button" class="sratio-btn is-active" data-ratio="9:16">
+              <span class="sr-ico" aria-hidden="true">📱</span>
+              <span class="sr-t">세로 쇼츠</span>
+              <span class="sr-d">9:16 · 쇼츠·틱톡·릴스</span>
+            </button>
+            <button type="button" class="sratio-btn" data-ratio="16:9">
+              <span class="sr-ico" aria-hidden="true">🖥️</span>
+              <span class="sr-t">가로 유튜브</span>
+              <span class="sr-d">16:9 · 유튜브·제안서</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 3 -->
+      <section class="sstep" id="sstep3">
+        <div class="snum">3</div>
+        <div class="sstep-body">
+          <h2 class="sstep-title">영상 만들기</h2>
+          <button class="btn primary sbig" id="s-make" type="button">🎬 영상 만들기 (약 20초)</button>
+          <div class="sbar-wrap" id="s-progress-wrap" hidden>
+            <div class="progress"><span id="s-progress-bar"></span></div>
+            <div class="progress-meta">
+              <span id="s-progress-text">준비 중…</span>
+              <span id="s-progress-time"></span>
+            </div>
+          </div>
+          <p class="sstatus" id="s-make-note">영상은 이 기기 안에서 만들어져요. 누르고 잠깐 기다리면 끝납니다.</p>
+          <div class="sresult" id="s-result" hidden>
+            <video id="s-result-video" controls playsinline preload="metadata"></video>
+            <a class="btn primary sbig save" id="s-download" download>💾 내 컴퓨터에 저장하기</a>
+            <p class="sstatus" id="s-result-note"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================== 세부 편집: STEP 1 ===================== -->
+    <div class="step" data-step="1" hidden>
       <div class="card ai-card">
         <div class="card-head">
           <h2>✨ 한 줄 명령어로 자동 만들기 <span class="ai-free">무료 AI</span></h2>
@@ -114,7 +186,7 @@
       </div>
     </div>
 
-    <!-- STEP 2 -->
+    <!-- ===================== 세부 편집: STEP 2 ===================== -->
     <div class="step" data-step="2" hidden>
       <div class="card">
         <div class="card-head">
@@ -157,7 +229,7 @@
       </div>
     </div>
 
-    <!-- STEP 3 -->
+    <!-- ===================== 세부 편집: STEP 3 ===================== -->
     <div class="step" data-step="3" hidden>
       <div class="card">
         <div class="card-head">
@@ -235,8 +307,12 @@
       <div class="stage" id="stage">
         <canvas id="canvas" width="1080" height="1920"></canvas>
         <div class="stage-empty" id="stage-empty">
-          <p>프리셋을 고르거나 사진을 올리면<br>여기에 바로 나타납니다.</p>
+          <p>사진을 올리거나<br>무슨 영상인지 적으면<br>여기에 바로 보여요.</p>
         </div>
+      </div>
+      <div class="pv-progress" id="pv-progress" hidden>
+        <div class="pv-bar"><span id="pv-bar-fill"></span></div>
+        <div class="pv-meta"><b id="pv-pct">0%</b><span id="pv-note">준비 중…</span></div>
       </div>
       <div class="preview-foot">
         <button class="mini-btn" id="btn-play-inline" type="button" title="미리보기 재생">▶ 미리보기</button>
@@ -250,21 +326,21 @@
 <div class="modal" id="help-modal" hidden>
   <div class="modal-box">
     <button class="modal-close" id="btn-help-close" type="button" aria-label="닫기">✕</button>
-    <h2>이렇게 쓰면 됩니다</h2>
+    <h2>이렇게 쓰면 됩니다 (딱 3단계)</h2>
     <ol class="howto">
-      <li><b>1단계</b> — 세로(쇼츠)·가로(유튜브) 중 고르고, 목소리 언어를 정합니다.</li>
-      <li><b>1단계 ✨</b> — 한 줄 명령어를 넣고 <b>AI로 자동 제작</b>을 누르면 무료 AI가 장면·대본·배경·음악을 짜고 성우 음성까지 만듭니다.</li>
-      <li><b>2단계</b> — 프리셋을 고르거나 사진·동영상(MP4·WebM)을 올립니다. 장면마다 제목·본문·대본을 고칩니다.</li>
-      <li><b>3단계</b> — 미리보기로 확인하고 <b>영상 만들기</b>를 누른 뒤 <b>영상 저장</b>을 누릅니다.</li>
+      <li><b>1 · 사진이나 동영상 올리기</b> — 큰 점선 박스를 누르고 사진(여러 장 가능)이나 동영상을 고릅니다. 안 올려도 됩니다. 30초가 넘는 긴 동영상은 <b>앞 20초만</b> 자동으로 쓰고, 시작 초·길이는 직접 바꿀 수 있습니다.</li>
+      <li><b>2 · 무슨 영상인가요?</b> — <code>배틀링고 홍보</code>처럼 한 줄만 적고 <b>✨ 자동 채우기</b>를 누르면 대본·자막·성우 목소리가 자동으로 들어갑니다. 예시 칩을 눌러도 됩니다. 세로 쇼츠 / 가로 유튜브도 버튼 하나로 고릅니다.</li>
+      <li><b>3 · 영상 만들기</b> — <b>🎬 영상 만들기</b>를 누르면 오른쪽 미리보기에서 진행률이 차오르고, 끝나면 <b>💾 내 컴퓨터에 저장하기</b> 버튼이 뜹니다.</li>
     </ol>
+    <h3>더 고치고 싶을 때</h3>
+    <p class="howto-p">위쪽 <b>⚙️ 세부 편집</b>을 누르면 예전 1·2·3단계 편집 화면이 열립니다. 장면 순서, 장면마다 다른 대본, 원본 소리, 영상 맞춤, 전환 효과, 화질, 언어·성우까지 모두 고칠 수 있습니다. 다시 <b>✨ 초간단 모드</b>를 누르면 쉬운 화면으로 돌아옵니다.</p>
     <h3>알아 두면 좋아요</h3>
     <ul class="howto">
+      <li>동영상을 올리면 원본 소리는 <b>목소리가 없으면 100%, 성우 대본이 있으면 70%</b>로 들어가고, 세부 편집에서 장면마다 조절할 수 있습니다.</li>
       <li>대본을 넣으면 성우 음성 길이에 맞춰 장면 길이가 자동으로 늘어납니다.</li>
-      <li>동영상 클립은 기본이 <b>무음</b>이라 성우 목소리와 겹치지 않습니다. 필요하면 장면 카드의 <b>원본 소리</b> 슬라이더로 켤 수 있습니다.</li>
-      <li>동영상 클립이 장면보다 짧으면 장면이 끝날 때까지 반복되고, 더 길면 클립 끝까지 장면이 이어집니다.</li>
       <li>영상은 기기 안에서 만들어집니다. 서버비가 없어 횟수 제한이 없습니다.</li>
-      <li>만드는 시간은 영상 길이와 거의 같습니다(20초 영상 ≈ 20초).</li>
-      <li>저장한 파일은 유튜브·틱톡·인스타그램에 그대로 올릴 수 있습니다.</li>
+      <li>만드는 시간은 영상 길이와 거의 같습니다(20초 영상 ≈ 20초). 만드는 동안 화면을 닫지 마세요.</li>
+      <li>저장한 파일은 유튜브·틱톡·인스타그램에 그대로 올릴 수 있습니다. 브라우저에 따라 MP4 또는 WebM으로 저장됩니다.</li>
       <li><a href="selftest.html" target="_blank" rel="noopener">기기 점검 페이지</a>에서 목소리·영상 저장 기능을 확인할 수 있습니다.</li>
     </ul>
   </div>
@@ -274,6 +350,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="assets/js/app.js?v=20"></script>
+<script type="module" src="assets/js/app.js?v=21"></script>
 </body>
 </html>

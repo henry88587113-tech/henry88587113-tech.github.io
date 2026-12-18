@@ -12,13 +12,27 @@ export function resolveBg(bg) {
   return PALETTES[((i % PALETTES.length) + PALETTES.length) % PALETTES.length];
 }
 
+/* 동영상 장면에서 실제로 쓰는 구간(초). videoStart~videoLen으로 잘라 씁니다.
+   len이 0이면 시작 초부터 끝까지입니다. */
+export function videoWindow(scene) {
+  const total = Number(scene && scene.videoDur) || 0;
+  const start = Math.max(0, Math.min(Number(scene && scene.videoStart) || 0, Math.max(0, total - 0.2)));
+  const avail = Math.max(0, total - start);
+  const wanted = Number(scene && scene.videoLen) || 0;
+  const len = wanted > 0 ? Math.min(wanted, avail || wanted) : avail;
+  return { start, len, total };
+}
+
 export function sceneDuration(scene) {
   let base;
   if (scene.audioDur && scene.audioDur > 0.2) base = Math.max(1.6, scene.audioDur + 0.62);
   else base = Math.max(1.5, Number(scene.holdDur) || 3.0);
-  // 동영상 장면: 음성/기본 길이보다 클립이 길면 클립 끝까지 재생합니다.
+  // 동영상 장면: 음성/기본 길이보다 클립(잘라 쓴 구간)이 길면 그 구간 끝까지 재생합니다.
   // 클립이 더 짧으면 장면이 끝날 때까지 영상이 반복(loop)됩니다.
-  if (scene.kind === "video" && scene.videoDur > 0.2) base = Math.max(base, scene.videoDur);
+  if (scene.kind === "video") {
+    const { len } = videoWindow(scene);
+    if (len > 0.2) base = Math.max(base, len);
+  }
   return base;
 }
 
