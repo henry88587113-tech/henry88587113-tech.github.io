@@ -82,6 +82,113 @@ function cleanText(v, max = 120) {
   return s;
 }
 
+/* ---------------- 명령어 구체 지시 해석 ---------------- */
+const KO_COUNT = { "한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8 };
+
+/** "4장면", "5컷", "장면 3개", "네 장면" 같은 장면 수 지시를 읽습니다. */
+export function detectSceneCount(command) {
+  const text = String(command || "");
+  let m = text.match(/(\d{1,2})\s*(?:개\s*)?(?:장면|컷|scenes?|shots?)/i);
+  if (m) { const n = parseInt(m[1], 10); if (n >= 1 && n <= 8) return n; }
+  m = text.match(/(?:장면|컷)\s*(?:수[는은]?|을|를)?\s*(\d{1,2})\s*(?:개|장면|컷)/);
+  if (m) { const n = parseInt(m[1], 10); if (n >= 1 && n <= 8) return n; }
+  m = text.match(/(한|두|세|네|다섯|여섯|일곱|여덟)\s*(?:개의\s*)?(?:장면|컷)/);
+  if (m) return KO_COUNT[m[1]];
+  return null;
+}
+
+const TONE_STEM = "(?:차분|잔잔|조용|진지|전문|신뢰|따뜻|감동|친근|다정|밝|화사|귀엽|신나|활기|활발|경쾌|흥겨|열정|재밌|재미|유머|웃기|코믹|힙|세련|고급|모던|간결|짧|길게|길고|극적|드라마틱|급박|빠르게|느긋|초등학생|어린이|아이들|학부모|원장님|학생에게|10대|20대|시니어|존댓말|반말|설명하듯|과장|솔직|담백|현실적|시원|스타일리시|energetic|calm|cheerful|upbeat|excit|fun|serious|professional|friendly|warm|emotional|humor|formal|casual|dramatic|cinematic|playful|cute|for kids|fast|slow|bold|minimal)";
+const TONE_RE = new RegExp(TONE_STEM);
+const TONE_STRIP_RE = new RegExp(TONE_STEM + "|(?:차게|하게|하듯|처럼|스럽게|되게|게|으로|로|에게|한테|맞게|스타일|느낌|분위기|톤)", "g");
+
+/** "활기차게", "차분하게", "초등학생에게 설명하듯" 같은 분위기·톤 지시를 찾습니다. */
+export function extractTone(command) {
+  const raw = String(command || "");
+  const parts = raw.split(/[\n,，、。!?！？;；]+|\.(?=\s|$)/).map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean);
+  return parts
+    .filter((p) => TONE_RE.test(p))
+    .map((p) => p.replace(/\d{1,2}\s*(?:개\s*)?(?:장면|컷|scenes?|shots?)\s*(?:으로|로)?/gi, " ").replace(/(?:장면|컷)\s*\d{1,2}\s*개?\s*(?:으로|로)?/g, " ").replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join(" / ");
+}
+
+function isToneOnlyClause(p) {
+  if (!TONE_RE.test(p)) return false;
+  const left = p.replace(TONE_STRIP_RE, "").replace(/[\s~!?.,'"“”‘’]/g, "");
+  return left.length < 2;
+}
+
+/** 명령어를 [, . / 그리고 / 마지막엔 ...] 기준으로 나눠 실제 장면에 넣을 내용 조각으로 만듭니다. */
+export function splitCommandClauses(command) {
+  let t = String(command || "").replace(/\r?\n+/g, ". ").replace(/\s+/g, " ").trim();
+  if (!t) return [];
+  t = t
+    .replace(/(?:한국어|한글|한국말|영어|일본어|일어|베트남어|인도네시아어|인니어|스페인어|중국어)\s*(?:로|말로)\s*/g, " ")
+    .replace(/\b(?:Korean|English|Japanese|Vietnamese|Indonesian|Spanish|Chinese)\b/gi, " ")
+    .replace(/\d{1,2}\s*(?:개\s*)?(?:장면|컷|scenes?|shots?)\s*(?:으로|로)?/gi, " ")
+    .replace(/(?:장면|컷)\s*(?:수[는은]?|을|를)?\s*\d{1,2}\s*(?:개|장면|컷)\s*(?:으로|로)?/g, " ")
+    .replace(/(?:한|두|세|네|다섯|여섯|일곱|여덟)\s*(?:개의\s*)?(?:장면|컷)\s*(?:으로|로)?/g, " ")
+    .replace(/(?:만들어\s*줘|만들어|해\s*줘|해줘|해주세요|부탁해요|부탁해)\s*/g, " ")
+    .replace(/\b(?:make|create|please)\b/gi, " ");
+  const parts = t.split(/[,，、。!?！？;；]+|\.(?=\s|$)|\s+(?:그리고|그런\s*다음|그담|마지막(?:엔|으로는|에는)?|처음(?:엔|으로는)?|먼저|우선|다음(?:엔|으로는)?|끝으로|and then|then|finally|lastly)\s+/i);
+  const out = [];
+  for (let p of parts) {
+    p = p.replace(/^(?:그리고|또는|또|마지막(?:엔|으로)?|처음(?:엔|으로)?|먼저|우선|다음(?:엔|으로)?|끝으로)\s+/i, "")
+      .replace(/\s+/g, " ").replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, "").replace(/[.!?。！？]+$/, "").trim();
+    if (p.length < 2 || isToneOnlyClause(p)) continue;
+    // "배틀링고 홍보", "플레이온 소개"처럼 브랜드명+일반 단어뿐인 조각은 템플릿에 맡깁니다.
+    const genericLeft = p.replace(/(배틀링고|말문클릭|코리언클릭|영고|플레이온|홍보|소개|영상|쇼츠|릴스|숏폼|하이라이트|만들기|제작)/g, "").replace(/[\s~!?.,]/g, "");
+    if (genericLeft.length < 2) continue;
+    out.push(p);
+  }
+  return out;
+}
+
+export function parseCommandDetails(command) {
+  const raw = String(command || "").trim();
+  return {
+    sceneCount: detectSceneCount(raw),
+    tone: extractTone(raw),
+    clauses: splitCommandClauses(raw),
+  };
+}
+
+function clauseTitle(c) {
+  let t = String(c || "").replace(/\s+/g, " ").trim();
+  const END_RE = /(?:에\s*대해|에 대해|에 대한|을|를|이|가)?\s*(?:소개하고|소개해\s*줘|소개해|소개|설명하고|설명해\s*줘|설명해|설명|알려\s*줘|알려줘|말해\s*줘|말해줘|다운로드하라고|다운로드해|다운로드|시작하라고|신청하라고|참여하라고|하라고|해\s*줘|해줘|해주세요|하고|입니다|이에요)\s*$/;
+  for (let i = 0; i < 3; i++) {
+    const n = t.replace(END_RE, "").trim();
+    if (n === t) break;
+    t = n;
+  }
+  if (!t) {
+    if (/다운로드|설치|구독|신청|클릭|방문|링크/.test(c)) t = c.replace(/하라고\s*(?:해\s*줘|해줘)?\s*$/g, "").trim();
+    else t = c;
+  }
+  return cleanText(t.length > 20 ? t.slice(0, 20).trim() : t, 40);
+}
+
+function clauseSubtitle(c, brand) {
+  const m = String(c || "").match(/\d{1,2}\s*월\s*\d{1,2}\s*일(?:\s*\([^)]*\)|\s*[월화수목금토일]요일)?|\d{1,2}\s*:\s*\d{1,2}|\d{1,2}\s*(?:시|분|초|명|개|회|원|%)/);
+  if (m) return cleanText(m[0].replace(/\s+/g, " "), 60);
+  return cleanText(clauseTitle(c), 60) || brand.name;
+}
+
+function clauseNarration(c) {
+  let s = String(c || "").replace(/^(?:그리고|또는|또|마지막(?:엔|으로)?|처음(?:엔|으로)?|먼저|우선|다음(?:엔|으로)?|끝으로)\s+/i, "")
+    .replace(/\s+/g, " ").trim();
+  s = s.replace(/하라고\s*(?:해\s*줘|해줘|해주세요)?\s*$/g, "하세요");
+  s = s.replace(/(?:해\s*줘|해줘|해주세요)\s*$/g, "");
+  s = s.replace(/소개하고\s*$/g, "소개합니다");
+  s = s.replace(/소개해\s*$/g, "소개합니다");
+  s = s.replace(/설명하고\s*$/g, "설명합니다");
+  s = s.replace(/설명해\s*$/g, "설명합니다");
+  s = s.replace(/설명\s*$/g, "설명해 드립니다");
+  s = s.replace(/알려\s*줘\s*$/g, "알려 드립니다");
+  if (!/[.!?。！？]$/.test(s)) s += ".";
+  return cleanText(s, 300);
+}
+
 function normalizeBg(v, idx) {
   if (typeof v === "string" && /^s:[01]$/.test(v.trim())) return v.trim();
   const n = Number(v);
@@ -106,7 +213,7 @@ function extractJson(res) {
   try { return JSON.parse(txt); } catch (_) { return null; }
 }
 
-function normalizePlan(raw, fallback) {
+function normalizePlan(raw, fallback, { sceneCount = null } = {}) {
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.scenes)) return null;
   const scenes = raw.scenes.map((s, idx) => {
     if (!s || typeof s !== "object") return null;
@@ -121,8 +228,18 @@ function normalizePlan(raw, fallback) {
       bg: normalizeBg(s.bg != null ? s.bg : (s.background != null ? s.background : s.bgIndex), idx),
     };
   }).filter(Boolean);
-  if (scenes.length < 3) return null;
-  const out = scenes.slice(0, 6);
+  const need = sceneCount ? 1 : 3;
+  if (scenes.length < need) return null;
+  let out = scenes.slice(0, sceneCount || 6);
+  // 사용자가 장면 수를 지정했는데 AI가 모자라게 줬으면 스마트 템플릿으로 빈자리를 채워 약속한 장면 수를 지킵니다.
+  if (sceneCount && out.length < sceneCount && fallback.scenes.length) {
+    let k = 0;
+    while (out.length < sceneCount) {
+      const f = fallback.scenes[Math.min(k, fallback.scenes.length - 1)];
+      out.push({ ...f });
+      k++;
+    }
+  }
   // 마지막 장면 대본이 없으면 CTA 문장으로 채웁니다.
   return {
     brandName: cleanText(raw.brandName || raw.brand || fallback.brandName, 28) || fallback.brandName,
@@ -134,29 +251,40 @@ function normalizePlan(raw, fallback) {
   };
 }
 
-function buildMessages(command, { lang = "ko", ratio = "9:16" } = {}) {
+function buildMessages(command, { lang = "ko", ratio = "9:16", sceneCount = null, tone = "", clauses = [] } = {}) {
   const langName = LANG_NAME[lang] || "한국어";
   const isKo = lang === "ko";
   const schema = '{"brandName":"...","brandTag":"...","bgm":"upbeat|bright|calm","transition":"fade|slide|zoom","scenes":[{"title":"...","subtitle":"...","narration":"...","bg":0}]}';
   const ratioTxt = ratio === "16:9" ? "16:9 가로형(유튜브·제안서)" : "9:16 세로형(쇼츠·틱톡·릴스)";
   const sys = isKo
-    ? "너는 무료 영상 제작 스튜디오 '영상 스튜디오'의 숏폼 영상 기획자다. 사용자의 한 줄 명령을 고퀄리티 쇼츠·릴스 기획으로 바꾼다. 반드시 유효한 JSON 객체 하나만 출력한다. 설명, 인사, 마크다운 코드블록을 절대 쓰지 않는다."
-    : "You are a short-form video planner for a free video studio. Turn the user's one-line request into a high-quality short video plan. Output ONLY one valid JSON object. No explanations, no markdown code fences.";
+    ? "너는 무료 영상 제작 스튜디오 '영상 스튜디오'의 숏폼 영상 기획자다. 사용자 명령에 적힌 구체적인 지시(장면 수, 꼭 넣을 문구·숫자·날짜·대상, 분위기·톤, 순서)를 하나도 생략하지 않고 JSON 기획에 그대로 반영한다. 반드시 유효한 JSON 객체 하나만 출력한다. 설명, 인사, 마크다운 코드블록을 절대 쓰지 않는다."
+    : "You are a short-form video planner for a free video studio. Follow EVERY specific instruction in the user's request (number of scenes, required facts/numbers/dates/phrases, tone/mood, order) without omitting anything. Output ONLY one valid JSON object. No explanations, no markdown code fences.";
+  const countLine = sceneCount
+    ? `장면 수: 반드시 정확히 ${sceneCount}개 — scenes 배열은 정확히 ${sceneCount}개 항목이어야 합니다. ${sceneCount}개보다 많거나 적으면 안 됩니다.`
+    : "분량: 장면 4~6개, 전체 약 25~35초.";
+  const toneLine = tone ? `분위기·톤: "${tone}" — 이 지시를 제목·부제·대본의 문체와 단어 선택에 그대로 반영하세요.` : "";
+  const clauseLines = clauses.length
+    ? "반드시 포함할 내용 (하나라도 빠뜨리면 안 됩니다. 사용자가 쓴 구체 표현·숫자·날짜·이름·행동 지시를 요약하거나 바꾸지 말고 그대로 넣으세요):\n" + clauses.map((c, i) => `${i + 1}) ${c}`).join("\n")
+    : "";
   const user = [
-    `명령(요청): ${command}`,
+    `사용자 명령 원문 (그대로 준수): """${command}"""`,
     `화면 비율: ${ratioTxt}`,
     `출력 언어: ${langName} (${lang}) — brandName, title, subtitle, narration을 모두 ${langName}로 작성. brandTag는 짧은 영문 대문자 브랜드명도 가능.`,
-    "분량: 장면 4~6개, 전체 약 25~35초. 장면마다 성우 대본(narration)은 자연스러운 구어체 1~2문장(약 25~60자).",
-    "구성: 첫 장면은 시선을 끄는 강한 후킹(질문·놀라운 사실·공감), 중간은 핵심 장점 2~3개, 마지막은 행동 유도(CTA: 지금 무료로 시작·링크 확인·앱 다운로드 등).",
-    "문체: 실제 성우가 읽기 편한 존댓말 구어체. 숫자·영문 약어는 읽기 쉽게 풀어 쓰기(예: 3:3 → 삼 대 삼, AI → 에이아이). 이모지·해시태그·따옴표 금지.",
-    "사실: 명령에 없는 구체적 수치·날짜·전화번호·주소는 지어내지 말 것. 명령에 나온 사실만 사용.",
+    countLine,
+    toneLine,
+    clauseLines,
+    "장면 순서와 구성: 사용자가 '처음 / 그다음 / 마지막엔'처럼 순서나 장면별 지시를 주면 그 순서를 그대로 따릅니다. 첫 장면은 시선을 끄는 강한 후킹, 중간은 핵심 내용, 마지막은 사용자가 말한 행동 유도(CTA).",
+    "장면마다 성우 대본(narration)은 실제 성우가 읽기 편한 자연스러운 구어체 1~2문장. 명령에 구체 내용이 많으면 생략하지 말고 장면별로 나눠 모두 넣습니다.",
+    "사용자가 지정한 문구·숫자·날짜·참가 방법·대상은 반드시 그대로 포함합니다. 명령에 없는 구체적 수치·날짜·전화번호·주소는 지어내지 말 것. 명령에 나온 사실만 사용.",
+    "출력 전 스스로 확인: 반드시 포함할 내용 목록의 모든 항목이 실제로 어느 장면의 title·subtitle·narration에 들어갔는지, scenes 개수가 요청한 장면 수와 정확히 같은지 확인하고 빠진 것이 있으면 채워서 출력하세요.",
+    "문체: 실제 성우가 읽기 편한 존댓말 구어체. 사용자가 쓴 숫자·날짜·표현(예: 3:3, 12월 19일)은 그대로 유지하고, 영문 약어만 읽기 쉽게 풀어 쓰기(예: AI → 에이아이). 이모지·해시태그·따옴표 금지.",
     "title은 12자 이내 짧고 굵게, subtitle은 20자 이내 강조 문구.",
     `bg는 배경 팔레트 번호(0~${PALETTE_COUNT - 1}) 중 장면마다 어울리게: 0 딥퍼플, 1 오션블루, 2 선셋오렌지, 3 민트그린, 4 미드나잇, 5 핑크팝, 6 골드클래식, 7 스카이, 8 인디고. 밝은 흰 배경이 어울리는 장면 1개는 "s:1" 가능.`,
-    'bgm은 "upbeat"(경쾌한 비트) | "bright"(밝은 피아노) | "calm"(차분한 패드) 중 하나.',
+    'bgm은 "upbeat"(경쾌한 비트) | "bright"(밝은 피아노) | "calm"(차분한 패드) 중 하나. 분위기·톤 지시가 있으면 bgm과 문체에 반영.',
     'transition은 "fade" | "slide" | "zoom" 중 하나.',
     "brandName은 저장 파일 이름에 쓸 짧은 이름(예: 코리언클릭), brandTag는 화면 상단 태그(영문 대문자 권장).",
-    `아래 스키마 그대로 JSON만 출력하세요:\n${schema}`,
-  ].join("\n");
+    `아래 스키마 그대로 JSON만 출력하세요 (scenes는 ${sceneCount ? `정확히 ${sceneCount}개` : "4~6개"} 항목):\n${schema}`,
+  ].filter(Boolean).join("\n");
   return {
     systemPrompt: sys,
     messages: [
@@ -179,7 +307,7 @@ async function callTutor(command, ctx) {
         tier: "free",
         lang: ctx.lang === "ko" ? "ko" : "en",
         outputMode: "raw",
-        maxTokens: 800,
+        maxTokens: 1600,
         temperature: 0.85,
         systemPrompt,
         messages,
@@ -253,29 +381,68 @@ export function buildLocalPlan(command, { lang = "ko", ratio = "9:16" } = {}) {
   const brand = pickBrand(command);
   const tpl = LOCAL_TEMPLATES[lang] || LOCAL_TEMPLATES.ko;
   const bgs = brand.bgs || [0, 7, 1, 3, 2];
-  const scenes = tpl.map((row, i) => ({
-    title: cleanText(row[0].replace(/\{b\}/g, brand.name), 40),
-    subtitle: cleanText(row[1].replace(/\{b\}/g, brand.name), 60),
-    narration: cleanText(row[2].replace(/\{b\}/g, brand.name), 300),
-    bg: bgs[i % bgs.length],
-  }));
-  if (ratio === "16:9" && scenes[0]) scenes[0].bg = "s:0";
+  const reqCount = detectSceneCount(command);
+  const clauses = splitCommandClauses(command);
+  const count = reqCount || Math.max(clauses.length, 5);
+  const makeTplScene = (i) => {
+    const row = tpl[i % tpl.length];
+    return {
+      title: cleanText(row[0].replace(/\{b\}/g, brand.name), 40),
+      subtitle: cleanText(row[1].replace(/\{b\}/g, brand.name), 60),
+      narration: cleanText(row[2].replace(/\{b\}/g, brand.name), 300),
+      bg: bgs[i % bgs.length],
+    };
+  };
+  const rows = [];
+  if (clauses.length) {
+    // 사용자가 입력한 문장 조각을 실제 장면 제목·자막·나레이션에 그대로 녹입니다.
+    const use = clauses.slice(0, count);
+    const overflow = clauses.slice(count);
+    use.forEach((c, i) => {
+      let narration = clauseNarration(c);
+      if (i === 0 && brand.name && !narration.includes(brand.name)) narration = cleanText(`${brand.name}! ${narration}`, 300);
+      if (i === use.length - 1 && overflow.length) narration = cleanText(`${narration} ${overflow.join(", ")}`, 300);
+      rows.push({
+        title: clauseTitle(c) || brand.name,
+        subtitle: clauseSubtitle(c, brand) || brand.name,
+        narration,
+        bg: bgs[i % bgs.length],
+      });
+    });
+    // 지정한 장면 수가 모자라면 브랜드 톤 템플릿으로 채우고, 마지막 CTA 조각은 맨 끝에 둡니다.
+    if (rows.length < count) {
+      const last = rows[rows.length - 1];
+      const ctaTail = /다운로드|구독|신청|클릭|방문|시작|링크|download|subscribe|start|click|link/i.test(last.narration) ? rows.pop() : null;
+      let ti = rows.length;
+      while (rows.length < count - (ctaTail ? 1 : 0)) rows.push(makeTplScene(ti++));
+      if (ctaTail) rows.push(ctaTail);
+    }
+  } else {
+    for (let i = 0; i < count; i++) rows.push(makeTplScene(i));
+  }
+  const tone = extractTone(command);
+  let bgm = brand.bgm || "upbeat";
+  if (/차분|잔잔|조용|진지|전문|따뜻|감동|담백|느긋/.test(tone)) bgm = "calm";
+  else if (/밝|화사|귀엽|경쾌/.test(tone)) bgm = "bright";
+  else if (/신나|활기|활발|흥겨|재밌|재미|열정|힙|빠르게/.test(tone)) bgm = "upbeat";
+  if (ratio === "16:9" && rows[0]) rows[0].bg = "s:0";
   return {
     brandName: brand.name,
     brandTag: brand.tag || "",
-    bgm: brand.bgm || "upbeat",
+    bgm,
     transition: "fade",
-    scenes,
+    scenes: rows,
     source: "local",
   };
 }
 
 export async function generateVideoPlan(command, { lang = "ko", ratio = "9:16" } = {}) {
   const cmd = String(command || "").trim();
+  const details = parseCommandDetails(cmd);
   const fallback = buildLocalPlan(cmd, { lang, ratio });
   try {
-    const raw = await callTutor(cmd, { lang, ratio });
-    const plan = normalizePlan(raw, fallback);
+    const raw = await callTutor(cmd, { lang, ratio, sceneCount: details.sceneCount, tone: details.tone, clauses: details.clauses });
+    const plan = normalizePlan(raw, fallback, { sceneCount: details.sceneCount });
     if (plan) return plan;
     console.warn("[aiplan] AI 응답 형식이 맞지 않아 스마트 템플릿으로 대체합니다.");
   } catch (err) {

@@ -3,7 +3,7 @@ import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=25";
 import { buildBgmBuffer } from "./bgm.js?v=25";
 import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=25";
 import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK, QR_SITES, END_CARD_DUR } from "./render.js?v=25";
-import { generateVideoPlan, detectCommandLang } from "./aiplan.js?v=25";
+import { generateVideoPlan, detectCommandLang, parseCommandDetails } from "./aiplan.js?v=25";
 import { Muxer, ArrayBufferTarget } from "./vendor/mp4-muxer.mjs?v=25";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -61,6 +61,7 @@ function init() {
   buildVoiceSelect();
   buildPresetGrid();
   bindEvents();
+  initPwa();
   const restored = restoreProject();
   if (!restored) setRatio("9:16", { silent: true });
   syncVoiceUI();
@@ -146,6 +147,15 @@ function syncSimpleLang() {
     b.setAttribute("aria-pressed", on ? "true" : "false");
   });
 }
+
+/* 명령어 입력칸 자동 높이 (2~3줄 이상 구체적으로 적을 수 있게) */
+function autoGrowTextarea(el, maxH) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight + 2, maxH) + "px";
+}
+function autoGrowSimplePrompt() { autoGrowTextarea($("#s-prompt"), 220); }
+function autoGrowAiCommand() { autoGrowTextarea($("#ai-command"), 200); }
 
 function buildVoiceSelect() {
   const sel = $("#voice-select");
@@ -530,13 +540,15 @@ function bindEvents() {
 
   // ✨ 한 줄 명령어 자동 제작
   $("#btn-ai-create").addEventListener("click", () => runAiCreate());
+  $("#ai-command").addEventListener("input", autoGrowAiCommand);
   $("#ai-command").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); runAiCreate(); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runAiCreate(); }
   });
   $("#ai-chips").addEventListener("click", (e) => {
     const chip = e.target.closest(".ai-chip");
     if (!chip) return;
     $("#ai-command").value = chip.dataset.prompt || chip.textContent.trim();
+    autoGrowAiCommand();
     runAiCreate();
   });
   $("#btn-add-card").addEventListener("click", () => addScene({ kind: "card" }));
@@ -1076,6 +1088,7 @@ function setAiBusy(busy) {
 function resetAiUi() {
   const input = $("#ai-command");
   if (input) input.value = "";
+  autoGrowAiCommand();
   setAiStatus("AI가 장면과 성우 음성을 모두 준비하면 3단계에서 바로 미리보기·영상 저장이 가능합니다.");
 }
 
@@ -2529,6 +2542,7 @@ function resetProject() {
   simple.done = false;
   const sp = $("#s-prompt");
   if (sp) sp.value = "";
+  autoGrowSimplePrompt();
   const sres = $("#s-result");
   if (sres) sres.hidden = true;
   renderSimpleMedia();
@@ -3029,6 +3043,7 @@ function initSimple() {
       if (!chip || simple.busy) return;
       const input = $("#s-prompt");
       if (input) input.value = chip.dataset.prompt || chip.textContent.trim();
+      autoGrowSimplePrompt();
       setSimpleStatus("명령어가 들어갔어요. 아래 <b>🎬 바로 영상 만들기</b>를 누르면 대본·목소리·녹화까지 한 번에 완성됩니다.");
     });
   }
@@ -3036,8 +3051,10 @@ function initSimple() {
   if (fill) fill.addEventListener("click", () => simpleAutoFill());
   const prompt = $("#s-prompt");
   if (prompt) {
+    prompt.addEventListener("input", autoGrowSimplePrompt);
     prompt.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); simpleMake(); }
+      // 일반 Enter는 줄바꿈, Ctrl/⌘+Enter로 바로 만들기
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); simpleMake(); }
     });
   }
 
@@ -3094,9 +3111,135 @@ function initSimple() {
   syncSimpleRatio();
   renderSimpleMedia();
   updateSimpleUI();
+  autoGrowSimplePrompt();
+  autoGrowAiCommand();
 }
 
-/* ================= 기타 ================= */
+/* ================= 📲 PWA (앱 설치) ================= */
+let deferredInstallPrompt = null;
+
+function isStandaloneApp() {
+  try {
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  } catch (_) { return false; }
+}
+
+function installPlatform() {
+  const ua = navigator.userAgent || "";
+  const iPadOS = /Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+  if (/iPhone|iPad|iPod/i.test(ua) || iPadOS) return "ios";
+  if (IS_ANDROID) return "android";
+  return "desktop";
+}
+
+function installGuideHtml() {
+  const p = installPlatform();
+  if (p === "ios") {
+    return `<p class="howto-p"><b>아이폰·아이패드(사파리)</b>에서 홈 화면에 앱처럼 설치하는 방법이에요.</p>
+      <ol class="howto">
+        <li>사파리 아래(또는 위)의 <b>공유</b> 버튼(□↑)을 누릅니다.</li>
+        <li><b>홈 화면에 추가</b>를 누릅니다.</li>
+        <li>오른쪽 위 <b>추가</b>를 누르면 끝!</li>
+      </ol>
+      <p class="howto-p">한 줄 요약: <b>공유 → 홈 화면에 추가</b></p>`;
+  }
+  if (p === "android") {
+    return `<p class="howto-p"><b>안드로이드 크롬</b>에서 홈 화면에 앱처럼 설치하는 방법이에요.</p>
+      <ol class="howto">
+        <li>크롬 오른쪽 위 <b>⋮</b> 메뉴를 누릅니다.</li>
+        <li><b>앱 설치</b>(또는 <b>홈 화면에 추가</b>)를 누릅니다.</li>
+        <li><b>설치</b>를 누르면 끝!</li>
+      </ol>
+      <p class="howto-p">한 줄 요약: <b>⋮ → 앱 설치</b></p>`;
+  }
+  return `<p class="howto-p"><b>PC 크롬·엣지</b>에서는 주소창 오른쪽의 <b>설치</b> 아이콘을 누르거나, 오른쪽 위 메뉴에서 설치를 고릅니다.</p>
+    <ol class="howto">
+      <li>주소창 오른쪽의 <b>설치</b> 아이콘을 누르거나,</li>
+      <li>오른쪽 위 <b>⋮ → 앱 설치</b>(엣지는 <b>… → 앱 → 이 사이트를 앱으로 설치</b>)를 누릅니다.</li>
+      <li><b>설치</b>를 누르면 끝!</li>
+    </ol>
+    <p class="howto-p">한 줄 요약: <b>주소창 설치 아이콘 또는 ⋮ → 앱 설치</b></p>`;
+}
+
+function openInstallGuide() {
+  const modal = $("#install-modal");
+  if (!modal) return;
+  const body = $("#install-guide");
+  if (body) body.innerHTML = installGuideHtml();
+  modal.hidden = false;
+}
+
+function updateInstallButton() {
+  const b = $("#btn-install");
+  if (!b) return;
+  const standalone = isStandaloneApp();
+  b.classList.toggle("is-installed", standalone);
+  b.classList.toggle("can-install", !standalone && !!deferredInstallPrompt);
+  if (standalone) {
+    b.textContent = "✅ 설치됨";
+    b.title = "이미 앱으로 설치되어 실행 중이에요";
+  } else {
+    b.textContent = "📲 앱 설치";
+    b.title = deferredInstallPrompt ? "눌러서 바로 설치" : "홈 화면에 앱처럼 설치하는 방법";
+  }
+}
+
+async function onInstallClick() {
+  if (isStandaloneApp()) { toast("이미 앱으로 설치되어 실행 중이에요 📲", "ok"); return; }
+  if (deferredInstallPrompt) {
+    const ev = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    try {
+      await ev.prompt();
+      const choice = await ev.userChoice;
+      if (choice && choice.outcome === "accepted") toast("📲 설치를 시작했어요! 홈 화면에서 영상 스튜디오를 열 수 있어요", "ok");
+      else toast("설치는 언제든 위의 [📲 앱 설치] 버튼으로 다시 할 수 있어요");
+    } catch (_) {
+      openInstallGuide();
+    }
+    updateInstallButton();
+    return;
+  }
+  openInstallGuide();
+}
+
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  const register = () => {
+    try {
+      const swUrl = new URL("../../sw.js", import.meta.url).href;
+      const scope = new URL("../../", import.meta.url).href;
+      navigator.serviceWorker.register(swUrl, { scope }).catch(() => {});
+    } catch (_) {}
+  };
+  if (document.readyState === "complete") register();
+  else window.addEventListener("load", register, { once: true });
+}
+
+function initPwa() {
+  updateInstallButton();
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    updateInstallButton();
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    updateInstallButton();
+    toast("📲 영상 스튜디오를 설치했어요! 홈 화면에서 바로 열 수 있어요", "ok");
+  });
+  const btn = $("#btn-install");
+  if (btn) btn.addEventListener("click", onInstallClick);
+  const close = $("#btn-install-close");
+  if (close) close.addEventListener("click", () => { const m = $("#install-modal"); if (m) m.hidden = true; });
+  const modal = $("#install-modal");
+  if (modal) modal.addEventListener("click", (e) => { if (e.target.id === "install-modal") modal.hidden = true; });
+  try {
+    const mq = window.matchMedia && window.matchMedia("(display-mode: standalone)");
+    if (mq && mq.addEventListener) mq.addEventListener("change", updateInstallButton);
+  } catch (_) {}
+  registerServiceWorker();
+}
 function syncQualityUI() {
   $$("#quality-seg button").forEach((b) => b.classList.toggle("is-active", b.dataset.quality === state.quality));
 }
@@ -3146,6 +3289,9 @@ window.__studio = {
   get mobile() { return IS_MOBILE; },
   get android() { return IS_ANDROID; },
   detectLang: (cmd) => detectCommandLang(cmd),
+  parseCommand: (cmd) => parseCommandDetails(cmd),
+  get installable() { return !!deferredInstallPrompt; },
+  isStandalone: () => isStandaloneApp(),
   computeTimeline: () => computeTimeline(state.scenes, qrTlOpts()),
   drawOpts: () => ({ brandTag: state.brandTag, transition: state.transition, qr: state.qrSite || "" }),
   drawFrameAt: (ctx, W, H, t, extra = {}) => {

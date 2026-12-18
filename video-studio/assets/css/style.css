@@ -76,6 +76,14 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
   transition:.15s;white-space:nowrap;
 }
 .chip:hover{color:#fff;border-color:rgba(255,255,255,.32);background:rgba(255,255,255,.08)}
+.chip.install{
+  border-color:rgba(124,92,255,.8);color:#fff;
+  background:linear-gradient(135deg,rgba(124,92,255,.38),rgba(34,211,238,.22));
+}
+.chip.install:hover{border-color:#a78bfa;background:linear-gradient(135deg,rgba(124,92,255,.58),rgba(34,211,238,.34))}
+.chip.install.can-install{animation:installPulse 1.8s ease-in-out infinite}
+@keyframes installPulse{0%,100%{box-shadow:0 0 0 0 rgba(124,92,255,.5)}50%{box-shadow:0 0 0 6px rgba(124,92,255,0)}}
+.chip.install.is-installed{color:#a9f5d0;border-color:rgba(61,220,151,.55);background:rgba(61,220,151,.14);animation:none}
 
 /* ---------- 단계 표시 ---------- */
 .stepper{max-width:1320px;margin:0 auto;padding:14px 18px 0}
@@ -361,7 +369,7 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border:0;border-radiu
   background:var(--panel);border:1px solid var(--line-strong);border-radius:18px;padding:24px;
   box-shadow:0 30px 80px -30px #000;
 }
-.modal-box h2{font-size:19px;margin-bottom:14px}
+.modal-box h2{font-size:19px;margin-bottom:14px;padding-right:34px;word-break:keep-all}
 .modal-box h3{font-size:14.5px;margin:18px 0 8px;color:var(--accent-3)}
 .modal-close{
   position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:9px;
@@ -390,7 +398,9 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border:0;border-radiu
 }
 @media (max-width:640px){
   body{font-size:14.5px}
-  .topbar-inner{padding:9px 12px}
+  .topbar-inner{padding:9px 12px;flex-wrap:wrap;row-gap:8px}
+  .topbar-actions{flex:1 1 100%;justify-content:space-between;gap:5px}
+  .topbar-actions .chip{flex:1 1 auto;text-align:center;padding:6px 8px;font-size:12px}
   .stepper{padding:10px 12px 0}
   .stepper button{padding:7px 6px;font-size:12px;gap:5px}
   .stepper button .num{width:19px;height:19px;flex-basis:19px;font-size:11px}
@@ -417,6 +427,7 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border:0;border-radiu
   .stage.vertical{max-height:min(40vh,360px);max-width:min(240px,52vw)}
   .summary{grid-template-columns:1fr 1fr}
   .modal-box{padding:20px}
+  .modal-box h2{font-size:17px}
 }
 @media (max-width:400px){
   .lang-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -439,10 +450,11 @@ input[type=range]::-moz-range-thumb{width:17px;height:17px;border:0;border-radiu
   background:rgba(61,220,151,.16);color:#a9f5d0;border:1px solid rgba(61,220,151,.45);
 }
 .ai-row{display:flex;gap:9px;align-items:stretch}
-.ai-row input[type=text]{
-  flex:1 1 auto;min-width:0;font-size:15px;padding:13px 14px;border-radius:12px;
+.ai-row input[type=text],.ai-row textarea{
+  flex:1 1 auto;min-width:0;font-size:15px;padding:12px 14px;border-radius:12px;
   border-color:rgba(124,92,255,.45);background:rgba(8,10,17,.72);
 }
+.ai-row textarea{line-height:1.5;min-height:70px;max-height:200px;resize:none;overflow-y:auto}
 .ai-row .btn{flex:0 0 auto}
 .ai-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
 .ai-chip{
@@ -558,10 +570,11 @@ body.mode-detail .simple{display:none !important}
 
 /* 2단계 · 한 줄 입력 */
 .sinput-row{display:flex;gap:9px;align-items:stretch}
-.sinput-row input[type=text]{
-  flex:1 1 auto;min-width:0;font-size:16px;padding:14px 15px;border-radius:13px;
+.sinput-row input[type=text],.sinput-row textarea{
+  flex:1 1 auto;min-width:0;font-size:16px;padding:12px 15px;border-radius:13px;
   border-color:rgba(124,92,255,.5);background:rgba(8,10,17,.72);
 }
+.sinput-row textarea{line-height:1.5;min-height:74px;max-height:220px;resize:none;overflow-y:auto}
 .sfill{flex:0 0 auto;font-size:15px;padding:14px 20px;border-radius:13px}
 .sfill:disabled{opacity:.6;cursor:wait}
 .schips{display:flex;flex-wrap:wrap;gap:8px}
