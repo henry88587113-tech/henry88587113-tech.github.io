@@ -1,6 +1,6 @@
 /* 캔버스 렌더러 · 장면 → 프레임 */
 import { PALETTES, SOLIDS } from "./presets.js";
-import { qrMatrix } from "./qr.js?v=26";
+import { qrMatrix } from "./qr.js?v=27";
 
 /* ---------------- 사이트 다운로드 QR ---------------- */
 /* 마지막 장면 뒤에 붙는 QR 엔딩 카드 길이(초) */
@@ -50,13 +50,24 @@ export function videoWindow(scene) {
   return { start, len, total };
 }
 
+/* 동영상 장면이 클립 끝까지 재생되어야 하는 경우:
+   - 대본(나레이션)이 비어 있는 '원본 소리 전용' 동영상 장면 → 원본 클립 길이를 그대로 씁니다.
+   - 세부 편집에서 scene.holdFullClip = true 를 준 경우 → 나레이션이 있어도 원본 끝까지 보여 줄 수 있습니다.
+   대본이 있는 동영상 장면은 기본적으로 나레이션 길이에 맞춰 잘라(컷) 다음 장면으로 넘어갑니다.
+   (클립이 나레이션보다 짧으면 장면이 끝날 때까지 클립이 반복됩니다.) */
+function videoPlaysFullClip(scene) {
+  if (!scene || scene.kind !== "video") return false;
+  if (scene.holdFullClip) return true;
+  return !String(scene.narration || "").trim();
+}
+
 export function sceneDuration(scene) {
   let base;
   if (scene.audioDur && scene.audioDur > 0.2) base = Math.max(1.6, scene.audioDur + 0.62);
   else base = Math.max(1.5, Number(scene.holdDur) || 3.0);
-  // 동영상 장면: 음성/기본 길이보다 클립(잘라 쓴 구간)이 길면 그 구간 끝까지 재생합니다.
-  // 클립이 더 짧으면 장면이 끝날 때까지 영상이 반복(loop)됩니다.
-  if (scene.kind === "video") {
+  // 대본 없는 원본 소리 전용(또는 holdFullClip) 동영상 장면: 클립(잘라 쓴 구간)이 음성/기본 길이보다 길면 그 구간 끝까지 재생합니다.
+  // 대본이 있는 동영상 장면은 나레이션 길이(base)로 컷하여 중간 무음 구간이 생기지 않게 합니다.
+  if (videoPlaysFullClip(scene)) {
     const { len } = videoWindow(scene);
     if (len > 0.2) base = Math.max(base, len);
   }
@@ -81,7 +92,7 @@ export function estimatedSceneDuration(scene) {
       ? Math.max(1.6, narr.length / NARR_CHARS_PER_SEC + 0.62)
       : Math.max(1.5, Number(scene.holdDur) || 3.0);
   }
-  if (scene.kind === "video") {
+  if (videoPlaysFullClip(scene)) {
     const { len } = videoWindow(scene);
     if (len > 0.2) base = Math.max(base, len);
   }

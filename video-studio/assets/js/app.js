@@ -1,10 +1,10 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=26";
-import { buildBgmBuffer } from "./bgm.js?v=26";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=26";
-import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK, QR_SITES, END_CARD_DUR } from "./render.js?v=26";
-import { generateVideoPlan, detectCommandLang, parseCommandDetails } from "./aiplan.js?v=26";
-import { Muxer, ArrayBufferTarget } from "./vendor/mp4-muxer.mjs?v=26";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=27";
+import { buildBgmBuffer } from "./bgm.js?v=27";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=27";
+import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK, QR_SITES, END_CARD_DUR } from "./render.js?v=27";
+import { generateVideoPlan, detectCommandLang, parseCommandDetails } from "./aiplan.js?v=27";
+import { Muxer, ArrayBufferTarget } from "./vendor/mp4-muxer.mjs?v=27";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -236,6 +236,7 @@ function makeScene(extra = {}) {
     videoVolAuto: extra.videoVolAuto ?? false,  // 올릴 때 자동으로 정한 소리인지(대본이 생기면 70%로 낮춤)
     videoStart: extra.videoStart ?? 0,  // 원본에서 쓰기 시작할 초
     videoLen: extra.videoLen ?? 0,      // 쓸 길이(초), 0 = 시작부터 끝까지
+    holdFullClip: !!extra.holdFullClip, // true면 나레이션이 있어도 원본 클립 끝까지 재생(기본: 나레이션 길이에 맞춰 컷)
     mediaId: extra.mediaId ?? null,     // 초간단 모드에서 올린 파일 id
     videoFit: extra.videoFit === "cover" ? "cover" : "contain",   // 기본: 전체 보기(contain) + 블러 배경
     imageFit: extra.imageFit === "cover" ? "cover" : "contain",   // 기본: 전체 보기(contain) + 블러 배경
@@ -1622,7 +1623,7 @@ function ensurePcmWorklet(ac) {
   if (!ac || !ac.audioWorklet) return Promise.resolve(false);
   if (!pcmWorkletPromise) {
     let url;
-    try { url = new URL("./pcm-tap-worklet.js?v=26", import.meta.url).href; } catch (_) { return Promise.resolve(false); }
+    try { url = new URL("./pcm-tap-worklet.js?v=27", import.meta.url).href; } catch (_) { return Promise.resolve(false); }
     pcmWorkletPromise = ac.audioWorklet.addModule(url).then(() => true).catch((e) => {
       console.warn("PCM worklet 로드 실패", e);
       pcmWorkletPromise = null;
@@ -2442,6 +2443,7 @@ function saveProject() {
         videoName: s.kind === "video" ? (s.videoName || "동영상") : "",
         videoDur: s.kind === "video" ? (s.videoDur || 0) : 0,
         videoStart: s.videoStart || 0, videoLen: s.videoLen || 0,
+        holdFullClip: !!s.holdFullClip,
         videoVol: s.videoVol || 0,
         videoFit: s.videoFit === "cover" ? "cover" : "contain",
         imageFit: s.imageFit === "cover" ? "cover" : "contain",
@@ -2484,6 +2486,7 @@ function restoreProject() {
       narration: s.narration, holdDur: s.holdDur, imageSrc: s.imageSrc,
       videoName: s.videoName || "", videoDur: s.videoDur || 0,
       videoStart: s.videoStart || 0, videoLen: s.videoLen || 0,
+      holdFullClip: !!s.holdFullClip,
       videoVol: Number(s.videoVol) || 0,
       videoFit: legacyFit ? "contain" : (s.videoFit === "cover" ? "cover" : "contain"),
       imageFit: legacyFit ? "contain" : (s.imageFit === "cover" ? "cover" : "contain"),

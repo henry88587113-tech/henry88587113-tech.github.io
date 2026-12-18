@@ -68,8 +68,16 @@ function pickBrand(command) {
   return { name: topicName(command), tag: "", bgm: "upbeat", bgs: [0, 7, 1, 3, 2] };
 }
 
+/* "30초", "50초", "1분 30초", "45s", "30 seconds" 같은 목표 시간 표현을 명령어에서 지웁니다.
+   (주제·내용 조각을 뽑을 때 시간 숫자가 브랜드명·대본으로 새어 나가지 않게) */
+const TIME_MENTION_RE = /(?:\d{1,3}\s*(?:분|min(?:ute)?s?)\s*(?:\d{1,2}\s*)?(?:초|sec(?:ond)?s?|s\b)?|\d{1,3}[\s-]*(?:초|seconds?|secs?|s(?![a-zA-Z])))/gi;
+function stripTimeMentions(text) {
+  return String(text || "").replace(TIME_MENTION_RE, " ");
+}
+
 function topicName(command) {
   let t = String(command || "").replace(/\s+/g, " ").trim();
+  t = stripTimeMentions(t);
   t = t.replace(/(?:한국어|한글|한국말|영어|일본어|일어|베트남어|인도네시아어|인니어|스페인어|중국어)\s*(?:로|말로)\s*/g, " ")
     .replace(/\b(?:Korean|English|Japanese|Vietnamese|Indonesian|Spanish|Chinese)\b/gi, " ")
     .replace(/(나레이션|내레이션)\s*/g, " ");
@@ -147,6 +155,94 @@ export function detectSceneCount(command) {
   return null;
 }
 
+/* ---------------- 목표 영상 길이(초) ---------------- */
+/** 명령어에서 "30초", "50초", "1분", "1분 30초", "30 seconds", "45s", "30-second" 같은
+    목표 영상 길이를 초로 읽습니다. 15~120초 범위만 목표 시간으로 인정합니다(그 밖의 숫자는 무시). */
+export function detectTargetSeconds(command) {
+  const text = String(command || "");
+  if (!text.trim()) return null;
+  let sec = null;
+  // 1) "1분", "1분 30초", "2 min", "1 minute 30 seconds"
+  let m = text.match(/(\d{1,3})\s*(?:분|min(?:ute)?s?)\s*(\d{1,2})?\s*(?:초|sec(?:ond)?s?|s\b)?/i);
+  if (m) {
+    const min = parseInt(m[1], 10);
+    const extra = m[2] ? parseInt(m[2], 10) : 0;
+    if (min >= 1 && min <= 2 && extra < 60) sec = min * 60 + extra;
+  }
+  // 2) "30초", "30 초", "45s", "45 sec", "30 seconds", "30-second"
+  if (sec == null) {
+    m = text.match(/(\d{1,3})[\s-]*(?:초|seconds?|secs?|s(?![a-zA-Z]))/i);
+    if (m) sec = parseInt(m[1], 10);
+  }
+  // 3) 영어 단어 "one minute", "half a minute"
+  if (sec == null) {
+    if (/\b(?:one|a)\s*minute\b/i.test(text)) sec = 60;
+    else if (/\bhalf\s*(?:a\s*)?minute\b/i.test(text)) sec = 30;
+  }
+  if (sec == null || !Number.isFinite(sec) || sec < 15 || sec > 120) return null;
+  return Math.round(sec);
+}
+
+/** 목표 시간에 맞출 때 장면 수 자동 산출 — 1장면 약 8초 기준, 3~12장면.
+    예) 30초 → 4장면, 50초 → 6장면, 60초 → 8장면 */
+export function targetSceneCount(targetSec) {
+  const s = Number(targetSec) || 0;
+  if (s < 15) return null;
+  return Math.max(3, Math.min(12, Math.round(s / 8)));
+}
+
+/* 언어별 1초에 읽는 글자 수(공백 포함) — 실제 성우 음성 길이를 재서 맞춘 값(한국어는 render.js의 5.6과 동일). */
+const NARR_CHARS_PER_SEC_BY_LANG = { ko: 5.6, en: 14.5, ja: 4.1, zh: 4.3, vi: 11.8, id: 8.7, es: 13.5 };
+function narrCharsPerSec(lang) {
+  return NARR_CHARS_PER_SEC_BY_LANG[lang] || 5.6;
+}
+
+/* 목표 시간에 맞는 장면당 대본 글자 수(공백 포함).
+   장면 길이 ≈ 대본 글자 수 / 초당 글자 수 + 0.62초, 앞뒤 여백 0.85초(LEAD_IN+TAIL) 기준입니다. */
+function targetCharsForScene(targetSec, count, lang = "ko") {
+  const perScene = Math.max(2.2, (Number(targetSec) - 0.85) / Math.max(1, count || 1));
+  return Math.max(8, Math.round((perScene - 0.62) * narrCharsPerSec(lang)));
+}
+
+/* 대본이 너무 길면 문장 경계에서 줄이고, 너무 짧으면 같은 언어의 짧은 마무리 문장을 붙여
+   목표 글자 수에 맞춥니다(스마트 템플릿·AI 응답이 목표 시간을 놓치지 않게). */
+const FIT_FILLERS = {
+  ko: ["지금 바로 확인해 보세요.", "누구나 쉽게 시작할 수 있습니다.", "자세한 내용은 아래 링크에서 확인하세요.", "오늘부터 함께 시작해 보세요.", "부담 없이 먼저 체험해 보세요."],
+  en: ["Try it today.", "Anyone can get started right away.", "Check the link below for more details.", "Start today and see the difference.", "It is free to try."],
+  ja: ["今すぐチェックしてみてください。", "誰でもかんたんに始められます。", "詳しくは下のリンクから確認できます。", "今日から始めてみましょう。", "まずは無料で試せます。"],
+  vi: ["Hãy xem ngay nhé.", "Ai cũng có thể bắt đầu dễ dàng.", "Xem thêm ở liên kết bên dưới.", "Bắt đầu ngay hôm nay.", "Bạn có thể dùng thử miễn phí."],
+  es: ["Pruébalo ahora mismo.", "Cualquiera puede empezar fácilmente.", "Entra en el enlace de abajo para saber más.", "Empieza hoy mismo.", "Puedes probarlo gratis."],
+  id: ["Coba sekarang juga.", "Siapa pun bisa mulai dengan mudah.", "Cek tautan di bawah untuk info lengkap.", "Mulai hari ini.", "Bisa dicoba gratis."],
+  zh: ["现在就来看看吧。", "谁都能轻松开始。", "详细内容请点开下方链接查看。", "今天就开始吧。", "可以先免费试一试。"],
+};
+
+function fitNarrationLength(text, targetChars, lang, { allowTrim = true, fillerSeed = 0 } = {}) {
+  let s = String(text || "").replace(/\s+/g, " ").trim();
+  if (!s || !targetChars) return s;
+  // 1) 너무 길면 문장 경계에서만 자릅니다.
+  //    (첫 문장 하나가 이미 목표보다 길면 말이 어색해지지 않게 그대로 둡니다 — 문장 중간은 자르지 않음)
+  if (allowTrim && s.length > targetChars + 4) {
+    const parts = (s.match(/[^.!?。？！]+[.!?。？！]?/g) || [s]).map((p) => p.trim()).filter(Boolean);
+    let cut = "";
+    for (const piece of parts) {
+      if (cut.length + (cut ? 1 : 0) + piece.length <= targetChars + 2) cut = cut ? cut + " " + piece : piece;
+      else break;
+    }
+    if (cut) s = cut;
+  }
+  // 2) 너무 짧으면 같은 언어의 짧은 마무리 문장을 붙여 목표에 맞춥니다.
+  //    (장면마다 시작 위치를 달리해 같은 문장이 연달아 반복되지 않게 합니다.)
+  const fillers = FIT_FILLERS[lang] || FIT_FILLERS.en;
+  const start = ((Number(fillerSeed) || 0) % fillers.length + fillers.length) % fillers.length;
+  for (let k = 0; k < fillers.length + 1 && s.length < targetChars - 4; k++) {
+    const add = fillers[(start + k) % fillers.length];
+    const next = s + " " + add;
+    if (next.length > targetChars + 10) break;
+    s = next;
+  }
+  return s;
+}
+
 const TONE_STEM = "(?:차분|잔잔|조용|진지|전문|신뢰|따뜻|감동|친근|다정|밝|화사|귀엽|신나|활기|활발|경쾌|흥겨|열정|재밌|재미|유머|웃기|코믹|힙|세련|고급|모던|간결|짧|길게|길고|극적|드라마틱|급박|빠르게|느긋|초등학생|어린이|아이들|학부모|원장님|학생에게|10대|20대|시니어|존댓말|반말|설명하듯|과장|솔직|담백|현실적|시원|스타일리시|energetic|calm|cheerful|upbeat|excit|fun|serious|professional|friendly|warm|emotional|humor|formal|casual|dramatic|cinematic|playful|cute|for kids|fast|slow|bold|minimal)";
 const TONE_RE = new RegExp(TONE_STEM);
 const TONE_STRIP_RE = new RegExp(TONE_STEM + "|(?:차게|하게|하듯|처럼|스럽게|되게|게|으로|로|에게|한테|맞게|스타일|느낌|분위기|톤)", "g");
@@ -172,6 +268,7 @@ function isToneOnlyClause(p) {
 export function splitCommandClauses(command) {
   let t = String(command || "").replace(/\r?\n+/g, ". ").replace(/\s+/g, " ").trim();
   if (!t) return [];
+  t = stripTimeMentions(t);
   t = t
     .replace(/(?:한국어|한글|한국말|영어|일본어|일어|베트남어|인도네시아어|인니어|스페인어|중국어)\s*(?:로|말로)\s*/g, " ")
     .replace(/\b(?:Korean|English|Japanese|Vietnamese|Indonesian|Spanish|Chinese)\b/gi, " ")
@@ -198,6 +295,7 @@ export function parseCommandDetails(command) {
   const raw = String(command || "").trim();
   return {
     sceneCount: detectSceneCount(raw),
+    targetSec: detectTargetSeconds(raw),
     tone: extractTone(raw),
     clauses: splitCommandClauses(raw),
   };
@@ -263,7 +361,7 @@ function extractJson(res) {
   try { return JSON.parse(txt); } catch (_) { return null; }
 }
 
-function normalizePlan(raw, fallback, { sceneCount = null, lang = "ko" } = {}) {
+function normalizePlan(raw, fallback, { sceneCount = null, targetSec = null, lang = "ko" } = {}) {
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.scenes)) return null;
   const isKo = lang === "ko";
   const fbScenes = fallback && Array.isArray(fallback.scenes) && fallback.scenes.length ? fallback.scenes : [];
@@ -300,6 +398,15 @@ function normalizePlan(raw, fallback, { sceneCount = null, lang = "ko" } = {}) {
       k++;
     }
   }
+  // 목표 시간이 지정됐으면 AI가 쓴 대본 길이도 목표에 맞춰 보정합니다.
+  // (너무 길면 문장 경계에서 자르고, 너무 짧으면 같은 언어의 짧은 마무리 문장을 붙입니다.)
+  if (targetSec && out.length) {
+    const chars = targetCharsForScene(targetSec, out.length, lang);
+    out = out.map((sc, idx) => {
+      const fitted = fitNarrationLength(sc.narration, chars, lang, { fillerSeed: idx });
+      return fitted ? { ...sc, narration: fitted } : sc;
+    });
+  }
   // 마무리 안전장치: 외국어 영상이면 모든 장면의 title/subtitle/narration에 한글이 0자가 되도록 한 번 더 교체합니다.
   if (!isKo) {
     out = out.map((sc, idx) => {
@@ -329,7 +436,7 @@ function normalizePlan(raw, fallback, { sceneCount = null, lang = "ko" } = {}) {
   };
 }
 
-function buildMessages(command, { lang = "ko", ratio = "9:16", sceneCount = null, tone = "", clauses = [] } = {}) {
+function buildMessages(command, { lang = "ko", ratio = "9:16", sceneCount = null, targetSec = null, tone = "", clauses = [] } = {}) {
   const langName = LANG_NAME[lang] || "한국어";
   const isKo = lang === "ko";
   const zeroHangulLine = isKo
@@ -343,6 +450,12 @@ function buildMessages(command, { lang = "ko", ratio = "9:16", sceneCount = null
   const countLine = sceneCount
     ? `장면 수: 반드시 정확히 ${sceneCount}개 — scenes 배열은 정확히 ${sceneCount}개 항목이어야 합니다. ${sceneCount}개보다 많거나 적으면 안 됩니다.`
     : "분량: 장면 4~6개, 전체 약 25~35초.";
+  const targetCount = sceneCount || targetSceneCount(targetSec) || 5;
+  // AI는 글자 수 지시를 조금 길게 쓰는 경향이 있어 지시 글자 수는 목표 계산값보다 10% 짧게 안내합니다.
+  const hintChars = Math.max(8, Math.round(targetCharsForScene(targetSec, targetCount, lang) * 0.9));
+  const targetLine = targetSec
+    ? `목표 영상 총 길이: 약 ${targetSec}초 — 전체 나레이션을 합쳤을 때 약 ${targetSec}초(한 장면에 약 ${(targetSec / targetCount).toFixed(1)}초)가 되도록 각 장면 대본 길이를 조절하세요. ${lang === "ko" ? `[최우선 규칙] 모든 장면의 narration은 공백 포함 ${hintChars}자 내외, 절대로 ${hintChars + 6}자를 넘기지 마세요. 한 문장으로 짧게 쓰세요.` : `[TOP PRIORITY] Each scene narration must be about ${hintChars} characters (including spaces) and MUST NOT exceed ${hintChars + 8} characters. Keep each narration to one short sentence.`}`
+    : "";
   const toneLine = tone ? `분위기·톤: "${tone}" — 이 지시를 제목·부제·대본의 문체와 단어 선택에 그대로 반영하세요.` : "";
   const clauseLines = clauses.length
     ? "반드시 포함할 내용 (하나라도 빠뜨리면 안 됩니다. 사용자가 쓴 구체 표현·숫자·날짜·이름·행동 지시를 요약하거나 바꾸지 말고 그대로 넣으세요):\n" + clauses.map((c, i) => `${i + 1}) ${c}`).join("\n")
@@ -353,6 +466,7 @@ function buildMessages(command, { lang = "ko", ratio = "9:16", sceneCount = null
     `화면 비율: ${ratioTxt}`,
     `출력 언어: ${langName} (${lang}) — brandName, title, subtitle, narration을 모두 ${langName}로 작성. brandTag는 짧은 영문 대문자 브랜드명도 가능.`,
     countLine,
+    targetLine,
     toneLine,
     clauseLines,
     "장면 순서와 구성: 사용자가 '처음 / 그다음 / 마지막엔'처럼 순서나 장면별 지시를 주면 그 순서를 그대로 따릅니다. 첫 장면은 시선을 끄는 강한 후킹, 중간은 핵심 내용, 마지막은 사용자가 말한 행동 유도(CTA).",
@@ -459,18 +573,20 @@ const LOCAL_TEMPLATES = {
   ],
 };
 
-export function buildLocalPlan(command, { lang = "ko", ratio = "9:16" } = {}) {
+export function buildLocalPlan(command, { lang = "ko", ratio = "9:16", sceneCount = null, targetSec = null } = {}) {
   const isKo = lang === "ko";
   const brand = pickBrand(command);
   // 외국어 선택 시에는 절대 한국어 템플릿으로 떨어지지 않게 합니다.
   const tpl = LOCAL_TEMPLATES[lang] || (isKo ? LOCAL_TEMPLATES.ko : LOCAL_TEMPLATES.en);
   const bgs = brand.bgs || [0, 7, 1, 3, 2];
-  const reqCount = detectSceneCount(command);
+  const reqCount = sceneCount || detectSceneCount(command);
+  const tgtSec = targetSec != null ? targetSec : detectTargetSeconds(command);
   const clauses = splitCommandClauses(command);
   // 외국어 영상이면 한글이 섞인 한국어 원문 조각은 제목·부제·대본에 쓰지 않습니다.
   // (영문 브랜드명 등 한글 없는 조각만 장면 원문으로 쓰고, 나머지는 그 언어 템플릿 문장으로 채웁니다.)
   const clauseTexts = isKo ? clauses : clauses.filter((c) => !hasHangul(c));
-  const count = reqCount || Math.max(clauses.length, 5);
+  // 사용자가 장면 수를 직접 말하지 않았으면 목표 시간에 맞춰 장면 수를 자동 산출합니다(약 8초에 1장면).
+  const count = reqCount || (tgtSec ? targetSceneCount(tgtSec) : null) || Math.max(clauses.length, 5);
   const brandLabel = isKo ? brand.name : safeBrandName(brand, command, lang);
   const brandRef = isKo ? brand : { ...brand, name: brandLabel, tag: brand.tag || "" };
   const makeTplScene = (i) => {
@@ -509,6 +625,15 @@ export function buildLocalPlan(command, { lang = "ko", ratio = "9:16" } = {}) {
   } else {
     for (let i = 0; i < count; i++) rows.push(makeTplScene(i));
   }
+  // 목표 시간이 있으면 각 장면 대본 길이를 목표에 맞춥니다.
+  // (사용자가 직접 쓴 내용 조각은 사실을 지우지 않도록 자르지 않고, 모자라면 마무리 문장만 붙입니다.)
+  const clauseRowCount = clauseTexts.length ? Math.min(clauseTexts.length, count) : 0;
+  if (tgtSec && rows.length) {
+    const chars = targetCharsForScene(tgtSec, rows.length, lang);
+    rows.forEach((r, i) => {
+      r.narration = fitNarrationLength(r.narration, chars, lang, { allowTrim: i >= clauseRowCount, fillerSeed: i });
+    });
+  }
   const tone = extractTone(command);
   let bgm = brand.bgm || "upbeat";
   if (/차분|잔잔|조용|진지|전문|따뜻|감동|담백|느긋/.test(tone)) bgm = "calm";
@@ -528,10 +653,13 @@ export function buildLocalPlan(command, { lang = "ko", ratio = "9:16" } = {}) {
 export async function generateVideoPlan(command, { lang = "ko", ratio = "9:16" } = {}) {
   const cmd = String(command || "").trim();
   const details = parseCommandDetails(cmd);
-  const fallback = buildLocalPlan(cmd, { lang, ratio });
+  const targetSec = details.targetSec;
+  // 목표 시간("30초", "50초" 등)이 있고 사용자가 장면 수를 직접 쓰지 않았으면 장면 수를 자동으로 정합니다.
+  const sceneCount = details.sceneCount || (targetSec ? targetSceneCount(targetSec) : null);
+  const fallback = buildLocalPlan(cmd, { lang, ratio, sceneCount, targetSec });
   try {
-    const raw = await callTutor(cmd, { lang, ratio, sceneCount: details.sceneCount, tone: details.tone, clauses: details.clauses });
-    const plan = normalizePlan(raw, fallback, { sceneCount: details.sceneCount, lang });
+    const raw = await callTutor(cmd, { lang, ratio, sceneCount, targetSec, tone: details.tone, clauses: details.clauses });
+    const plan = normalizePlan(raw, fallback, { sceneCount, targetSec, lang });
     if (plan) return plan;
     console.warn("[aiplan] AI 응답 형식이 맞지 않아 스마트 템플릿으로 대체합니다.");
   } catch (err) {
