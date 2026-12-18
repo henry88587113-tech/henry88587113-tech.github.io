@@ -14,6 +14,13 @@ const LANG_NAME = {
   zh: "中文",
 };
 
+/* 한글 음절(가~힣)과 자모(ㄱ~ㅎ·ㅏ~ㅣ)를 감지합니다.
+   외국어 영상 대본에 한국어가 섞여 성우가 이상하게 읽는 것을 막는 데 씁니다. */
+const HANGUL_RE = /[가-힣\u3131-\u318e]/;
+export function hasHangul(value) {
+  return HANGUL_RE.test(String(value == null ? "" : value));
+}
+
 /* 명령어 안의 언어 지시어 → 언어 코드.
    예) "배틀링고 한국어로 나레이션 해줘" → ko, "promo in English" → en
    - 한국어 계열은 "한국어로/한글로" 같은 지시 형태만 잡고, "한국어 수업" 같은 주제어는 건드리지 않습니다.
@@ -69,6 +76,49 @@ function topicName(command) {
   t = t.replace(/(만들어\s*줘|만들어|영상|쇼츠|릴스|숏폼|홍보|소개|하이라이트|해\s*줘|해줘|부탁해|30초|20초|40초|초)\s*/g, " ").trim();
   if (!t) t = "우리 서비스";
   return t.length > 16 ? t.slice(0, 16).trim() : t;
+}
+
+/* 외국어 영상에서 {b} 자리에 넣을 한글 없는 영문 브랜드 이름 */
+const BRAND_EN_NAME = {
+  "말문클릭": "MalmunClick",
+  "코리언클릭": "KoreanClick",
+  "배틀링고": "BattleLingo",
+  "영고": "YoungGo",
+  "플레이온": "PlayOn",
+};
+const GENERIC_BRAND = {
+  en: "our service",
+  ja: "このサービス",
+  vi: "dịch vụ này",
+  es: "este servicio",
+  id: "layanan ini",
+  zh: "这项服务",
+};
+const LATIN_STOPWORDS = new Set([
+  "make", "create", "please", "video", "videos", "short", "shorts", "reel", "reels",
+  "promo", "promotion", "introduce", "introduction", "explain", "description", "download",
+  "subscribe", "click", "link", "start", "now", "today", "scene", "scenes", "shot", "shots",
+  "second", "seconds", "sec", "the", "a", "an", "for", "with", "and", "or", "of", "to", "on",
+  "by", "from", "about", "my", "our", "this", "that", "it", "is", "are", "be", "at", "as",
+  "in", "finally", "first", "then", "next", "last", "ending", "style", "tone", "language",
+  "korean", "english", "japanese", "vietnamese", "indonesian", "spanish", "chinese",
+  "ai", "app", "url", "qr", "cta", "tts", "vs",
+]);
+
+/* lang !== "ko"일 때 {b}에 넣을 한글 없는 브랜드 이름을 고릅니다.
+   알려진 브랜드 → 영문 브랜드명(태그) → 명령어에 적힌 영문 브랜드 토큰 → 언어별 일반 표현 순서. */
+function safeBrandName(brand, command, lang) {
+  const known = brand && BRAND_EN_NAME[brand.name];
+  if (known) return known;
+  if (brand && brand.tag && !hasHangul(brand.tag)) return brand.tag;
+  const tokens = String(command || "").match(/[A-Za-z][A-Za-z0-9&'.-]{1,}/g) || [];
+  for (const rawTok of tokens) {
+    const tok = rawTok.replace(/^[.'-]+|[.'-]+$/g, "");
+    if (tok.length < 2) continue;
+    if (LATIN_STOPWORDS.has(tok.toLowerCase())) continue;
+    return tok;
+  }
+  return GENERIC_BRAND[lang] || GENERIC_BRAND.en;
 }
 
 function cleanText(v, max = 120) {
@@ -213,16 +263,26 @@ function extractJson(res) {
   try { return JSON.parse(txt); } catch (_) { return null; }
 }
 
-function normalizePlan(raw, fallback, { sceneCount = null } = {}) {
+function normalizePlan(raw, fallback, { sceneCount = null, lang = "ko" } = {}) {
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.scenes)) return null;
+  const isKo = lang === "ko";
+  const fbScenes = fallback && Array.isArray(fallback.scenes) && fallback.scenes.length ? fallback.scenes : [];
+  const fbAt = (idx) => fbScenes.length ? fbScenes[Math.min(Math.max(idx, 0), fbScenes.length - 1)] : { title: "", subtitle: "", narration: "" };
   const scenes = raw.scenes.map((s, idx) => {
     if (!s || typeof s !== "object") return null;
-    const title = cleanText(s.title || s.heading || "", 40);
-    const subtitle = cleanText(s.subtitle || s.sub || s.subtext || "", 60);
-    const narration = cleanText(s.narration || s.script || s.voice || s.text || "", 300);
+    const fb = fbAt(idx);
+    let title = cleanText(s.title || s.heading || "", 40);
+    let subtitle = cleanText(s.subtitle || s.sub || s.subtext || "", 60);
+    let narration = cleanText(s.narration || s.script || s.voice || s.text || "", 300);
+    // 외국어 영상인데 AI가 한글을 섞어 보냈으면 그 필드만 순수 외국어 템플릿으로 교체합니다.
+    if (!isKo) {
+      if (hasHangul(title)) title = fb.title || "";
+      if (hasHangul(subtitle)) subtitle = fb.subtitle || "";
+      if (hasHangul(narration)) narration = fb.narration || "";
+    }
     if (!narration && !title) return null;
     return {
-      title: title || subtitle || fallback.scenes[Math.min(idx, fallback.scenes.length - 1)].title,
+      title: title || subtitle || fb.title || "",
       subtitle,
       narration: narration || title,
       bg: normalizeBg(s.bg != null ? s.bg : (s.background != null ? s.background : s.bgIndex), idx),
@@ -232,18 +292,36 @@ function normalizePlan(raw, fallback, { sceneCount = null } = {}) {
   if (scenes.length < need) return null;
   let out = scenes.slice(0, sceneCount || 6);
   // 사용자가 장면 수를 지정했는데 AI가 모자라게 줬으면 스마트 템플릿으로 빈자리를 채워 약속한 장면 수를 지킵니다.
-  if (sceneCount && out.length < sceneCount && fallback.scenes.length) {
+  if (sceneCount && out.length < sceneCount && fbScenes.length) {
     let k = 0;
     while (out.length < sceneCount) {
-      const f = fallback.scenes[Math.min(k, fallback.scenes.length - 1)];
+      const f = fbScenes[Math.min(k, fbScenes.length - 1)];
       out.push({ ...f });
       k++;
     }
   }
+  // 마무리 안전장치: 외국어 영상이면 모든 장면의 title/subtitle/narration에 한글이 0자가 되도록 한 번 더 교체합니다.
+  if (!isKo) {
+    out = out.map((sc, idx) => {
+      const fb = fbAt(idx);
+      return {
+        ...sc,
+        title: hasHangul(sc.title) ? (fb.title || "") : sc.title,
+        subtitle: hasHangul(sc.subtitle) ? (fb.subtitle || "") : sc.subtitle,
+        narration: hasHangul(sc.narration) ? (fb.narration || "") : sc.narration,
+      };
+    });
+  }
+  let brandName = cleanText(raw.brandName || raw.brand || fallback.brandName, 28) || fallback.brandName;
+  let brandTag = cleanText(raw.brandTag || raw.tag || fallback.brandTag, 24).toUpperCase() || fallback.brandTag;
+  if (!isKo) {
+    if (hasHangul(brandName)) brandName = fallback.brandName || "";
+    if (hasHangul(brandTag)) brandTag = cleanText(fallback.brandTag || fallback.brandName || "", 24).toUpperCase();
+  }
   // 마지막 장면 대본이 없으면 CTA 문장으로 채웁니다.
   return {
-    brandName: cleanText(raw.brandName || raw.brand || fallback.brandName, 28) || fallback.brandName,
-    brandTag: cleanText(raw.brandTag || raw.tag || fallback.brandTag, 24).toUpperCase() || fallback.brandTag,
+    brandName,
+    brandTag,
     bgm: BGM_OK.includes(raw.bgm) ? raw.bgm : fallback.bgm,
     transition: TRANS_OK.includes(raw.transition) ? raw.transition : "fade",
     scenes: out,
@@ -254,11 +332,14 @@ function normalizePlan(raw, fallback, { sceneCount = null } = {}) {
 function buildMessages(command, { lang = "ko", ratio = "9:16", sceneCount = null, tone = "", clauses = [] } = {}) {
   const langName = LANG_NAME[lang] || "한국어";
   const isKo = lang === "ko";
+  const zeroHangulLine = isKo
+    ? ""
+    : `Even if the user command is written in Korean, EVERY title, subtitle, and narration MUST be 100% in ${langName} with ZERO Korean Hangul characters.`;
   const schema = '{"brandName":"...","brandTag":"...","bgm":"upbeat|bright|calm","transition":"fade|slide|zoom","scenes":[{"title":"...","subtitle":"...","narration":"...","bg":0}]}';
   const ratioTxt = ratio === "16:9" ? "16:9 가로형(유튜브·제안서)" : "9:16 세로형(쇼츠·틱톡·릴스)";
   const sys = isKo
     ? "너는 무료 영상 제작 스튜디오 '영상 스튜디오'의 숏폼 영상 기획자다. 사용자 명령에 적힌 구체적인 지시(장면 수, 꼭 넣을 문구·숫자·날짜·대상, 분위기·톤, 순서)를 하나도 생략하지 않고 JSON 기획에 그대로 반영한다. 반드시 유효한 JSON 객체 하나만 출력한다. 설명, 인사, 마크다운 코드블록을 절대 쓰지 않는다."
-    : "You are a short-form video planner for a free video studio. Follow EVERY specific instruction in the user's request (number of scenes, required facts/numbers/dates/phrases, tone/mood, order) without omitting anything. Output ONLY one valid JSON object. No explanations, no markdown code fences.";
+    : `${zeroHangulLine} You are a short-form video planner for a free video studio. Follow EVERY specific instruction in the user's request (number of scenes, required facts/numbers/dates/phrases, tone/mood, order) without omitting anything. Output ONLY one valid JSON object. No explanations, no markdown code fences.`;
   const countLine = sceneCount
     ? `장면 수: 반드시 정확히 ${sceneCount}개 — scenes 배열은 정확히 ${sceneCount}개 항목이어야 합니다. ${sceneCount}개보다 많거나 적으면 안 됩니다.`
     : "분량: 장면 4~6개, 전체 약 25~35초.";
@@ -267,6 +348,7 @@ function buildMessages(command, { lang = "ko", ratio = "9:16", sceneCount = null
     ? "반드시 포함할 내용 (하나라도 빠뜨리면 안 됩니다. 사용자가 쓴 구체 표현·숫자·날짜·이름·행동 지시를 요약하거나 바꾸지 말고 그대로 넣으세요):\n" + clauses.map((c, i) => `${i + 1}) ${c}`).join("\n")
     : "";
   const user = [
+    zeroHangulLine,
     `사용자 명령 원문 (그대로 준수): """${command}"""`,
     `화면 비율: ${ratioTxt}`,
     `출력 언어: ${langName} (${lang}) — brandName, title, subtitle, narration을 모두 ${langName}로 작성. brandTag는 짧은 영문 대문자 브랜드명도 가능.`,
@@ -378,33 +460,40 @@ const LOCAL_TEMPLATES = {
 };
 
 export function buildLocalPlan(command, { lang = "ko", ratio = "9:16" } = {}) {
+  const isKo = lang === "ko";
   const brand = pickBrand(command);
-  const tpl = LOCAL_TEMPLATES[lang] || LOCAL_TEMPLATES.ko;
+  // 외국어 선택 시에는 절대 한국어 템플릿으로 떨어지지 않게 합니다.
+  const tpl = LOCAL_TEMPLATES[lang] || (isKo ? LOCAL_TEMPLATES.ko : LOCAL_TEMPLATES.en);
   const bgs = brand.bgs || [0, 7, 1, 3, 2];
   const reqCount = detectSceneCount(command);
   const clauses = splitCommandClauses(command);
+  // 외국어 영상이면 한글이 섞인 한국어 원문 조각은 제목·부제·대본에 쓰지 않습니다.
+  // (영문 브랜드명 등 한글 없는 조각만 장면 원문으로 쓰고, 나머지는 그 언어 템플릿 문장으로 채웁니다.)
+  const clauseTexts = isKo ? clauses : clauses.filter((c) => !hasHangul(c));
   const count = reqCount || Math.max(clauses.length, 5);
+  const brandLabel = isKo ? brand.name : safeBrandName(brand, command, lang);
+  const brandRef = isKo ? brand : { ...brand, name: brandLabel, tag: brand.tag || "" };
   const makeTplScene = (i) => {
     const row = tpl[i % tpl.length];
     return {
-      title: cleanText(row[0].replace(/\{b\}/g, brand.name), 40),
-      subtitle: cleanText(row[1].replace(/\{b\}/g, brand.name), 60),
-      narration: cleanText(row[2].replace(/\{b\}/g, brand.name), 300),
+      title: cleanText(row[0].replace(/\{b\}/g, brandLabel), 40),
+      subtitle: cleanText(row[1].replace(/\{b\}/g, brandLabel), 60),
+      narration: cleanText(row[2].replace(/\{b\}/g, brandLabel), 300),
       bg: bgs[i % bgs.length],
     };
   };
   const rows = [];
-  if (clauses.length) {
+  if (clauseTexts.length) {
     // 사용자가 입력한 문장 조각을 실제 장면 제목·자막·나레이션에 그대로 녹입니다.
-    const use = clauses.slice(0, count);
-    const overflow = clauses.slice(count);
+    const use = clauseTexts.slice(0, count);
+    const overflow = clauseTexts.slice(count);
     use.forEach((c, i) => {
       let narration = clauseNarration(c);
-      if (i === 0 && brand.name && !narration.includes(brand.name)) narration = cleanText(`${brand.name}! ${narration}`, 300);
+      if (i === 0 && brandRef.name && !narration.includes(brandRef.name)) narration = cleanText(`${brandRef.name}! ${narration}`, 300);
       if (i === use.length - 1 && overflow.length) narration = cleanText(`${narration} ${overflow.join(", ")}`, 300);
       rows.push({
-        title: clauseTitle(c) || brand.name,
-        subtitle: clauseSubtitle(c, brand) || brand.name,
+        title: clauseTitle(c) || brandRef.name,
+        subtitle: clauseSubtitle(c, brandRef) || brandRef.name,
         narration,
         bg: bgs[i % bgs.length],
       });
@@ -427,7 +516,7 @@ export function buildLocalPlan(command, { lang = "ko", ratio = "9:16" } = {}) {
   else if (/신나|활기|활발|흥겨|재밌|재미|열정|힙|빠르게/.test(tone)) bgm = "upbeat";
   if (ratio === "16:9" && rows[0]) rows[0].bg = "s:0";
   return {
-    brandName: brand.name,
+    brandName: isKo ? brand.name : brandLabel,
     brandTag: brand.tag || "",
     bgm,
     transition: "fade",
@@ -442,7 +531,7 @@ export async function generateVideoPlan(command, { lang = "ko", ratio = "9:16" }
   const fallback = buildLocalPlan(cmd, { lang, ratio });
   try {
     const raw = await callTutor(cmd, { lang, ratio, sceneCount: details.sceneCount, tone: details.tone, clauses: details.clauses });
-    const plan = normalizePlan(raw, fallback, { sceneCount: details.sceneCount });
+    const plan = normalizePlan(raw, fallback, { sceneCount: details.sceneCount, lang });
     if (plan) return plan;
     console.warn("[aiplan] AI 응답 형식이 맞지 않아 스마트 템플릿으로 대체합니다.");
   } catch (err) {

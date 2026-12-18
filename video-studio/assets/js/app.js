@@ -1,10 +1,10 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=25";
-import { buildBgmBuffer } from "./bgm.js?v=25";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=25";
-import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK, QR_SITES, END_CARD_DUR } from "./render.js?v=25";
-import { generateVideoPlan, detectCommandLang, parseCommandDetails } from "./aiplan.js?v=25";
-import { Muxer, ArrayBufferTarget } from "./vendor/mp4-muxer.mjs?v=25";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=26";
+import { buildBgmBuffer } from "./bgm.js?v=26";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=26";
+import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK, QR_SITES, END_CARD_DUR } from "./render.js?v=26";
+import { generateVideoPlan, detectCommandLang, parseCommandDetails } from "./aiplan.js?v=26";
+import { Muxer, ArrayBufferTarget } from "./vendor/mp4-muxer.mjs?v=26";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -1622,7 +1622,7 @@ function ensurePcmWorklet(ac) {
   if (!ac || !ac.audioWorklet) return Promise.resolve(false);
   if (!pcmWorkletPromise) {
     let url;
-    try { url = new URL("./pcm-tap-worklet.js?v=25", import.meta.url).href; } catch (_) { return Promise.resolve(false); }
+    try { url = new URL("./pcm-tap-worklet.js?v=26", import.meta.url).href; } catch (_) { return Promise.resolve(false); }
     pcmWorkletPromise = ac.audioWorklet.addModule(url).then(() => true).catch((e) => {
       console.warn("PCM worklet 로드 실패", e);
       pcmWorkletPromise = null;

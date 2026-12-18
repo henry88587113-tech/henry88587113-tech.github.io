@@ -2,13 +2,13 @@
    · 외부 API(성우 TTS·무료 AI)와 GET 이외 요청은 가로채지 않고 그대로 통과시킵니다.
    · 온라인일 때는 항상 네트워크 응답을 먼저 쓰고, 성공한 응답만 곁가지로 캐시에 둡니다.
      → 번들을 새로 올려도 캐시 고착이 생기지 않습니다. */
-const CACHE = "video-studio-shell-v25";
+const CACHE = "video-studio-shell-v26";
 const CORE = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./assets/css/style.css?v=25",
-  "./assets/js/app.js?v=25",
+  "./assets/css/style.css?v=26",
+  "./assets/js/app.js?v=26",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
 ];
