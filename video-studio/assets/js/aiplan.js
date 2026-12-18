@@ -10,8 +10,39 @@ const LANG_NAME = {
   ja: "日本語",
   vi: "Tiếng Việt",
   id: "Bahasa Indonesia",
+  es: "Español",
   zh: "中文",
 };
+
+/* 명령어 안의 언어 지시어 → 언어 코드.
+   예) "배틀링고 한국어로 나레이션 해줘" → ko, "promo in English" → en
+   - 한국어 계열은 "한국어로/한글로" 같은 지시 형태만 잡고, "한국어 수업" 같은 주제어는 건드리지 않습니다.
+   - English/Korean 등 영문 지시어는 단어 경계로 잡되, 브랜드명 KoreanClick 은 제외합니다. */
+const LANG_DIRECTIVES = [
+  { lang: "ko", re: /(?:한국어|한글|한국말)\s*(?:로|말로)|(?:한국어|한글)\s*(?:나레이션|내레이션|대본|음성|성우|자막|버전)|\bkorean\b(?!\s*click)/i },
+  { lang: "en", re: /영어\s*(?:로|말로)|영어\s*(?:나레이션|내레이션|대본|음성|성우|자막|버전)|\benglish\b/i },
+  { lang: "ja", re: /(?:일본어|일어)\s*(?:로|말로)|(?:일본어|일어)\s*(?:나레이션|내레이션|대본|음성|성우|자막|버전)|\bjapanese\b|日本語/i },
+  { lang: "vi", re: /(?:베트남어|베트남말)\s*(?:로|말로)|베트남어\s*(?:나레이션|내레이션|대본|음성|성우|자막|버전)|\bvietnamese\b|tiếng\s*việt|tieng\s*viet/i },
+  { lang: "id", re: /(?:인도네시아어|인도네시아말|인니어|인니말)\s*(?:로|말로)|(?:인도네시아어|인니어)\s*(?:나레이션|내레이션|대본|음성|성우|자막|버전)|\bindonesian\b|bahasa\s*indonesia/i },
+  { lang: "es", re: /(?:스페인어|스페인말)\s*(?:로|말로)|스페인어\s*(?:나레이션|내레이션|대본|음성|성우|자막|버전)|\bspanish\b|español|espanol/i },
+  { lang: "zh", re: /(?:중국어|중국말)\s*(?:로|말로)|중국어\s*(?:나레이션|내레이션|대본|음성|성우|자막|버전)|\bchinese\b|中文/i },
+];
+
+/** 명령어에서 마지막으로 나온 언어 지시어를 찾아 언어 코드(ko/en/ja/vi/id/es/zh)를 돌려줍니다. 없으면 null. */
+export function detectCommandLang(command) {
+  const text = String(command || "");
+  if (!text.trim()) return null;
+  let best = null;
+  for (const { lang, re } of LANG_DIRECTIVES) {
+    const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
+    let m;
+    while ((m = g.exec(text))) {
+      if (!m[0].length) { g.lastIndex++; continue; }
+      if (!best || m.index >= best.index) best = { lang, index: m.index };
+    }
+  }
+  return best ? best.lang : null;
+}
 
 const BGM_OK = ["upbeat", "bright", "calm", "none"];
 const TRANS_OK = ["fade", "slide", "zoom", "cut"];
@@ -32,6 +63,9 @@ function pickBrand(command) {
 
 function topicName(command) {
   let t = String(command || "").replace(/\s+/g, " ").trim();
+  t = t.replace(/(?:한국어|한글|한국말|영어|일본어|일어|베트남어|인도네시아어|인니어|스페인어|중국어)\s*(?:로|말로)\s*/g, " ")
+    .replace(/\b(?:Korean|English|Japanese|Vietnamese|Indonesian|Spanish|Chinese)\b/gi, " ")
+    .replace(/(나레이션|내레이션)\s*/g, " ");
   t = t.replace(/(만들어\s*줘|만들어|영상|쇼츠|릴스|숏폼|홍보|소개|하이라이트|해\s*줘|해줘|부탁해|30초|20초|40초|초)\s*/g, " ").trim();
   if (!t) t = "우리 서비스";
   return t.length > 16 ? t.slice(0, 16).trim() : t;
@@ -191,6 +225,13 @@ const LOCAL_TEMPLATES = {
     ["Chỉ một điều cốt lõi", "Dễ và nhanh", "Không cần phức tạp. Chỉ một điều đơn giản là đủ, ai cũng bắt đầu ngay được."],
     ["Bắt đầu miễn phí", "Ngay bây giờ", "Hơn nữa, hôm nay bạn có thể bắt đầu miễn phí. Cứ thử trước mà không mất gì."],
     ["Bắt đầu hôm nay", "Cùng {b}", "Hãy bắt đầu điều mới cùng {b} từ hôm nay. Xem thêm ở liên kết bên dưới nhé."],
+  ],
+  es: [
+    ["¿Sabías esto?", "{b} empieza hoy", "¡Espera! ¿Todavía no conoces {b}? En solo treinta segundos te cuento lo más importante."],
+    ["¿Por qué todos lo usan?", "Hay una razón", "Miles de personas ya están viendo resultados con {b}. ¿Tienes curiosidad por saber por qué?"],
+    ["La clave es una sola", "Fácil y rápido", "No hace falta complicarse. La clave es una sola idea simple, y cualquiera puede empezar hoy mismo."],
+    ["Empieza gratis", "Ahora mismo", "Y lo mejor: hoy puedes empezar gratis. Pruébalo primero sin ningún riesgo."],
+    ["Empieza hoy", "Con {b}", "Hoy mismo empieza algo nuevo con {b}. Entra en el enlace de abajo para saber más y comenzar."],
   ],
   id: [
     ["Tunggu, sudah tahu belum?", "{b} mulai sekarang", "Tunggu! Sudah tahu tentang {b}? Tiga puluh detik saja, saya jelaskan inti terpentingnya."],

@@ -7,7 +7,7 @@
 <meta name="description" content="사진과 한 줄 설명만 넣으면 성우 음성·자막·음악까지 자동으로 붙는 무료 영상 제작 스튜디오. 서버비 0원, 사용 횟수 무제한." />
 <meta name="theme-color" content="#0A0C12" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%236C5CE7'/%3E%3Cpath d='M40 32l26 18-26 18z' fill='white'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="assets/css/style.css?v=24" />
+<link rel="stylesheet" href="assets/css/style.css?v=25" />
 </head>
 <body class="mode-simple">
 <header class="topbar">
@@ -84,6 +84,17 @@
               <span class="sr-t">가로 유튜브</span>
               <span class="sr-d">16:9 · 유튜브·제안서</span>
             </button>
+          </div>
+          <div class="slang" id="s-lang" role="group" aria-label="나레이션 언어">
+            <div class="slang-title">🌐 나레이션 언어 <span class="slang-opt">(명령어에 "한국어로"라고 쓰면 자동으로 바뀌어요)</span></div>
+            <div class="slang-chips">
+              <button type="button" class="slang-btn" data-lang="ko" aria-pressed="true">🇰🇷 한국어</button>
+              <button type="button" class="slang-btn" data-lang="en" aria-pressed="false">🇺🇸 영어</button>
+              <button type="button" class="slang-btn" data-lang="ja" aria-pressed="false">🇯🇵 일본어</button>
+              <button type="button" class="slang-btn" data-lang="vi" aria-pressed="false">🇻🇳 베트남어</button>
+              <button type="button" class="slang-btn" data-lang="id" aria-pressed="false">🇮🇩 인니어</button>
+              <button type="button" class="slang-btn" data-lang="es" aria-pressed="false">🇪🇸 스페인어</button>
+            </div>
           </div>
           <div class="sqr" id="s-qr" role="group" aria-label="다운로드 QR 넣기">
             <div class="sqr-title">📲 다운로드 QR 넣기 <span class="sqr-opt">(선택 · 본편 우상단 배지 + 마지막 엔딩 QR 카드)</span></div>
@@ -167,7 +178,7 @@
       <div class="card">
         <div class="card-head">
           <h2>목소리 언어</h2>
-          <p>무료 성우 서버로 6개국어 음성을 만듭니다. 장면마다 언어를 바꿀 수도 있습니다.</p>
+          <p>무료 성우 서버로 7개국어 음성을 만듭니다. 장면마다 언어를 바꿀 수도 있습니다.</p>
         </div>
         <div class="lang-grid" id="lang-grid"></div>
         <div class="field-row">
@@ -345,7 +356,7 @@
     <h2>이렇게 쓰면 됩니다 (딱 3단계)</h2>
     <ol class="howto">
       <li><b>1 · 사진이나 동영상 올리기</b> — 큰 점선 박스를 누르고 사진(여러 장 가능)이나 동영상을 고릅니다. 안 올려도 됩니다. 30초가 넘는 긴 동영상은 <b>앞 20초만</b> 자동으로 쓰고, 시작 초·길이는 직접 바꿀 수 있습니다.</li>
-      <li><b>2 · 무슨 영상인가요?</b> — <code>배틀링고 홍보</code>처럼 한 줄만 적고 <b>세로 쇼츠 / 가로 유튜브</b>를 고릅니다. 예시 칩을 눌러도 됩니다. <b>📲 다운로드 QR 넣기</b>에서 배틀링고·영고·말문클릭·플레이온을 고르면 본편 우상단 배지와 마지막 2.5초 엔딩 카드에 스캔되는 QR 코드가 자동으로 들어갑니다. 대본만 먼저 보고 싶으면 <b>✨ 대본만 먼저 보기</b>를 누르세요.</li>
+      <li><b>2 · 무슨 영상인가요?</b> — <code>배틀링고 홍보</code>처럼 한 줄만 적고 <b>세로 쇼츠 / 가로 유튜브</b>를 고릅니다. <b>🌐 나레이션 언어</b> 칩(한국어·영어·일본어·베트남어·인니어·스페인어)으로 목소리 언어를 바로 바꿀 수 있고, 명령어에 <code>한국어로</code>처럼 쓰면 자동으로 그 언어로 바뀝니다. 예시 칩을 눌러도 됩니다. <b>📲 다운로드 QR 넣기</b>에서 배틀링고·영고·말문클릭·플레이온을 고르면 본편 우상단 배지와 마지막 2.5초 엔딩 카드에 스캔되는 QR 코드가 자동으로 들어갑니다. 대본만 먼저 보고 싶으면 <b>✨ 대본만 먼저 보기</b>를 누르세요.</li>
       <li><b>3 · 영상 만들기</b> — 큰 <b>🎬 바로 영상 만들기</b> 버튼 하나만 누르면 AI 대본·자막·성우 목소리 준비부터 녹화까지 한 번에 끝나고, <b>💾 내 컴퓨터에 저장하기</b> 버튼이 뜹니다.</li>
     </ol>
     <h3>더 고치고 싶을 때</h3>
@@ -366,6 +377,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="assets/js/app.js?v=24"></script>
+<script type="module" src="assets/js/app.js?v=25"></script>
 </body>
 </html>

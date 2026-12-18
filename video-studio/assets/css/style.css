@@ -144,7 +144,7 @@ input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 .ratio-sub{font-size:11.5px;color:var(--txt-mute);line-height:1.5}
 
 /* ---------- 언어 ---------- */
-.lang-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.lang-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .lang-btn{
   background:rgba(255,255,255,.03);border:1.5px solid var(--line);
   border-radius:12px;padding:10px 4px;display:flex;flex-direction:column;
@@ -602,6 +602,23 @@ body.mode-detail .simple{display:none !important}
 .sratio-btn.is-active .sr-t{color:#fff}
 .sr-d{font-size:11.5px;color:var(--txt-mute);word-break:keep-all;line-height:1.35}
 
+/* 2단계 · 나레이션 언어 칩 */
+.slang{display:flex;flex-direction:column;gap:8px}
+.slang-title{font-size:13.5px;font-weight:800;color:var(--txt);letter-spacing:-.1px;line-height:1.35}
+.slang-opt{font-size:12px;font-weight:600;color:var(--txt-mute);letter-spacing:0}
+.slang-chips{display:flex;flex-wrap:wrap;gap:6px}
+.slang-btn{
+  border:1.5px solid var(--line);background:rgba(255,255,255,.03);border-radius:999px;
+  padding:8px 13px;font-size:13px;font-weight:700;color:var(--txt-dim);transition:.15s;white-space:nowrap;
+}
+.slang-btn:hover{border-color:var(--line-strong);background:rgba(255,255,255,.07);color:#fff}
+.slang-btn.is-active{
+  border-color:rgba(124,92,255,.9);color:#fff;
+  background:linear-gradient(180deg,rgba(124,92,255,.32),rgba(124,92,255,.1));
+  box-shadow:0 0 0 3px rgba(124,92,255,.16);
+}
+.slang-btn.is-active::after{content:" ✓";font-weight:900}
+
 /* 2단계 · 다운로드 QR 선택 */
 .sqr{display:flex;flex-direction:column;gap:8px}
 .sqr-title{font-size:13.5px;font-weight:800;color:var(--txt);letter-spacing:-.1px;line-height:1.35}
@@ -682,6 +699,10 @@ body.mode-detail .simple{display:none !important}
   .sratio{grid-template-columns:1fr 1fr;gap:8px}
   .sratio-btn{padding:11px 12px}
   .sr-t{font-size:14px}
+  .slang-title{font-size:12.5px}
+  .slang-opt{font-size:11px;display:block;margin-top:1px}
+  .slang-chips{gap:5px}
+  .slang-btn{padding:7px 10px;font-size:12px}
   .sqr-title{font-size:12.5px}
   .sqr-opt{font-size:11px;display:block;margin-top:1px}
   .sqr-chips{gap:5px}

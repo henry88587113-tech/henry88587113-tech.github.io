@@ -21,15 +21,15 @@
 </head>
 <body>
 <h1>기기 점검</h1>
-<p class="lead">목소리(6개국어), 배경음악, 영상 저장 기능이 이 기기에서 되는지 확인합니다.</p>
+<p class="lead">목소리(7개국어), 배경음악, 영상 저장 기능이 이 기기에서 되는지 확인합니다.</p>
 <button id="run">점검 시작</button>
 <div id="summary"></div>
 <div id="rows"></div>
 <pre id="json"></pre>
 
 <script type="module">
-import { LANGS, synthesize } from "./assets/js/tts.js?v=24";
-import { buildBgmBuffer } from "./assets/js/bgm.js?v=24";
+import { LANGS, synthesize } from "./assets/js/tts.js?v=25";
+import { buildBgmBuffer } from "./assets/js/bgm.js?v=25";
 
 const rows = document.getElementById("rows");
 const summary = document.getElementById("summary");
@@ -58,6 +58,7 @@ const SAMPLES = {
   ja: "こんにちは。ビデオスタジオの点検です。",
   vi: "Xin chào, đây là bài kiểm tra phòng thu video.",
   id: "Halo, ini adalah pemeriksaan studio video.",
+  es: "Hola, esta es la comprobación del estudio de vídeo.",
   zh: "你好，这是视频工作室的检查。",
 };
 
@@ -76,7 +77,7 @@ async function runTest() {
   const ac = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
   if (ac.state === "suspended") { try { await ac.resume(); } catch (_) {} }
 
-  // 1) 6개국어 음성
+  // 1) 7개국어 음성
   for (const lang of LANGS) {
     const voice = lang.voices[0].id;
     addRow(lang.id, lang.name, "wait", "음성 만드는 중…");

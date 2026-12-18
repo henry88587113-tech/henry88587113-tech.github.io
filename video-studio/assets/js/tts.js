@@ -51,6 +51,13 @@ export const LANGS = [
       { id: "zh-CN-YunxiNeural", name: "Yunxi", gender: "남성", note: "부드러운 남성 목소리" },
     ],
   },
+  {
+    id: "es", flag: "🇪🇸", name: "스페인어", label: "Español",
+    voices: [
+      { id: "es-ES-ElviraNeural", name: "Elvira", gender: "여성", note: "밝은 기본 목소리" },
+      { id: "es-ES-AlvaroNeural", name: "Alvaro", gender: "남성", note: "차분한 남성 목소리" },
+    ],
+  },
 ];
 
 export const LANG_BY_ID = LANGS.reduce((a, l) => { a[l.id] = l; return a; }, {});

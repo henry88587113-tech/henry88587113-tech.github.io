@@ -1,10 +1,10 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=24";
-import { buildBgmBuffer } from "./bgm.js?v=24";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=24";
-import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK, QR_SITES, END_CARD_DUR } from "./render.js?v=24";
-import { generateVideoPlan } from "./aiplan.js?v=24";
-import { Muxer, ArrayBufferTarget } from "./vendor/mp4-muxer.mjs?v=24";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=25";
+import { buildBgmBuffer } from "./bgm.js?v=25";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=25";
+import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK, QR_SITES, END_CARD_DUR } from "./render.js?v=25";
+import { generateVideoPlan, detectCommandLang } from "./aiplan.js?v=25";
+import { Muxer, ArrayBufferTarget } from "./vendor/mp4-muxer.mjs?v=25";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -87,10 +87,63 @@ function buildLangGrid() {
   wrap.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-lang]");
     if (!btn) return;
-    state.lang = btn.dataset.lang;
-    state.voice = defaultVoice(state.lang);
+    setLanguage(btn.dataset.lang);
+  });
+}
+
+function voiceValidForLang(lang, voice) {
+  const l = LANG_BY_ID[lang];
+  return !!(l && voice && l.voices.some((v) => v.id === voice));
+}
+
+/* 언어 변경 한 곳으로 모읍니다 (세부 편집 언어 버튼 · 초간단 언어 칩 · 명령어 자동 감지).
+   언어가 바뀌면 기본 성우로 맞추고, 이미 만들어 둔 (이전 언어) 장면 음성은 버립니다. */
+function setLanguage(lang, { silent = false } = {}) {
+  if (!LANG_BY_ID[lang]) return false;
+  const sameVoice = voiceValidForLang(lang, state.voice) ? state.voice : defaultVoice(lang);
+  if (state.lang === lang && state.voice === sameVoice) {
     syncVoiceUI();
-    saveProject();
+    syncSimpleLang();
+    return false;
+  }
+  state.lang = lang;
+  state.voice = defaultVoice(lang);
+  invalidateAllAudio();
+  syncVoiceUI();
+  syncSimpleLang();
+  saveProject();
+  if (!silent) {
+    const l = LANG_BY_ID[lang];
+    toast(`${l.flag} ${l.name}(으)로 바꿨어요 — 다음 대본·음성부터 적용됩니다`, "ok");
+  }
+  return true;
+}
+
+/* 명령어에 "한국어로" 같은 언어 지시어가 있으면 저장된 언어 설정과 상관없이 자동 전환합니다. */
+function applyCommandLanguage(cmd) {
+  const lang = detectCommandLang(cmd);
+  if (!lang || !LANG_BY_ID[lang]) return null;
+  if (state.lang === lang && voiceValidForLang(lang, state.voice)) return null;
+  const prev = state.lang;
+  state.lang = lang;
+  state.voice = defaultVoice(lang);
+  invalidateAllAudio();
+  syncVoiceUI();
+  syncSimpleLang();
+  saveProject();
+  if (prev !== lang) {
+    const l = LANG_BY_ID[lang];
+    toast(`🌐 명령어에서 ${l.name}를 감지했어요 — ${l.flag} ${l.name} 성우로 자동 전환합니다`, "ok");
+    return lang;
+  }
+  return null;
+}
+
+function syncSimpleLang() {
+  $$("#s-lang .slang-btn").forEach((b) => {
+    const on = b.dataset.lang === state.lang;
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
   });
 }
 
@@ -1039,6 +1092,8 @@ async function runAiCreate() {
   aiBusy = true;
   setAiBusy(true);
   try {
+    // 명령어에 "한국어로" 같은 언어 지시어가 있으면 저장된 언어 설정 대신 그 언어로 전환합니다.
+    applyCommandLanguage(cmd);
     setAiStatus("✨ 무료 AI가 장면·제목·대본·배경·음악을 기획하는 중…");
     const plan = await generateVideoPlan(cmd, { lang: state.lang, ratio: state.ratio });
 
@@ -1554,7 +1609,7 @@ function ensurePcmWorklet(ac) {
   if (!ac || !ac.audioWorklet) return Promise.resolve(false);
   if (!pcmWorkletPromise) {
     let url;
-    try { url = new URL("./pcm-tap-worklet.js?v=24", import.meta.url).href; } catch (_) { return Promise.resolve(false); }
+    try { url = new URL("./pcm-tap-worklet.js?v=25", import.meta.url).href; } catch (_) { return Promise.resolve(false); }
     pcmWorkletPromise = ac.audioWorklet.addModule(url).then(() => true).catch((e) => {
       console.warn("PCM worklet 로드 실패", e);
       pcmWorkletPromise = null;
@@ -2399,7 +2454,7 @@ function restoreProject() {
     if (!d || !Array.isArray(d.scenes)) return false;
     state.ratio = RATIOS[d.ratio] ? d.ratio : "9:16";
     state.lang = LANG_BY_ID[d.lang] ? d.lang : "ko";
-    state.voice = d.voice || defaultVoice(state.lang);
+    state.voice = voiceValidForLang(state.lang, d.voice) ? d.voice : defaultVoice(state.lang);
     state.rate = d.rate || "+0%";
     state.brandTag = d.brandTag || "";
     state.brandName = d.brandName || "";
@@ -2456,6 +2511,7 @@ function resetProject() {
   state.resultMime = "";
   resetAiUi();
   syncQrUI();
+  syncSimpleLang();
   $("#rate-select").value = state.rate;
   $("#bgm-select").value = "upbeat";
   $("#bgm-volume").value = 14;
@@ -2469,6 +2525,7 @@ function resetProject() {
   simple.media = [];
   simple.plan = null;
   simple.planPrompt = null;
+  simple.planLang = null;
   simple.done = false;
   const sp = $("#s-prompt");
   if (sp) sp.value = "";
@@ -2488,6 +2545,7 @@ const simple = {
   media: [],   // { id, kind, name, imageSrc, img, videoSrc, videoDur, videoW, videoH, start, len, volAuto, vol }
   plan: null,  // { brandName, brandTag, bgm, transition, scenes:[{title,subtitle,narration,bg}] }
   planPrompt: null, // 이미 대본을 만든 명령어 (같은 명령어면 다시 AI를 부르지 않고 바로 녹화)
+  planLang: null,   // 그 대본을 만든 언어 (언어 칩·지시어가 바뀌면 대본을 다시 만듭니다)
   busy: false,
   done: false,
   statusMode: null,     // "filled"이면 영상 길이가 바뀔 때마다 2번 안내 문구도 함께 갱신합니다.
@@ -2515,6 +2573,7 @@ function adoptProjectIntoSimple() {
   if (!state.scenes.length) return;
   simple.plan = planFromScenes(state.scenes);
   simple.planPrompt = null;
+  simple.planLang = state.lang;
   simple.media = [];
   state.scenes.forEach((s) => {
     if (s.kind === "image" && s.imageSrc) {
@@ -2573,7 +2632,8 @@ function estimateTotal() {
 function filledStatusHtml() {
   const srcTxt = simple.statusSource || "AI";
   const sec = Math.round(estimateTotal());
-  return `✅ ${srcTxt}가 장면 <b>${state.scenes.length}개</b>의 대본·자막·목소리를 채웠어요 · 약 ${sec}초<br>이제 아래 <b>🎬 바로 영상 만들기</b>만 누르면 한 번에 완성됩니다.`;
+  const lang = LANG_BY_ID[state.lang] || LANGS[0];
+  return `✅ ${srcTxt}가 장면 <b>${state.scenes.length}개</b>의 대본·자막·목소리를 채웠어요 · ${lang.flag} ${lang.name} · 약 ${sec}초<br>이제 아래 <b>🎬 바로 영상 만들기</b>만 누르면 한 번에 완성됩니다.`;
 }
 
 function makeLabel() {
@@ -2867,6 +2927,8 @@ async function simpleAutoFill({ fromMake = false } = {}) {
     text = "우리 서비스 홍보";
     if (input) input.value = text;
   }
+  // 명령어에 "한국어로" 같은 언어 지시어가 있으면 저장된 상태와 상관없이 그 언어로 전환합니다.
+  applyCommandLanguage(text);
   simple.busy = true;
   simple.done = false;
   const btn = $("#s-autofill");
@@ -2875,11 +2937,13 @@ async function simpleAutoFill({ fromMake = false } = {}) {
   if (fromMake && makeBtn) { makeBtn.disabled = true; makeBtn.textContent = "✨ 대본·자막 준비 중…"; }
   const res = $("#s-result");
   if (res) res.hidden = true;
-  setSimpleStatus("✨ AI가 대본을 쓰고 있어요… 잠깐만 기다려 주세요.");
+  const curLang = LANG_BY_ID[state.lang] || LANGS[0];
+  setSimpleStatus(`✨ AI가 ${curLang.flag} ${curLang.name} 대본을 쓰고 있어요… 잠깐만 기다려 주세요.`);
   try {
     const plan = await generateVideoPlan(text, { lang: state.lang, ratio: state.ratio });
     simple.plan = plan;
     simple.planPrompt = text;
+    simple.planLang = state.lang;
     composeFromSimple({ freshText: true });
     renderSimpleMedia();
     const srcTxt = plan.source === "ai" ? "AI" : "템플릿";
@@ -2908,8 +2972,10 @@ async function simpleMake() {
   if (simple.busy || (activeRun && activeRun.mode === "record")) return;
   const prompt = (($("#s-prompt") || {}).value || "").trim();
   const hasPrompt = prompt.length > 0;
-  // 같은 명령어로 이미 대본을 채워 둔 경우(대본만 먼저 보기 등)에는 다시 AI를 부르지 않고 바로 녹화합니다.
-  const planMatches = hasPrompt && simple.planPrompt === prompt && state.scenes.length > 0;
+  // "배틀링고 한국어로 나레이션 해줘" 처럼 언어 지시어가 있으면 대본을 만들기 전에 먼저 전환합니다.
+  if (hasPrompt) applyCommandLanguage(prompt);
+  // 같은 명령어·같은 언어로 이미 대본을 채워 둔 경우(대본만 먼저 보기 등)에는 다시 AI를 부르지 않고 바로 녹화합니다.
+  const planMatches = hasPrompt && simple.planPrompt === prompt && simple.planLang === state.lang && state.scenes.length > 0;
   const needsPlan = hasPrompt ? !planMatches : state.scenes.length === 0;
   if (needsPlan) {
     const ok = await simpleAutoFill({ fromMake: true });
@@ -2981,6 +3047,24 @@ function initSimple() {
     updateSimpleUI();
     saveProject();
   }));
+
+  // 초간단 2번 화면 · 언어 칩(🇰🇷 한국어 / 🇺🇸 영어 / 🇯🇵 일본어 / 🇻🇳 베트남어 / 🇮🇩 인니어 / 🇪🇸 스페인어)
+  const slang = $("#s-lang");
+  if (slang) {
+    slang.addEventListener("click", (e) => {
+      const b = e.target.closest(".slang-btn[data-lang]");
+      if (!b || simple.busy || activeRun) return;
+      simple.done = false;
+      const changed = setLanguage(b.dataset.lang);
+      if (changed && simple.statusMode === "filled" && state.scenes.length) {
+        const l = LANG_BY_ID[state.lang] || LANGS[0];
+        simple.statusMode = null;
+        setSimpleStatus(`🌐 ${l.flag} ${l.name}(으)로 바꿨어요. 아래 <b>✨ 대본만 먼저 보기</b> 또는 <b>🎬 바로 영상 만들기</b>를 누르면 ${l.name} 대본과 성우로 새로 만듭니다.`);
+      }
+      updateSimpleUI();
+    });
+  }
+  syncSimpleLang();
 
   const qrWrap = $("#s-qr");
   if (qrWrap) {
@@ -3061,6 +3145,7 @@ window.__studio = {
   get state() { return state; },
   get mobile() { return IS_MOBILE; },
   get android() { return IS_ANDROID; },
+  detectLang: (cmd) => detectCommandLang(cmd),
   computeTimeline: () => computeTimeline(state.scenes, qrTlOpts()),
   drawOpts: () => ({ brandTag: state.brandTag, transition: state.transition, qr: state.qrSite || "" }),
   drawFrameAt: (ctx, W, H, t, extra = {}) => {

@@ -1,6 +1,6 @@
 /* 캔버스 렌더러 · 장면 → 프레임 */
 import { PALETTES, SOLIDS } from "./presets.js";
-import { qrMatrix } from "./qr.js?v=24";
+import { qrMatrix } from "./qr.js?v=25";
 
 /* ---------------- 사이트 다운로드 QR ---------------- */
 /* 마지막 장면 뒤에 붙는 QR 엔딩 카드 길이(초) */
