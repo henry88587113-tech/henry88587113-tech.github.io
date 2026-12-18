@@ -632,7 +632,7 @@ body.mode-detail .simple{display:none !important}
   /* 예시 칩은 한 줄로 (스크롤 최소화) */
   .schips{flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
   .schips::-webkit-scrollbar{display:none}
-  .schip{padding:7px 11px;font-size:12.5px;white-space:nowrap;flex:0 0 auto}
+  .schip{padding:7px 9px;font-size:11.5px;white-space:nowrap;flex:0 0 auto}
   .sratio{grid-template-columns:1fr 1fr;gap:8px}
   .sratio-btn{padding:11px 12px}
   .sr-t{font-size:14px}
