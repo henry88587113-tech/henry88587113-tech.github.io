@@ -621,18 +621,17 @@ body.mode-detail .simple{display:none !important}
   body.mode-simple .stage.vertical{max-height:min(38vh,340px);max-width:min(230px,50vw)}
 }
 @media (max-width:640px){
-  .sstep{padding:14px;gap:10px;border-radius:17px}
+  .sstep{padding:12px;gap:10px;border-radius:17px}
   .snum{flex-basis:38px;width:38px;height:38px;border-radius:11px;font-size:18px}
   .sstep-title{font-size:16.5px}
   .sstep-opt{font-size:12px;display:block;margin-top:2px}
-  .dropzone{min-height:116px;padding:18px 12px}
+  .dropzone{min-height:96px;padding:14px 12px}
   .dz-main{font-size:16px}
   .sinput-row{flex-direction:column}
   .sfill{width:100%}
-  /* 예시 칩은 한 줄로 (스크롤 최소화) */
-  .schips{flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-  .schips::-webkit-scrollbar{display:none}
-  .schip{padding:7px 9px;font-size:11.5px;white-space:nowrap;flex:0 0 auto}
+  /* 예시 칩은 두 줄까지, 대신 위아래 여백을 줄여 3단계 버튼이 첫 화면에 들어오게 */
+  .schips{flex-wrap:wrap;gap:6px}
+  .schip{padding:7px 11px;font-size:12.5px}
   .sratio{grid-template-columns:1fr 1fr;gap:8px}
   .sratio-btn{padding:11px 12px}
   .sr-t{font-size:14px}
