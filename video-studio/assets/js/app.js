@@ -1,9 +1,10 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=23";
-import { buildBgmBuffer } from "./bgm.js?v=23";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=23";
-import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK } from "./render.js?v=23";
-import { generateVideoPlan } from "./aiplan.js?v=23";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=24";
+import { buildBgmBuffer } from "./bgm.js?v=24";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=24";
+import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK, QR_SITES, END_CARD_DUR } from "./render.js?v=24";
+import { generateVideoPlan } from "./aiplan.js?v=24";
+import { Muxer, ArrayBufferTarget } from "./vendor/mp4-muxer.mjs?v=24";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -38,11 +39,15 @@ const state = {
   transition: "fade",
   quality: (IS_MOBILE || window.innerWidth < 820 || (navigator.hardwareConcurrency || 8) <= 4) ? "720" : "1080",
   scenes: [],
+  qrSite: "",        // "" | battlelingo | younggo | koreanclick | playon — 다운로드 QR
+  recordPath: null,  // 녹화 경로: { kind: "webcodecs", ... } | { kind: "mediarecorder" }
+  resultMime: "",
   resultURL: null,
   resultExt: "mp4",
 };
 
 let project = 0;           // 장면 고유 id
+function qrTlOpts() { return state.qrSite ? { endCard: true } : {}; }
 let audioCtx = null;
 let bgmCache = new Map();
 let activeRun = null;      // {cancel}
@@ -68,6 +73,7 @@ function init() {
   updateAll();
   adoptProjectIntoSimple();
   initSimple();
+  syncQrUI();
   setMode("simple", { silent: true });
 }
 
@@ -168,7 +174,8 @@ function makeScene(extra = {}) {
     videoStart: extra.videoStart ?? 0,  // 원본에서 쓰기 시작할 초
     videoLen: extra.videoLen ?? 0,      // 쓸 길이(초), 0 = 시작부터 끝까지
     mediaId: extra.mediaId ?? null,     // 초간단 모드에서 올린 파일 id
-    videoFit: extra.videoFit || "cover",
+    videoFit: extra.videoFit === "cover" ? "cover" : "contain",   // 기본: 전체 보기(contain) + 블러 배경
+    imageFit: extra.imageFit === "cover" ? "cover" : "contain",   // 기본: 전체 보기(contain) + 블러 배경
     videoEl: null,
     audio: null,
     audioDur: null,
@@ -266,16 +273,23 @@ function renderSceneList() {
     const hasMedia = (s.kind === "image" && !!s.imageSrc) || (s.kind === "video" && !!s.videoSrc);
     const uploadLabel = hasMedia ? "사진·영상 바꾸기" : (s.kind === "video" ? "동영상 다시 올리기" : "사진·영상 넣기");
     const isVideo = s.kind === "video";
+    const isImage = s.kind === "image";
     const videoControls = isVideo ? `
         <label class="field video-vol"><span>원본 소리 <b data-role="volnum">${(s.videoVol || 0) > 0 ? Math.round((s.videoVol || 0) * 100) + "%" : "끔"}</b></span>
           <input type="range" data-f="videoVol" min="0" max="100" step="5" value="${Math.round((s.videoVol || 0) * 100)}" aria-label="동영상 원본 소리">
         </label>
         <label class="field"><span>영상 맞춤</span>
           <select data-f="videoFit" aria-label="동영상 화면 맞춤">
-            <option value="cover" ${s.videoFit !== "contain" ? "selected" : ""}>꽉 채우기 (cover)</option>
-            <option value="contain" ${s.videoFit === "contain" ? "selected" : ""}>전체 보기 (contain)</option>
+            <option value="contain" ${s.videoFit !== "cover" ? "selected" : ""}>전체 보기 + 블러 배경</option>
+            <option value="cover" ${s.videoFit === "cover" ? "selected" : ""}>꽉 채우기 (cover)</option>
           </select>
-        </label>` : "";
+        </label>` : (isImage ? `
+        <label class="field"><span>사진 맞춤</span>
+          <select data-f="imageFit" aria-label="사진 화면 맞춤">
+            <option value="contain" ${s.imageFit !== "cover" ? "selected" : ""}>전체 보기 + 블러 배경</option>
+            <option value="cover" ${s.imageFit === "cover" ? "selected" : ""}>꽉 채우기 (cover)</option>
+          </select>
+        </label>` : "");
     return `
     <div class="scene" data-i="${i}">
       <div class="scene-top">
@@ -561,7 +575,12 @@ function bindEvents() {
       saveProject();
     }
     if (e.target.dataset.f === "videoFit") {
-      state.scenes[i].videoFit = e.target.value === "contain" ? "contain" : "cover";
+      state.scenes[i].videoFit = e.target.value === "cover" ? "cover" : "contain";
+      scheduleRedraw();
+      saveProject();
+    }
+    if (e.target.dataset.f === "imageFit") {
+      state.scenes[i].imageFit = e.target.value === "cover" ? "cover" : "contain";
       scheduleRedraw();
       saveProject();
     }
@@ -633,7 +652,7 @@ function goStep(n, { silent } = {}) {
   });
   $("#btn-prev").hidden = n === 1;
   $("#btn-next").hidden = n === 3;
-  if (n === 3) { updateAll(); probeFormat(); }
+  if (n === 3) { updateAll(); refreshFormatBadge(); }
   if (!silent) window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -835,6 +854,7 @@ async function setSceneMedia(i, file) {
     s.videoLen = dur > 30 ? 20 : 0;
     s.videoVol = 1;
     s.videoVolAuto = true;
+    s.videoFit = "contain";
     s.videoEl = attachVideo(s);
     revokeIfUnused(oldSrc);
     renderSceneList(); updateAll(); saveProject();
@@ -851,6 +871,7 @@ async function setSceneMedia(i, file) {
     s.videoSrc = null; s.videoDur = 0; s.videoName = ""; s.videoW = 0; s.videoH = 0;
     s.imageSrc = await downscaleImage(file);
     s.kind = "image";
+    s.imageFit = "contain";
     s.img = await loadImage(s.imageSrc);
     revokeIfUnused(oldSrc);
     renderSceneList(); updateAll(); saveProject();
@@ -869,7 +890,7 @@ function removeSceneMedia(i) {
   s.kind = "card";
   s.imageSrc = null; s.img = null;
   s.videoSrc = null; s.videoName = ""; s.videoDur = 0; s.videoW = 0; s.videoH = 0;
-  s.videoVol = 0; s.videoFit = "cover";
+  s.videoVol = 0; s.videoFit = "contain"; s.imageFit = "contain";
   revokeIfUnused(oldSrc);
   renderSceneList(); updateAll(); saveProject();
   toast("사진·영상을 지우고 타이틀 카드로 바꿨습니다");
@@ -1091,7 +1112,7 @@ let previewScene = 0;
 function drawPreview() {
   const c = $("#canvas");
   const ctx = canvasCtx();
-  const tl = computeTimeline(state.scenes);
+  const tl = computeTimeline(state.scenes, qrTlOpts());
   let t = 0;
   if (state.scenes.length) {
     const i = Math.min(previewScene, state.scenes.length - 1);
@@ -1111,7 +1132,7 @@ function drawPreview() {
       }
     }
   }
-  drawFrame(ctx, c.width, c.height, state.scenes, t, tl, { brandTag: state.brandTag, transition: state.transition, _noXf: true });
+  drawFrame(ctx, c.width, c.height, state.scenes, t, tl, { brandTag: state.brandTag, transition: state.transition, qr: state.qrSite || "", _noXf: true });
   $("#stage-empty").hidden = state.scenes.length > 0;
 }
 
@@ -1123,14 +1144,14 @@ function updateAll() {
 /* 화면에 보이는 영상 길이·요약·비율 문구를 모두 같은 계산 함수(totalDuration)로 맞춥니다. */
 function updateMetaUI() {
   updateSummary();
-  const total = totalDuration(state.scenes);
+  const total = totalDuration(state.scenes, qrTlOpts());
   const n = state.scenes.length;
   $("#preview-meta").textContent = `장면 ${n}개 · ${n ? total.toFixed(1) : "0.0"}초`;
   updateSimpleUI();
 }
 
 function updateSummary() {
-  const total = totalDuration(state.scenes);
+  const total = totalDuration(state.scenes, qrTlOpts());
   const narrated = state.scenes.filter((s) => s.narration.trim()).length;
   const ready = state.scenes.filter((s) => s.audio).length;
   const size = RATIOS[state.ratio];
@@ -1147,8 +1168,10 @@ function updateSummary() {
 // 비디오 프레임 인코딩에 실패해 오디오만 남기는 경우가 있어 webm(vp8/opus)을 먼저 씁니다.
 function mimeCandidates() {
   if (typeof MediaRecorder === "undefined") return [];
+  // 안드로이드도 MP4(H.264)를 먼저 시도합니다(실제 0.3초 녹화로 프레임이 저장되는지 확인하고,
+  // 실패하면 아래 webm 후보로 자동 폴백). WebCodecs MP4는 startRender에서 이보다 먼저 시도합니다.
   const list = IS_ANDROID
-    ? ["video/webm;codecs=vp8,opus", "video/webm", "video/webm;codecs=vp9,opus", "video/mp4;codecs=avc1", "video/mp4"]
+    ? ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp8,opus", "video/webm", "video/webm;codecs=vp9,opus"]
     : ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
   const out = [];
   for (const m of list) {
@@ -1342,6 +1365,225 @@ function paintFormatBadge(mime) {
   }
 }
 
+/* ================= WebCodecs(H.264) + mp4-muxer → 진짜 .mp4 =================
+   MediaRecorder 의 MP4 인코딩이 불안정한 안드로이드 크롬 등에서도
+   캔버스 프레임을 VideoEncoder(avc1)로 직접 H.264 인코딩하고,
+   소리를 AudioEncoder(AAC mp4a.40.2 우선, AAC가 없으면 Opus)로 인코딩해
+   mp4-muxer 로 카톡·인스타·틱톡·유튜브에서 통하는 .mp4 파일을 만듭니다.
+   지원하지 않는 환경은 기존 MediaRecorder 로 안전하게 폴백합니다. */
+function wcBitrate() {
+  return IS_MOBILE ? 2500000 : (state.quality === "1080" ? 8000000 : 4500000);
+}
+
+function wcSupported() {
+  return typeof VideoEncoder !== "undefined" && typeof VideoFrame !== "undefined" &&
+    typeof AudioEncoder !== "undefined" && typeof AudioData !== "undefined";
+}
+
+function avcCodecCandidates(width, height) {
+  const big = Math.max(width, height) > 1280 || width * height > 1280 * 720;
+  return big
+    ? ["avc1.640028", "avc1.4D4028", "avc1.420028", "avc1.64002A", "avc1.4D402A", "avc1.42002A"]
+    : ["avc1.42001f", "avc1.4D401f", "avc1.64001f", "avc1.42001E", "avc1.4D401E", "avc1.64001E"];
+}
+
+/* 실제로 3프레임을 인코딩해 H.264 키프레임 + avcC 설명이 나오는지 실측 */
+function testAvcEncode(config) {
+  return new Promise((resolve) => {
+    let done = false, gotKey = false, gotDesc = false, enc = null;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { if (enc && enc.state !== "closed") enc.close(); } catch (_) { /* 무시 */ }
+      resolve(ok);
+    };
+    let timer = 0;
+    try {
+      enc = new VideoEncoder({
+        output: (chunk, meta) => {
+          if (chunk && chunk.type === "key") gotKey = true;
+          if (meta && meta.decoderConfig && meta.decoderConfig.description) gotDesc = true;
+        },
+        error: () => finish(false),
+      });
+      enc.configure(config);
+    } catch (_) { finish(false); return; }
+    timer = setTimeout(() => finish(gotKey && gotDesc), 4000);
+    try {
+      const c = document.createElement("canvas");
+      c.width = config.width; c.height = config.height;
+      const cx = c.getContext("2d");
+      cx.fillStyle = "#2f6bff"; cx.fillRect(0, 0, c.width, c.height);
+      cx.fillStyle = "#ffffff"; cx.fillRect(0, 0, c.width / 2, c.height / 2);
+      for (let i = 0; i < 3; i++) {
+        const f = new VideoFrame(c, { timestamp: i * 33333, duration: 33333 });
+        enc.encode(f, { keyFrame: i === 0 });
+        f.close();
+      }
+      enc.flush().then(() => finish(gotKey && gotDesc)).catch(() => finish(false));
+    } catch (_) { finish(false); }
+  });
+}
+
+/* 실제로 소리를 인코딩해 청크 + decoderConfig 설명이 나오는지 실측 */
+function testAudioEncode(config) {
+  return new Promise((resolve) => {
+    let done = false, gotChunk = false, gotDesc = false, enc = null;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { if (enc && enc.state !== "closed") enc.close(); } catch (_) { /* 무시 */ }
+      resolve(ok);
+    };
+    let timer = 0;
+    try {
+      enc = new AudioEncoder({
+        output: (chunk, meta) => {
+          if (chunk && chunk.byteLength) gotChunk = true;
+          if (meta && meta.decoderConfig && meta.decoderConfig.description) gotDesc = true;
+        },
+        error: () => finish(false),
+      });
+      enc.configure(config);
+    } catch (_) { finish(false); return; }
+    timer = setTimeout(() => finish(gotChunk && gotDesc), 3000);
+    try {
+      const n = 24000; // 0.5초
+      const data = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) { const v = Math.sin(i * 0.06) * 0.15; data[i] = v; data[n + i] = v; }
+      const ad = new AudioData({ format: "f32-planar", sampleRate: config.sampleRate, numberOfFrames: n, numberOfChannels: 2, timestamp: 0, data });
+      enc.encode(ad);
+      ad.close();
+      enc.flush().then(() => finish(gotChunk && gotDesc)).catch(() => finish(false));
+    } catch (_) { finish(false); }
+  });
+}
+
+const wcProbe = { key: "", promise: null, video: null, audio: null };
+
+async function probeWebCodecs() {
+  if (!wcSupported()) return { video: null, audio: null };
+  const size = canvasSize();
+  const key = `${size.w}x${size.h}:${state.quality}`;
+  if (wcProbe.key === key && wcProbe.promise) return wcProbe.promise;
+  wcProbe.key = key; wcProbe.video = null; wcProbe.audio = null;
+  wcProbe.promise = (async () => {
+    let video = null;
+    const bitrate = wcBitrate();
+    for (const codec of avcCodecCandidates(size.w, size.h)) {
+      const config = { codec, width: size.w, height: size.h, bitrate, framerate: 30, avc: { format: "avc" } };
+      let sup = null;
+      try { sup = await VideoEncoder.isConfigSupported(config); } catch (_) { sup = null; }
+      if (!sup || !sup.supported) continue;
+      if (await testAvcEncode(config)) { video = { codec, config }; break; }
+    }
+    let audio = null;
+    if (video) {
+      const cands = [
+        { codec: "mp4a.40.2", mux: "aac", bitrate: 128000 },
+        { codec: "opus", mux: "opus", bitrate: 128000 },
+      ];
+      for (const cnd of cands) {
+        const config = { codec: cnd.codec, sampleRate: 48000, numberOfChannels: 2, bitrate: cnd.bitrate };
+        let sup = null;
+        try { sup = await AudioEncoder.isConfigSupported(config); } catch (_) { sup = null; }
+        if (!sup || !sup.supported) continue;
+        if (await testAudioEncode(config)) { audio = { ...cnd, config }; break; }
+      }
+    }
+    wcProbe.video = video;
+    wcProbe.audio = audio;
+    return { video, audio };
+  })();
+  try { return await wcProbe.promise; } catch (_) { return { video: null, audio: null }; }
+}
+
+/* 배지 표시용 빠른 지원 확인(실제 인코딩 실측은 [영상 만들기] 때) */
+async function quickWebCodecsBadge() {
+  if (!wcSupported()) return null;
+  const size = canvasSize();
+  const key = `${size.w}x${size.h}:${state.quality}`;
+  if (wcProbe.key === key && wcProbe.promise) {
+    const r = await wcProbe.promise;
+    return r && r.video && r.audio ? { aac: r.audio.mux === "aac" } : null;
+  }
+  try {
+    for (const codec of avcCodecCandidates(size.w, size.h)) {
+      const sup = await VideoEncoder.isConfigSupported({ codec, width: size.w, height: size.h, bitrate: wcBitrate(), framerate: 30, avc: { format: "avc" } });
+      if (sup && sup.supported) {
+        for (const [c, mux] of [["mp4a.40.2", "aac"], ["opus", "opus"]]) {
+          const asup = await AudioEncoder.isConfigSupported({ codec: c, sampleRate: 48000, numberOfChannels: 2, bitrate: 128000 });
+          if (asup && asup.supported) return { aac: mux === "aac" };
+        }
+        break;
+      }
+    }
+  } catch (_) { /* 무시 */ }
+  return null;
+}
+
+function paintFormatBadgeForPath(path) {
+  const badge = $("#fmt-badge");
+  if (!badge) return;
+  if (path && path.kind === "webcodecs") {
+    const aac = !!(path.audio && path.audio.mux === "aac");
+    state.resultExt = "mp4";
+    badge.textContent = aac ? "MP4 · H.264/AAC" : "MP4 · H.264+Opus";
+    badge.className = "fmt-badge mp4";
+    const hint = $("#render-hint");
+    if (hint) hint.textContent = "영상 길이만큼 실제로 재생하며 만듭니다. 20초 영상은 약 20초 걸립니다. 녹화 중에는 화면을 끄거나 다른 앱으로 이동하지 마세요.";
+    return;
+  }
+  paintFormatBadge(state.actualMime || pickMime());
+}
+
+async function refreshFormatBadge() {
+  try { await probeFormat(); } catch (_) { /* 무시 */ }
+  try {
+    const q = await quickWebCodecsBadge();
+    if (q) { paintFormatBadgeForPath({ kind: "webcodecs", audio: { mux: q.aac ? "aac" : "opus" } }); return; }
+  } catch (_) { /* 무시 */ }
+  paintFormatBadge(state.actualMime || pickMime());
+}
+
+/* ---------- WebCodecs 녹화용 PCM 캡처 (AudioWorklet) ---------- */
+let pcmWorkletPromise = null;
+function ensurePcmWorklet(ac) {
+  if (!ac || !ac.audioWorklet) return Promise.resolve(false);
+  if (!pcmWorkletPromise) {
+    let url;
+    try { url = new URL("./pcm-tap-worklet.js?v=24", import.meta.url).href; } catch (_) { return Promise.resolve(false); }
+    pcmWorkletPromise = ac.audioWorklet.addModule(url).then(() => true).catch((e) => {
+      console.warn("PCM worklet 로드 실패", e);
+      pcmWorkletPromise = null;
+      return false;
+    });
+  }
+  return pcmWorkletPromise;
+}
+
+function attachPcmTap(ac, master, startAt, endAt) {
+  try {
+    const node = new AudioWorkletNode(ac, "pcm-tap", {
+      numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit",
+    });
+    const mute = ac.createGain();
+    mute.gain.value = 0;
+    master.connect(node);
+    node.connect(mute);
+    mute.connect(ac.destination);
+    const chunks = [];
+    node.port.onmessage = (e) => { if (e.data && e.data.l) chunks.push(e.data); };
+    node.port.postMessage({ startAt, endAt });
+    return { node, mute, chunks };
+  } catch (e) {
+    console.warn("PCM tap 연결 실패", e);
+    return null;
+  }
+}
+
 async function getBgmBuffer(sampleRate) {
   const style = state.bgm.style;
   if (style === "none") return null;
@@ -1394,10 +1636,125 @@ function bindVideoAudio(s, ac, master) {
   return entry;
 }
 
+/* ---------- WebCodecs H.264 + mp4-muxer 녹화기 ----------
+   매 프레임(최대 30fps) 캔버스를 VideoFrame으로 VideoEncoder(avc1)에 넣고,
+   AudioWorklet으로 캡처한 합성 오디오를 AudioEncoder(AAC 또는 Opus)로 인코딩해
+   mp4-muxer로 하나의 .mp4 파일로 묶습니다. */
+function createWebCodecsRecorder({ ac, canvas, tl, path, bitrate, master, startAt, endAt }) {
+  const W = canvas.width, H = canvas.height;
+  const sampleRate = ac.sampleRate;
+  const target = new ArrayBufferTarget();
+  const muxer = new Muxer({
+    target,
+    video: { codec: "avc", width: W, height: H, frameRate: 30 },
+    audio: { codec: path.audio.mux, numberOfChannels: 2, sampleRate },
+    fastStart: "in-memory",
+    firstTimestampBehavior: "cross-track-offset",
+  });
+  let error = null;
+  const videoEncoder = new VideoEncoder({
+    output: (chunk, meta) => {
+      try { muxer.addVideoChunk(chunk, meta); } catch (e) { error = error || (e && e.message) || "muxer_video"; }
+    },
+    error: (e) => { error = error || (e && e.message) || "video_encoder"; },
+  });
+  videoEncoder.configure({ ...path.video, codec: path.codec, width: W, height: H, bitrate, framerate: 30, avc: { format: "avc" } });
+  const audioEncoder = new AudioEncoder({
+    output: (chunk, meta) => {
+      try { muxer.addAudioChunk(chunk, meta); } catch (e) { error = error || (e && e.message) || "muxer_audio"; }
+    },
+    error: (e) => { error = error || (e && e.message) || "audio_encoder"; },
+  });
+  audioEncoder.configure({ codec: path.audio.codec, sampleRate, numberOfChannels: 2, bitrate: path.audio.bitrate || 128000 });
+
+  const tap = attachPcmTap(ac, master, startAt, endAt);
+  let frameCount = 0;
+  let lastTs = -1;
+  let lastEncAt = -1e9;
+
+  const addFrame = (t) => {
+    if (videoEncoder.state !== "configured") return;
+    const ts = Math.max(0, Math.round(t * 1e6));
+    if (frameCount > 0 && ts <= lastTs) return;
+    if (frameCount > 0 && ts - lastEncAt < 30000) return;            // 최대 약 30fps
+    if (videoEncoder.encodeQueueSize > 8) return;                     // 인코더가 밀리면 프레임을 건너뜀
+    try {
+      const vf = new VideoFrame(canvas, { timestamp: ts, duration: 33333 });
+      videoEncoder.encode(vf, { keyFrame: frameCount === 0 || frameCount % 60 === 0 });
+      vf.close();
+      frameCount++;
+      lastTs = ts;
+      lastEncAt = ts;
+    } catch (e) { error = error || (e && e.message) || "video_frame"; }
+  };
+
+  const finish = async (cancelled) => {
+    try { if (tap) tap.node.port.postMessage({ flush: true }); } catch (_) { /* 무시 */ }
+    if (tap) await new Promise((r) => setTimeout(r, 220));   // worklet의 마지막 음성 조각 도착 대기
+    if (tap) {
+      try { master.disconnect(tap.node); } catch (_) { /* 무시 */ }
+      try { tap.node.disconnect(); } catch (_) { /* 무시 */ }
+      try { tap.mute.disconnect(); } catch (_) { /* 무시 */ }
+    }
+    if (cancelled) {
+      try { videoEncoder.close(); } catch (_) { /* 무시 */ }
+      try { audioEncoder.close(); } catch (_) { /* 무시 */ }
+      return null;
+    }
+    try {
+      // 캡처한 PCM → planar Float32 → AudioData → AAC/Opus 인코딩
+      const want = Math.max(1, Math.round(tl.total * sampleRate));
+      const L = new Float32Array(want), R = new Float32Array(want);
+      let off = 0;
+      if (tap) {
+        for (const c of tap.chunks) {
+          if (off >= want) break;
+          const take = Math.min(c.l.length, want - off);
+          if (take <= 0) continue;
+          L.set(take === c.l.length ? c.l : c.l.subarray(0, take), off);
+          R.set(take === c.r.length ? c.r : c.r.subarray(0, take), off);
+          off += take;
+        }
+      }
+      const CH = 48000;
+      for (let o = 0; o < want; o += CH) {
+        const len = Math.min(CH, want - o);
+        const data = new Float32Array(len * 2);
+        data.set(L.subarray(o, o + len), 0);
+        data.set(R.subarray(o, o + len), len);
+        const ad = new AudioData({ format: "f32-planar", sampleRate, numberOfFrames: len, numberOfChannels: 2, timestamp: Math.round(o * 1e6 / sampleRate), data });
+        audioEncoder.encode(ad);
+        ad.close();
+      }
+      await audioEncoder.flush();
+      await videoEncoder.flush();
+      if (error) throw new Error(String(error));
+      try { if (videoEncoder.state !== "closed") videoEncoder.close(); } catch (_) { /* 무시 */ }
+      try { if (audioEncoder.state !== "closed") audioEncoder.close(); } catch (_) { /* 무시 */ }
+      muxer.finalize();
+      const buf = target.buffer;
+      if (!buf || buf.byteLength < 1024) throw new Error("빈 MP4");
+      return new Blob([buf], { type: "video/mp4" });
+    } catch (e) {
+      try { if (videoEncoder.state !== "closed") videoEncoder.close(); } catch (_) { /* 무시 */ }
+      try { if (audioEncoder.state !== "closed") audioEncoder.close(); } catch (_) { /* 무시 */ }
+      throw e;
+    }
+  };
+
+  return { addFrame, finish, get error() { return error; } };
+}
+
 async function runTimeline({ mode, onProgress }) {
   const ac = await ensureAudio();
   const scenes = state.scenes;
-  const tl = computeTimeline(scenes);
+  const tl = computeTimeline(scenes, qrTlOpts());
+  const renderOpts = { brandTag: state.brandTag, transition: state.transition, qr: state.qrSite || "" };
+
+  // WebCodecs 녹화면 PCM 캡처 worklet 모듈을 먼저 준비합니다(t0 계산 전).
+  if (mode === "record" && state.recordPath && state.recordPath.kind === "webcodecs") {
+    try { await ensurePcmWorklet(ac); } catch (_) { /* 무시 */ }
+  }
 
   // 동영상 장면이 첫 프레임부터 바로 재생되도록 미리 준비합니다.
   const videoScenes = scenes.filter((s) => s.kind === "video" && s.videoEl && s.videoSrc);
@@ -1422,7 +1779,7 @@ async function runTimeline({ mode, onProgress }) {
   const drawNow = (t) => {
     const W = c.width, H = c.height;
     ctx.clearRect(0, 0, W, H);
-    drawFrame(ctx, W, H, scenes, t, tl, { brandTag: state.brandTag, transition: state.transition });
+    drawFrame(ctx, W, H, scenes, t, tl, renderOpts);
   };
   drawNow(LEAD_IN + 0.02);
 
@@ -1485,8 +1842,21 @@ async function runTimeline({ mode, onProgress }) {
   let rec = null;
   const chunks = [];
   let videoTrack = null;
+  let wcRec = null;
 
-  if (mode === "record") {
+  if (mode === "record" && state.recordPath && state.recordPath.kind === "webcodecs" && wcSupported()) {
+    try {
+      wcRec = createWebCodecsRecorder({
+        ac, canvas: c, tl, path: state.recordPath,
+        bitrate: wcBitrate(), master, startAt: t0, endAt: t0 + tl.total + 0.08,
+      });
+    } catch (e) {
+      console.warn("WebCodecs 준비 실패 → MediaRecorder", e);
+      wcRec = null;
+    }
+  }
+
+  if (mode === "record" && !wcRec) {
     const stream = c.captureStream(30);
     videoTrack = stream.getVideoTracks()[0];
     const mixed = new MediaStream();
@@ -1494,7 +1864,7 @@ async function runTimeline({ mode, onProgress }) {
     dest.stream.getAudioTracks().forEach((tr) => mixed.addTrack(tr));
     const mime = pickMime();
     // 모바일은 하드웨어 인코더가 멈추지 않도록 720p·2.5Mbps로 낮춥니다.
-    const videoBitrate = IS_MOBILE ? 2500000 : (state.quality === "1080" ? 8000000 : 4500000);
+    const videoBitrate = wcBitrate();
     const opts = {
       videoBitsPerSecond: videoBitrate,
       audioBitsPerSecond: 128000,
@@ -1547,6 +1917,18 @@ async function runTimeline({ mode, onProgress }) {
       stopped = true;
       cleanup();
       let blob = null;
+      if (wcRec) {
+        try {
+          blob = await wcRec.finish(cancelled);
+          if (!cancelled && blob) {
+            const am = state.recordPath && state.recordPath.audio && state.recordPath.audio.mux === "aac" ? "mp4a.40.2" : "opus";
+            state.resultMime = `video/mp4;codecs=avc1,${am}`;
+          }
+        } catch (e) {
+          recError = "wc: " + ((e && e.message) || e);
+          blob = null;
+        }
+      }
       if (rec) {
         const done = new Promise((res) => {
           rec.onstop = () => res("stop");
@@ -1561,6 +1943,7 @@ async function runTimeline({ mode, onProgress }) {
         if (!cancelled && chunks.length) {
           const type = (rec.mimeType || "").split(";")[0] || "video/mp4";
           blob = new Blob(chunks, { type });
+          state.resultMime = rec.mimeType || state.actualMime || type;
         }
       }
       try { master.disconnect(); } catch (_) {}
@@ -1618,9 +2001,10 @@ async function runTimeline({ mode, onProgress }) {
       }
 
       drawNow(t);
+      if (wcRec) wcRec.addFrame(t);
       if (onProgress) onProgress(Math.max(0, Math.min(1, now / tl.total)), Math.max(0, now), tl.total);
       if (now >= tl.total + 0.05) { finish(false); return; }
-      if (recError) { finish(false); return; }
+      if (recError || (wcRec && wcRec.error)) { finish(false); return; }
       scheduleNext();
     };
     // requestAnimationFrame이 멈추거나 아주 느려지는 모바일 환경에서도 120ms 안에 다음 프레임을 그려
@@ -1792,7 +2176,7 @@ async function previewPlayback() {
 
 async function startRender() {
   if (!state.scenes.length) { toast("먼저 장면을 만들어 주세요"); return; }
-  if (typeof MediaRecorder === "undefined") {
+  if (typeof MediaRecorder === "undefined" && !wcSupported()) {
     toast("이 브라우저는 영상 저장을 지원하지 않습니다. 크롬 최신 버전을 써 주세요.", "err");
     return;
   }
@@ -1804,11 +2188,25 @@ async function startRender() {
   if (activeRun) return;
 
   $("#result-card").hidden = true;
+  state.resultMime = "";
   try {
     setBusyUI(true, "녹화 준비 중…", "record");
-    // 이 기기에서 비디오 프레임이 실제로 저장되는 형식(코덱)을 먼저 실측합니다.
-    // (안드로이드 크롬에서 MP4가 지원된다고 답해도 실제로는 오디오만 저장되는 경우를 webm으로 자동 폴백)
-    try { await probeFormat(); } catch (_) { /* 무시 */ }
+    // 1순위: WebCodecs(H.264) + mp4-muxer → 진짜 MP4 (H.264 + AAC, AAC가 없는 기기는 H.264 + Opus)
+    //   · 실제 3프레임/0.5초 오디오를 인코딩해 보고 되는 기기에서만 사용합니다.
+    let path = { kind: "mediarecorder" };
+    try {
+      const wc = await probeWebCodecs();
+      if (wc && wc.video && wc.audio) {
+        path = { kind: "webcodecs", video: wc.video.config, codec: wc.video.codec, audio: wc.audio };
+      }
+    } catch (e) { console.warn("WebCodecs 확인 실패 → MediaRecorder", e); }
+    if (path.kind !== "webcodecs") {
+      // 2순위: 기존 MediaRecorder — 이 기기에서 비디오 프레임이 실제로 저장되는 형식(코덱)을 먼저 실측합니다.
+      // (안드로이드 크롬에서 MP4가 지원된다고 답해도 실제로는 오디오만 저장되는 경우를 webm으로 자동 폴백)
+      try { await probeFormat(); } catch (_) { /* 무시 */ }
+    }
+    state.recordPath = path;
+    paintFormatBadgeForPath(path);
     setBusyUI(true, "음성 준비 중…", "record");
     const { fail } = await prepareVoices((d, n) => {
       if (!n) return;
@@ -1820,14 +2218,29 @@ async function startRender() {
     if (fail.length) toast(`음성 ${fail.length}개 실패 — 그 장면은 무음으로 만듭니다`, "err");
     updateAll();
 
-    const totalSec = totalDuration(state.scenes);
+    const totalSec = totalDuration(state.scenes, qrTlOpts());
     setBusyUI(true, `영상 만드는 중… ${totalSec.toFixed(0)}초짜리`, "record");
-    const { blob, cancelled, error } = await runTimeline({
+    let result = await runTimeline({
       mode: "record",
       onProgress: (p, t, tot) => {
         paintProgress(p, t, tot);
       },
     });
+    // WebCodecs 경로가 도중에 실패하면 기존 MediaRecorder 로 한 번 더 안전하게 시도합니다.
+    if (!result.cancelled && !result.blob && result.error && path.kind === "webcodecs") {
+      console.warn("WebCodecs 실패 → MediaRecorder 재시도:", result.error);
+      try { await probeFormat(); } catch (_) { /* 무시 */ }
+      state.recordPath = { kind: "mediarecorder" };
+      paintFormatBadgeForPath(state.recordPath);
+      setBusyUI(true, `다른 방식으로 다시 만드는 중… ${totalSec.toFixed(0)}초짜리`, "record");
+      result = await runTimeline({
+        mode: "record",
+        onProgress: (p, t, tot) => {
+          paintProgress(p, t, tot);
+        },
+      });
+    }
+    const { blob, cancelled, error } = result;
     setBusyUI(false, null, "record");
 
     if (cancelled) {
@@ -1856,7 +2269,7 @@ function showResult(blob) {
   const url = URL.createObjectURL(blob);
   state.resultURL = url;
 
-  const info = formatInfo(blob.type);
+  const info = formatInfo(state.resultMime || blob.type);
   const isMp4 = info.isMp4;
   const ext = info.ext;
   const name = (state.brandName || "영상") + "_" + RATIOS[state.ratio].file + "_" + stamp() + "." + ext;
@@ -1883,14 +2296,24 @@ function showResult(blob) {
   simple.done = true;
 
   const mb = blob.size / (1024 * 1024);
-  const codecTxt = isMp4 ? (info.aac ? "H.264 + AAC" : "H.264") : (info.opus ? "VP9/VP8 + Opus" : "WebM");
+  const codecTxt = isMp4
+    ? (info.aac ? "H.264 + AAC" : (info.opus ? "H.264 + Opus" : "H.264"))
+    : (info.opus ? "VP9/VP8 + Opus" : "WebM");
   $("#result-desc").textContent =
     `${isMp4 ? "MP4" : "WebM"} (${codecTxt}) · ${mb.toFixed(1)}MB · ${RATIOS[state.ratio].label} · ${state.quality}p 설정`;
   $("#result-note").textContent = !isMp4
-    ? "WebM 파일입니다. 유튜브에는 바로 올릴 수 있습니다. 틱톡·인스타그램은 MP4를 요구하니, 휴대폰이나 엣지 브라우저에서 다시 만들면 MP4로 저장됩니다."
+    ? "WebM 파일입니다. 유튜브에는 바로 올릴 수 있습니다. 틱톡·인스타그램·카카오톡은 MP4를 요구하니, PC 크롬·엣지나 MP4를 지원하는 휴대폰 브라우저에서 다시 만들어 주세요."
     : (info.aac
-      ? "유튜브·틱톡·인스타그램에 그대로 올릴 수 있는 형식입니다."
-      : "MP4 파일입니다. 유튜브에는 그대로 올릴 수 있습니다. 틱톡·인스타그램은 AAC 오디오를 요구하므로, 그쪽에 올릴 때는 휴대폰이나 엣지 브라우저에서 만드는 편이 안전합니다.");
+      ? "유튜브·틱톡·인스타그램·카카오톡에 그대로 올릴 수 있는 형식입니다."
+      : "MP4(H.264) 파일입니다. 유튜브에는 그대로 올릴 수 있고, 카카오톡·틱톡·인스타그램에서 소리까지 완벽하게 재생되려면 AAC 오디오가 필요합니다. 이 기기는 Opus로 저장됐으니, 엣지나 안드로이드 크롬에서 다시 만들면 H.264+AAC MP4로 저장됩니다.");
+  // WebM으로 저장된 경우: 저장 버튼 아래에 카톡/인스타 전송 주의 안내를 명확히 표시
+  const webmWarnTxt = "⚠️ WebM 파일이라 카톡/인스타 전송이 막힐 수 있어요 (유튜브 전용 · 카톡/인스타용 MP4는 PC 크롬/엣지 사용)";
+  ["#s-webm-warn", "#result-webm-warn"].forEach((sel) => {
+    const el = $(sel);
+    if (!el) return;
+    el.hidden = isMp4;
+    if (!isMp4) el.textContent = webmWarnTxt;
+  });
   $("#result-card").hidden = false;
   $("#result-card").scrollIntoView({ behavior: "smooth", block: "start" });
   const sres = $("#s-result");
@@ -1899,7 +2322,9 @@ function showResult(blob) {
     const srn = $("#s-result-note");
     if (srn) srn.textContent = !isMp4
       ? `완성! ${mb.toFixed(1)}MB · WebM 파일이에요. 유튜브에는 바로 올릴 수 있어요.`
-      : `완성! ${mb.toFixed(1)}MB · ${isMp4 ? "MP4" : "WebM"} 파일이에요. 유튜브·틱톡·인스타그램에 올릴 수 있어요.`;
+      : (info.aac
+        ? `완성! ${mb.toFixed(1)}MB · MP4(H.264+AAC) 파일이에요. 유튜브·틱톡·인스타그램·카카오톡에 올릴 수 있어요.`
+        : `완성! ${mb.toFixed(1)}MB · MP4(H.264) 파일이에요. 유튜브에는 바로 올릴 수 있고, 카톡·틱톡·인스타에서 소리까지 안전하게 쓰려면 AAC가 필요해요(엣지·안드로이드 크롬에서 다시 만들면 AAC로 저장).`);
     updateSimpleUI();
     // 초간단 모드에서는 저장 버튼이 바로 보이게 그 자리로 이동합니다.
     if (document.body.classList.contains("mode-simple")) {
@@ -1930,7 +2355,7 @@ function debounceSave() {
 function saveProject() {
   try {
     const data = {
-      v: 1,
+      v: 2,
       ratio: state.ratio,
       lang: state.lang,
       voice: state.voice,
@@ -1938,6 +2363,7 @@ function saveProject() {
       brandTag: state.brandTag,
       brandName: state.brandName,
       presetId: state.presetId,
+      qrSite: state.qrSite || "",
       bgm: state.bgm,
       transition: state.transition,
       quality: state.quality,
@@ -1948,7 +2374,9 @@ function saveProject() {
         videoName: s.kind === "video" ? (s.videoName || "동영상") : "",
         videoDur: s.kind === "video" ? (s.videoDur || 0) : 0,
         videoStart: s.videoStart || 0, videoLen: s.videoLen || 0,
-        videoVol: s.videoVol || 0, videoFit: s.videoFit || "cover",
+        videoVol: s.videoVol || 0,
+        videoFit: s.videoFit === "cover" ? "cover" : "contain",
+        imageFit: s.imageFit === "cover" ? "cover" : "contain",
       })),
     };
     const json = JSON.stringify(data);
@@ -1976,6 +2404,9 @@ function restoreProject() {
     state.brandTag = d.brandTag || "";
     state.brandName = d.brandName || "";
     state.presetId = d.presetId || null;
+    state.qrSite = QR_SITES[d.qrSite] ? d.qrSite : "";
+    // v1(예전 버전)에 "cover"로 저장된 기본값은 새 기본값인 전체 보기(contain + 블러 배경)로 옮깁니다.
+    const legacyFit = !(Number(d.v) >= 2);
     state.bgm = d.bgm || { style: "upbeat", volume: 0.14 };
     state.transition = ["fade", "slide", "zoom", "cut"].includes(d.transition) ? d.transition : "fade";
     // 모바일에서는 예전에 1080으로 저장된 작업도 720p로 자동 하향합니다.
@@ -1985,7 +2416,9 @@ function restoreProject() {
       narration: s.narration, holdDur: s.holdDur, imageSrc: s.imageSrc,
       videoName: s.videoName || "", videoDur: s.videoDur || 0,
       videoStart: s.videoStart || 0, videoLen: s.videoLen || 0,
-      videoVol: Number(s.videoVol) || 0, videoFit: s.videoFit === "contain" ? "contain" : "cover",
+      videoVol: Number(s.videoVol) || 0,
+      videoFit: legacyFit ? "contain" : (s.videoFit === "cover" ? "cover" : "contain"),
+      imageFit: legacyFit ? "contain" : (s.imageFit === "cover" ? "cover" : "contain"),
     }));
     $("#transition-select").value = state.transition;
     state.scenes.forEach((s) => {
@@ -2018,7 +2451,11 @@ function resetProject() {
   state.rate = "+0%";
   state.bgm = { style: "upbeat", volume: 0.14 };
   state.transition = "fade";
+  state.qrSite = "";
+  state.recordPath = null;
+  state.resultMime = "";
   resetAiUi();
+  syncQrUI();
   $("#rate-select").value = state.rate;
   $("#bgm-select").value = "upbeat";
   $("#bgm-volume").value = 14;
@@ -2112,9 +2549,25 @@ function syncSimpleRatio() {
   $$(".sratio-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.ratio === state.ratio));
 }
 
+/* 다운로드 QR 선택 UI (없음 | 배틀링고 | 영고 | 말문클릭 | 플레이온) */
+function syncQrUI() {
+  $$(".sqr-btn").forEach((b) => b.classList.toggle("is-active", (b.dataset.qr || "") === (state.qrSite || "")));
+  const hint = $("#s-qr-hint");
+  if (hint) {
+    const site = QR_SITES[state.qrSite];
+    if (site) {
+      hint.hidden = false;
+      hint.innerHTML = `📲 <b>${site.name}</b> QR이 본편 우상단 배지 + 마지막 <b>${END_CARD_DUR}초</b> 엔딩 카드에 자동으로 들어가요. (영상 길이 +${END_CARD_DUR}초 · 실제로 스캔되는 QR)`;
+    } else {
+      hint.hidden = true;
+      hint.textContent = "";
+    }
+  }
+}
+
 /* 화면에 보이는 영상 길이는 모두 render.js의 totalDuration 하나만 씁니다(미리보기·요약·2번·3번). */
 function estimateTotal() {
-  return totalDuration(state.scenes);
+  return totalDuration(state.scenes, qrTlOpts());
 }
 
 function filledStatusHtml() {
@@ -2529,6 +2982,19 @@ function initSimple() {
     saveProject();
   }));
 
+  const qrWrap = $("#s-qr");
+  if (qrWrap) {
+    qrWrap.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-qr]");
+      if (!b) return;
+      state.qrSite = QR_SITES[b.dataset.qr] ? b.dataset.qr : "";
+      syncQrUI();
+      updateAll();
+      saveProject();
+    });
+  }
+  syncQrUI();
+
   const make = $("#s-make");
   if (make) make.addEventListener("click", () => simpleMake());
 
@@ -2595,7 +3061,14 @@ window.__studio = {
   get state() { return state; },
   get mobile() { return IS_MOBILE; },
   get android() { return IS_ANDROID; },
-  computeTimeline: () => computeTimeline(state.scenes),
+  computeTimeline: () => computeTimeline(state.scenes, qrTlOpts()),
+  drawOpts: () => ({ brandTag: state.brandTag, transition: state.transition, qr: state.qrSite || "" }),
+  drawFrameAt: (ctx, W, H, t, extra = {}) => {
+    const tl = computeTimeline(state.scenes, qrTlOpts());
+    drawFrame(ctx, W, H, state.scenes, t, tl, { brandTag: state.brandTag, transition: state.transition, qr: state.qrSite || "", ...extra });
+    return tl;
+  },
+  probeWebCodecs, wcSupported,
   canvasSize: () => canvasSize(),
   pickMime,
   mimeCandidates,

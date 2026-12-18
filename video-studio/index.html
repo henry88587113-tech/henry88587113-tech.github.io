@@ -7,7 +7,7 @@
 <meta name="description" content="사진과 한 줄 설명만 넣으면 성우 음성·자막·음악까지 자동으로 붙는 무료 영상 제작 스튜디오. 서버비 0원, 사용 횟수 무제한." />
 <meta name="theme-color" content="#0A0C12" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%236C5CE7'/%3E%3Cpath d='M40 32l26 18-26 18z' fill='white'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="assets/css/style.css?v=23" />
+<link rel="stylesheet" href="assets/css/style.css?v=24" />
 </head>
 <body class="mode-simple">
 <header class="topbar">
@@ -85,6 +85,17 @@
               <span class="sr-d">16:9 · 유튜브·제안서</span>
             </button>
           </div>
+          <div class="sqr" id="s-qr" role="group" aria-label="다운로드 QR 넣기">
+            <div class="sqr-title">📲 다운로드 QR 넣기 <span class="sqr-opt">(선택 · 본편 우상단 배지 + 마지막 엔딩 QR 카드)</span></div>
+            <div class="sqr-chips">
+              <button type="button" class="sqr-btn is-active" data-qr="">없음</button>
+              <button type="button" class="sqr-btn" data-qr="battlelingo">배틀링고</button>
+              <button type="button" class="sqr-btn" data-qr="younggo">영고</button>
+              <button type="button" class="sqr-btn" data-qr="koreanclick">말문클릭</button>
+              <button type="button" class="sqr-btn" data-qr="playon">플레이온</button>
+            </div>
+            <p class="sqr-hint" id="s-qr-hint" hidden></p>
+          </div>
           <button type="button" class="slink" id="s-autofill">✨ 대본만 먼저 보기 (녹화 없이)</button>
         </div>
       </section>
@@ -107,6 +118,7 @@
           <div class="sresult" id="s-result" hidden>
             <video id="s-result-video" controls playsinline preload="metadata"></video>
             <a class="btn primary sbig save" id="s-download" download>💾 내 컴퓨터에 저장하기</a>
+            <p class="webm-warn" id="s-webm-warn" hidden>⚠️ WebM 파일이라 카톡/인스타 전송이 막힐 수 있어요 (유튜브 전용 · 카톡/인스타용 MP4는 PC 크롬/엣지 사용)</p>
             <p class="sstatus" id="s-result-note"></p>
           </div>
         </div>
@@ -288,6 +300,7 @@
           <a class="btn primary" id="btn-download" download>영상 저장</a>
           <button class="btn ghost small" id="btn-again" type="button">다시 만들기</button>
         </div>
+        <p class="webm-warn" id="result-webm-warn" hidden>⚠️ WebM 파일이라 카톡/인스타 전송이 막힐 수 있어요 (유튜브 전용 · 카톡/인스타용 MP4는 PC 크롬/엣지 사용)</p>
         <p class="hint" id="result-note"></p>
       </div>
     </div>
@@ -332,7 +345,7 @@
     <h2>이렇게 쓰면 됩니다 (딱 3단계)</h2>
     <ol class="howto">
       <li><b>1 · 사진이나 동영상 올리기</b> — 큰 점선 박스를 누르고 사진(여러 장 가능)이나 동영상을 고릅니다. 안 올려도 됩니다. 30초가 넘는 긴 동영상은 <b>앞 20초만</b> 자동으로 쓰고, 시작 초·길이는 직접 바꿀 수 있습니다.</li>
-      <li><b>2 · 무슨 영상인가요?</b> — <code>배틀링고 홍보</code>처럼 한 줄만 적고 <b>세로 쇼츠 / 가로 유튜브</b>를 고릅니다. 예시 칩을 눌러도 됩니다. 대본만 먼저 보고 싶으면 <b>✨ 대본만 먼저 보기</b>를 누르세요.</li>
+      <li><b>2 · 무슨 영상인가요?</b> — <code>배틀링고 홍보</code>처럼 한 줄만 적고 <b>세로 쇼츠 / 가로 유튜브</b>를 고릅니다. 예시 칩을 눌러도 됩니다. <b>📲 다운로드 QR 넣기</b>에서 배틀링고·영고·말문클릭·플레이온을 고르면 본편 우상단 배지와 마지막 2.5초 엔딩 카드에 스캔되는 QR 코드가 자동으로 들어갑니다. 대본만 먼저 보고 싶으면 <b>✨ 대본만 먼저 보기</b>를 누르세요.</li>
       <li><b>3 · 영상 만들기</b> — 큰 <b>🎬 바로 영상 만들기</b> 버튼 하나만 누르면 AI 대본·자막·성우 목소리 준비부터 녹화까지 한 번에 끝나고, <b>💾 내 컴퓨터에 저장하기</b> 버튼이 뜹니다.</li>
     </ol>
     <h3>더 고치고 싶을 때</h3>
@@ -343,7 +356,7 @@
       <li>대본을 넣으면 성우 음성 길이에 맞춰 장면 길이가 자동으로 늘어납니다.</li>
       <li>영상은 기기 안에서 만들어집니다. 서버비가 없어 횟수 제한이 없습니다.</li>
       <li>만드는 시간은 영상 길이와 거의 같습니다(20초 영상 ≈ 20초). 만드는 동안 화면을 닫지 마세요.</li>
-      <li>저장한 파일은 유튜브·틱톡·인스타그램에 그대로 올릴 수 있습니다. 브라우저에 따라 MP4 또는 WebM으로 저장됩니다.</li>
+      <li>저장한 파일은 유튜브·틱톡·인스타그램·카카오톡에 그대로 올릴 수 있습니다. 안드로이드 폰에서도 <b>진짜 MP4(H.264)</b>로 저장되도록 지원하며, 기기가 MP4를 지원하지 않을 때만 WebM으로 저장되고 그때는 저장 버튼 아래에 안내가 뜹니다. 올린 사진·영상은 비율이 달라도 잘리지 않도록 <b>전체 보기 + 블러 배경</b>으로 자동 맞춤되고, 0초 첫 프레임도 밝게 시작합니다.</li>
       <li><a href="selftest.html" target="_blank" rel="noopener">기기 점검 페이지</a>에서 목소리·영상 저장 기능을 확인할 수 있습니다.</li>
     </ul>
   </div>
@@ -353,6 +366,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="assets/js/app.js?v=23"></script>
+<script type="module" src="assets/js/app.js?v=24"></script>
 </body>
 </html>

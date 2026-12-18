@@ -602,6 +602,30 @@ body.mode-detail .simple{display:none !important}
 .sratio-btn.is-active .sr-t{color:#fff}
 .sr-d{font-size:11.5px;color:var(--txt-mute);word-break:keep-all;line-height:1.35}
 
+/* 2단계 · 다운로드 QR 선택 */
+.sqr{display:flex;flex-direction:column;gap:8px}
+.sqr-title{font-size:13.5px;font-weight:800;color:var(--txt);letter-spacing:-.1px;line-height:1.35}
+.sqr-opt{font-size:12px;font-weight:600;color:var(--txt-mute);letter-spacing:0}
+.sqr-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sqr-btn{
+  border:1.5px solid var(--line);background:rgba(255,255,255,.03);border-radius:999px;
+  padding:8px 13px;font-size:13px;font-weight:700;color:var(--txt-dim);transition:.15s;white-space:nowrap;
+}
+.sqr-btn:hover{border-color:var(--line-strong);background:rgba(255,255,255,.07);color:#fff}
+.sqr-btn.is-active{
+  border-color:rgba(34,211,238,.9);color:#fff;
+  background:linear-gradient(180deg,rgba(34,211,238,.24),rgba(34,211,238,.07));
+  box-shadow:0 0 0 3px rgba(34,211,238,.13);
+}
+.sqr-hint{font-size:12px;color:#a9ecf7;line-height:1.5;margin:0}
+
+/* WebM 저장 시 카톡/인스타 전송 안내 */
+.webm-warn{
+  margin:8px 0 0;padding:10px 12px;border-radius:12px;
+  background:rgba(255,107,129,.14);border:1px solid rgba(255,107,129,.55);
+  color:#ffd0d6;font-size:12.5px;font-weight:800;line-height:1.5;word-break:keep-all;
+}
+
 /* 3단계 · 큰 만들기 버튼 */
 .sbig{
   width:100%;min-height:58px;font-size:18px;font-weight:900;letter-spacing:-.2px;
@@ -658,6 +682,10 @@ body.mode-detail .simple{display:none !important}
   .sratio{grid-template-columns:1fr 1fr;gap:8px}
   .sratio-btn{padding:11px 12px}
   .sr-t{font-size:14px}
+  .sqr-title{font-size:12.5px}
+  .sqr-opt{font-size:11px;display:block;margin-top:1px}
+  .sqr-chips{gap:5px}
+  .sqr-btn{padding:7px 10px;font-size:12px}
   .sbig{min-height:56px;font-size:16.5px}
   .smedia-thumb{flex-basis:54px;width:54px;height:54px}
   .topbar-actions .chip{padding:6px 10px;font-size:12px}

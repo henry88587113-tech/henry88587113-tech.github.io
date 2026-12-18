@@ -1,5 +1,32 @@
 /* 캔버스 렌더러 · 장면 → 프레임 */
 import { PALETTES, SOLIDS } from "./presets.js";
+import { qrMatrix } from "./qr.js?v=24";
+
+/* ---------------- 사이트 다운로드 QR ---------------- */
+/* 마지막 장면 뒤에 붙는 QR 엔딩 카드 길이(초) */
+export const END_CARD_DUR = 2.5;
+
+export const QR_SITES = {
+  battlelingo: { id: "battlelingo", name: "배틀링고", en: "BattleLingo", url: "https://henry88587113-tech.github.io/battlelingo-app/" },
+  younggo: { id: "younggo", name: "영고", en: "YoungGo", url: "https://henry88587113-tech.github.io/speak-young-go/" },
+  koreanclick: { id: "koreanclick", name: "말문클릭", en: "KoreanClick", url: "https://henry88587113-tech.github.io/korean-click-flow/" },
+  playon: { id: "playon", name: "플레이온", en: "PlayOn", url: "https://henry88587113-tech.github.io/younggo-academy/" },
+};
+
+const qrCache = new Map();
+function getQrInfo(id) {
+  const site = QR_SITES[id];
+  if (!site) return null;
+  let info = qrCache.get(id);
+  if (!info) {
+    try {
+      const m = qrMatrix(site.url, "M");
+      info = { size: m.size, data: m.data, version: m.version, site };
+      qrCache.set(id, info);
+    } catch (_) { return null; }
+  }
+  return info;
+}
 
 export const FONT_STACK = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
 
@@ -61,20 +88,24 @@ export function estimatedSceneDuration(scene) {
   return base;
 }
 
-/* 화면 표시용 단일 영상 길이 계산 함수 (장면 0개면 0). */
-export function totalDuration(scenes) {
+/* 화면 표시용 단일 영상 길이 계산 함수 (장면 0개면 0).
+   opts.endCard=true 면 마지막에 QR 엔딩 카드(2.5초)가 붙습니다. */
+export function totalDuration(scenes, opts = {}) {
   if (!scenes || !scenes.length) return 0;
   let total = LEAD_IN + TAIL;
   for (const s of scenes) total += estimatedSceneDuration(s);
+  if (opts.endCard) total += END_CARD_DUR;
   return total;
 }
 
-export function computeTimeline(scenes) {
+export function computeTimeline(scenes, opts = {}) {
   const durs = scenes.map(sceneDuration);
   const starts = [];
   let acc = LEAD_IN;
   for (let i = 0; i < scenes.length; i++) { starts.push(acc); acc += durs[i]; }
-  return { durs, starts, total: acc + TAIL, leadIn: LEAD_IN };
+  const endDur = opts.endCard ? END_CARD_DUR : 0;
+  const endStart = acc;
+  return { durs, starts, total: acc + endDur + TAIL, leadIn: LEAD_IN, endStart, endDur };
 }
 
 /* ---------------- 글자 도우미 ---------------- */
@@ -280,6 +311,232 @@ function drawVideoBg(ctx, W, H, video, fit) {
   return true;
 }
 
+/* ---------------- 전체 보기(contain) + 블러 배경 ---------------- */
+/* 사진·영상을 자르지 않고 박스 안에 전부 보여 주고, 남는 여백은 같은 사진/영상을
+   화면 가득(cover) 채우도록 축소해 둔 저해상도 캔버스를 확대해서 자연스러운 블러 배경으로 채웁니다. */
+const mediaBlur = new Map();
+const MEDIA_BLUR_MAX = 12;
+
+function getBlurCanvas(key, w, h) {
+  let c = mediaBlur.get(key);
+  if (!c) {
+    c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    if (mediaBlur.size > MEDIA_BLUR_MAX) mediaBlur.delete(mediaBlur.keys().next().value);
+    mediaBlur.set(key, c);
+  } else if (c.width !== w || c.height !== h) {
+    c.width = w; c.height = h;
+    c.__painted = false;
+  }
+  return c;
+}
+
+function paintBlurCover(canvas, src, sw, sh) {
+  const bw = canvas.width, bh = canvas.height;
+  const cx = canvas.getContext("2d");
+  cx.clearRect(0, 0, bw, bh);
+  const sc = Math.max(bw / sw, bh / sh);
+  const dw = sw * sc, dh = sh * sc;
+  cx.imageSmoothingEnabled = true;
+  cx.imageSmoothingQuality = "high";
+  try { cx.filter = "blur(2px)"; } catch (_) { /* filter 미지원 브라우저는 저해상도 확대만으로 블러 효과 */ }
+  cx.drawImage(src, (bw - dw) / 2, (bh - dh) / 2, dw, dh);
+  try { cx.filter = "none"; } catch (_) {}
+}
+
+function drawBlurFill(ctx, W, H, small) {
+  const prev = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = true;
+  try { ctx.imageSmoothingQuality = "high"; } catch (_) {}
+  ctx.drawImage(small, 0, 0, W, H);
+  ctx.imageSmoothingEnabled = prev;
+  // 여백이 너무 밝지 않게 어두운 틴트
+  ctx.fillStyle = "rgba(4,7,14,0.62)";
+  ctx.fillRect(0, 0, W, H);
+}
+
+function containRect(box, sw, sh) {
+  const s = Math.min(box.w / sw, box.h / sh);
+  const dw = sw * s, dh = sh * s;
+  return { x: box.x + (box.w - dw) / 2, y: box.y + (box.h - dh) / 2, w: dw, h: dh };
+}
+
+/* ---------------- QR 코드 그리기 ---------------- */
+function drawQrModules(ctx, qrInfo, x, y, cell, pad, color) {
+  const n = qrInfo.size;
+  const ox = x + pad * cell, oy = y + pad * cell;
+  ctx.fillStyle = color;
+  for (let r = 0; r < n; r++) {
+    const row = r * n;
+    let c = 0;
+    while (c < n) {
+      if (qrInfo.data[row + c]) {
+        let c2 = c;
+        while (c2 < n && qrInfo.data[row + c2]) c2++;
+        // 가로로 이어진 검은 모듈은 한 번에 그리기(빠르고, 모듈 사이 틈도 없음)
+        ctx.fillRect(ox + c * cell, oy + r * cell, (c2 - c) * cell + 0.5, cell + 0.5);
+        c = c2;
+      } else c++;
+    }
+  }
+}
+
+function qrPixelSize(qrInfo, target) {
+  const total = qrInfo.size + 4; // 좌우 2모듈씩 흰 여백(quiet zone)
+  const cell = Math.max(2, Math.floor(target / total));
+  return { cell, px: cell * total };
+}
+
+/* 영상 본편 중 우상단의 작은 반투명 QR 배지 */
+function drawQrBadge(ctx, W, H, qrInfo, base) {
+  const site = qrInfo.site;
+  const margin = base * 0.045;
+  const qpad = base * 0.016;
+  const gap = base * 0.018;
+  const nameSize = Math.round(base * 0.032);
+  const scanSize = Math.round(base * 0.020);
+  const { cell, px: qrPx } = qrPixelSize(qrInfo, base * 0.175);
+
+  ctx.save();
+  ctx.font = font(800, nameSize);
+  const nameW = ctx.measureText(site.name).width;
+  ctx.font = font(600, scanSize);
+  const scanW = ctx.measureText("Scan to Download").width;
+  const textW = Math.max(nameW, scanW);
+  const badgeH = qrPx + qpad * 2;
+  const badgeW = qpad + qrPx + gap + textW + qpad + base * 0.016;
+  const x = W - margin - badgeW;
+  const y = base * 0.050;
+
+  ctx.fillStyle = "rgba(8,11,22,0.74)";
+  roundRect(ctx, x, y, badgeW, badgeH, base * 0.022);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.28)";
+  ctx.lineWidth = Math.max(1.5, base * 0.0022);
+  roundRect(ctx, x, y, badgeW, badgeH, base * 0.022);
+  ctx.stroke();
+
+  // 흰 QR 판
+  const qx = x + qpad, qy = y + qpad;
+  ctx.fillStyle = "#ffffff";
+  roundRect(ctx, qx, qy, qrPx, qrPx, base * 0.012);
+  ctx.fill();
+  ctx.save();
+  roundRect(ctx, qx, qy, qrPx, qrPx, base * 0.012);
+  ctx.clip();
+  drawQrModules(ctx, qrInfo, qx, qy, cell, 2, "#0b0f1a");
+  ctx.restore();
+
+  // 사이트명 + Scan to Download
+  const tx = qx + qrPx + gap;
+  const midY = qy + qrPx / 2;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = font(800, nameSize);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(site.name, tx, midY - scanSize * 0.25);
+  ctx.font = font(700, scanSize);
+  ctx.fillStyle = "#ffd166";
+  ctx.fillText("Scan to Download", tx, midY + scanSize * 1.2);
+  ctx.restore();
+}
+
+/* 마지막 엔딩 카드: 큰 QR + "지금 바로 다운로드하세요! / Scan to Download" */
+function drawEndCard(ctx, W, H, qrInfo, tl, t) {
+  const base = Math.min(W, H);
+  const isVertical = H > W;
+  const site = qrInfo.site;
+  const progress = Math.min(1, Math.max(0, t / Math.max(0.01, tl.total)));
+
+  ctx.save();
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  ctx.globalAlpha = 1;
+
+  // 배경 그라데이션 + 발광
+  const g = ctx.createLinearGradient(0, 0, W * 0.65, H);
+  g.addColorStop(0, "#15143f");
+  g.addColorStop(0.55, "#1d1657");
+  g.addColorStop(1, "#0a0f26");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  const rg1 = ctx.createRadialGradient(W * 0.82, H * 0.16, 0, W * 0.82, H * 0.16, W * 0.8);
+  rg1.addColorStop(0, "rgba(124,92,255,0.55)");
+  rg1.addColorStop(1, "rgba(124,92,255,0)");
+  ctx.fillStyle = rg1;
+  ctx.fillRect(0, 0, W, H);
+  const rg2 = ctx.createRadialGradient(W * 0.14, H * 0.86, 0, W * 0.14, H * 0.86, W * 0.75);
+  rg2.addColorStop(0, "rgba(34,211,238,0.32)");
+  rg2.addColorStop(1, "rgba(34,211,238,0)");
+  ctx.fillStyle = rg2;
+  ctx.fillRect(0, 0, W, H);
+
+  const cx = W / 2;
+  const qrTarget = base * (isVertical ? 0.44 : 0.33);
+  const { cell, px: qrPx } = qrPixelSize(qrInfo, qrTarget);
+  const qcardPad = Math.max(6, Math.round(qrPx * 0.036));
+  const qcardW = qrPx + qcardPad * 2;
+  const nameSize = Math.round(base * (isVertical ? 0.088 : 0.068));
+  const ctaSize = Math.round(base * (isVertical ? 0.052 : 0.044));
+  const enSize = Math.round(base * (isVertical ? 0.034 : 0.030));
+  const urlSize = Math.round(base * 0.019);
+  const gap1 = base * (isVertical ? 0.045 : 0.030);
+  const gap2 = base * (isVertical ? 0.020 : 0.014);
+  const gap3 = base * (isVertical ? 0.014 : 0.010);
+  const urlGap = base * 0.035;
+
+  const contentH = qcardW + gap1 + nameSize + gap2 + ctaSize * 1.15 + gap3 + enSize * 1.1 + urlGap + urlSize * 1.2;
+  const topY = Math.max(base * 0.085, (H - contentH) / 2);
+
+  // 흰 QR 카드 (그림자)
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.55)";
+  ctx.shadowBlur = base * 0.05;
+  ctx.shadowOffsetY = base * 0.018;
+  ctx.fillStyle = "#ffffff";
+  roundRect(ctx, cx - qcardW / 2, topY, qcardW, qcardW, base * 0.04);
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  roundRect(ctx, cx - qcardW / 2, topY, qcardW, qcardW, base * 0.04);
+  ctx.clip();
+  drawQrModules(ctx, qrInfo, cx - qrPx / 2, topY + qcardPad, cell, 2, "#0b0f1a");
+  ctx.restore();
+
+  let y = topY + qcardW + gap1 + nameSize * 0.86;
+  ctx.textAlign = "center";
+  ctx.font = font(900, nameSize);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(site.name, cx, y);
+  y += gap2 + ctaSize * 0.95;
+  ctx.font = font(800, ctaSize);
+  ctx.fillStyle = "#ffd166";
+  ctx.fillText("지금 바로 다운로드하세요!", cx, y);
+  y += gap3 + enSize * 1.0;
+  ctx.font = font(700, enSize);
+  ctx.fillStyle = "rgba(255,255,255,0.88)";
+  ctx.fillText("Scan to Download", cx, y);
+  y += urlGap + urlSize * 1.0;
+  ctx.font = font(500, urlSize);
+  ctx.fillStyle = "rgba(255,255,255,0.58)";
+  const urlTxt = site.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  ctx.fillText(urlTxt, cx, y);
+
+  // 상단 진행 프로그레스 바
+  const barH = Math.max(6, base * 0.008);
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.fillRect(0, 0, W, barH);
+  const bg2 = ctx.createLinearGradient(0, 0, W, 0);
+  bg2.addColorStop(0, "#ffd166");
+  bg2.addColorStop(1, "#ffffff");
+  ctx.fillStyle = bg2;
+  const pw = Math.max(barH, W * progress);
+  roundRect(ctx, 0, 0, pw, barH, barH / 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 function hexA(hex, a) {
   const h = String(hex || "#000000").replace("#", "");
   const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
@@ -324,6 +581,32 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
   ctx.globalAlpha = 1;
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
+
+  const qrInfo = opts.qr ? getQrInfo(opts.qr) : null;
+  const hasEnd = !!(qrInfo && tl.endDur > 0);
+
+  // 마지막 QR 엔딩 카드 (2.5초) — 이전 장면 마지막 프레임에서 부드럽게 이어집니다.
+  if (hasEnd && t >= tl.endStart) {
+    const eT = t - tl.endStart;
+    const blend = Math.min(1, Math.max(0, eT / 0.28));
+    if (blend < 1) {
+      const li = scenes.length - 1;
+      drawScene(ctx, W, H, scenes[li], tl.durs[li], tl.durs[li], tl, { ...opts, _noXf: true }, li, tl.endStart);
+      if (qrInfo) drawQrBadge(ctx, W, H, qrInfo, Math.min(W, H));
+      const w2 = Math.max(2, Math.round(W / 2));
+      const h2 = Math.max(2, Math.round(H / 2));
+      const off = getXfBuffer(w2, h2);
+      drawEndCard(off.ctx, w2, h2, qrInfo, tl, t);
+      ctx.save();
+      ctx.globalAlpha = blend < 0.5 ? 2 * blend * blend : 1 - Math.pow(-2 * blend + 2, 2) / 2;
+      ctx.drawImage(off.c, 0, 0, W, H);
+      ctx.restore();
+    } else {
+      drawEndCard(ctx, W, H, qrInfo, tl, t);
+    }
+    ctx.restore();
+    return;
+  }
 
   // 장면 전환: fade(디졸브) · slide(오른쪽에서 미끄러지기) · zoom(살짝 줌인되며 나타나기) · cut(바로 컷)
   const trans = opts.transition || "fade";
@@ -371,13 +654,17 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
     drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t);
   }
 
-  // 시작·끝 검은 페이드
-  let a = 0;
-  if (t < 0.45) a = 1 - t / 0.45;
-  if (t > tl.total - 0.55) a = Math.max(a, (t - (tl.total - 0.55)) / 0.55);
-  if (a > 0) {
-    ctx.fillStyle = `rgba(0,0,0,${Math.min(1, a)})`;
-    ctx.fillRect(0, 0, W, H);
+  // 본편 장면 위 우상단 QR 배지
+  if (qrInfo) drawQrBadge(ctx, W, H, qrInfo, Math.min(W, H));
+
+  // 끝 검은 페이드 — 시작(0초) 페이드 인은 없앴습니다(0.0초 첫 프레임부터 100% 밝게: 썸네일 밝은 화면).
+  // QR 엔딩 카드가 있으면 마지막 프레임까지 QR이 선명하게 보이도록 끝 페이드도 넣지 않습니다.
+  if (!hasEnd) {
+    const a = t > tl.total - 0.55 ? Math.min(1, (t - (tl.total - 0.55)) / 0.55) : 0;
+    if (a > 0) {
+      ctx.fillStyle = `rgba(0,0,0,${a})`;
+      ctx.fillRect(0, 0, W, H);
+    }
   }
   ctx.restore();
 }
@@ -399,48 +686,9 @@ function drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t) {
   const fgDim = light ? "rgba(20,26,46,0.74)" : "rgba(255,255,255,0.84)";
   const isMedia = scene.kind === "image" || scene.kind === "video";
 
-  // 배경 (미디어 장면은 사진/동영상 프레임, 없으면 카드 배경으로 대체)
-  let drewMedia = false;
-  if (isMedia) {
-    ctx.fillStyle = "#05070d";
-    ctx.fillRect(0, 0, W, H);
-    if (scene.kind === "video") {
-      drewMedia = drawVideoBg(ctx, W, H, scene.videoEl, scene.videoFit);
-    } else {
-      drewMedia = drawImageBg(ctx, W, H, scene.img, localT, dur);
-    }
-    if (!drewMedia) {
-      const bg = getStaticBg(W, H, scene, p, light);
-      const prev = ctx.imageSmoothingEnabled;
-      ctx.imageSmoothingEnabled = false;   // 반 해상도 배경 확대 (훨씬 빠름)
-      ctx.drawImage(bg, 0, 0, W, H);
-      ctx.imageSmoothingEnabled = prev;
-    }
-  } else {
-    const bg = getStaticBg(W, H, scene, p, light);
-    const prev = ctx.imageSmoothingEnabled;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(bg, 0, 0, W, H);
-    ctx.imageSmoothingEnabled = prev;
-  }
+  const fitCover = scene.kind === "video" ? scene.videoFit === "cover" : scene.imageFit === "cover";
 
-  // 사진·동영상 위 스크림
-  if (isMedia && drewMedia) {
-    const sc = ctx.createLinearGradient(0, H * 0.18, 0, H);
-    sc.addColorStop(0, "rgba(0,0,0,0)");
-    sc.addColorStop(0.42, "rgba(0,0,0,0.30)");
-    sc.addColorStop(0.68, "rgba(0,0,0,0.66)");
-    sc.addColorStop(1, "rgba(0,0,0,0.94)");
-    ctx.fillStyle = sc;
-    ctx.fillRect(0, H * 0.18, W, H * 0.82);
-
-    const top = ctx.createLinearGradient(0, 0, 0, H * 0.22);
-    top.addColorStop(0, "rgba(0,0,0,0.45)");
-    top.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = top;
-    ctx.fillRect(0, 0, W, H * 0.22);
-  }
-
+  /* ---------- 1) 글자 배치 먼저 계산 (사진·영상이 제목/자막에 가리지 않도록) ---------- */
   const textFg = isMedia ? "#ffffff" : fg;
   const textDim = isMedia ? "rgba(255,255,255,0.85)" : fgDim;
 
@@ -490,6 +738,93 @@ function drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t) {
     blockTop = centerY - blockH / 2;
   }
   blockTop = Math.max(pad * 1.6, blockTop);
+
+  /* ---------- 2) 배경 · 사진 · 동영상 ---------- */
+  // 전체 보기(contain) 박스: 상단 여백 아래 ~ 제목/자막 블록 위
+  let mediaBox = null;
+  if (isMedia && !fitCover) {
+    const boxTop = Math.round(Math.max(pad * 1.25, base * 0.075));
+    const boxBottom = Math.max(boxTop + base * 0.3, blockTop - base * 0.03);
+    mediaBox = { x: 0, y: boxTop, w: W, h: boxBottom - boxTop };
+  }
+
+  let drewMedia = false;
+  if (isMedia) {
+    ctx.fillStyle = "#05070d";
+    ctx.fillRect(0, 0, W, H);
+    const v = scene.kind === "video" ? scene.videoEl : null;
+    const vReady = !!(v && v.readyState >= 2 && v.videoWidth && v.videoHeight);
+    const sw = scene.kind === "video" ? (vReady ? v.videoWidth : 0) : (scene.img && scene.img.naturalWidth ? scene.img.naturalWidth : 0);
+    const sh = scene.kind === "video" ? (vReady ? v.videoHeight : 0) : (scene.img && scene.img.naturalHeight ? scene.img.naturalHeight : 0);
+    if (sw && sh) {
+      if (fitCover) {
+        // 꽉 채우기 (cover): 화면을 가득 채우고 남는 부분은 잘림
+        drewMedia = scene.kind === "video"
+          ? drawVideoBg(ctx, W, H, v, "cover")
+          : drawImageBg(ctx, W, H, scene.img, localT, dur);
+      } else {
+        // 전체 보기 (contain): 자르지 않고 전부 보여 주고, 남는 여백은 같은 사진/영상을
+        // 크게 확대·블러한 배경 + 어두운 틴트로 채웁니다.
+        const bw = Math.max(8, Math.round(W / 12));
+        const bh = Math.max(8, Math.round(H / 12));
+        const sig = scene.kind === "video" ? (scene.videoSrc || "").length : (scene.imageSrc || "").length;
+        const key = `blur|${scene.id || ""}|${scene.kind}|${bw}x${bh}|${sw}x${sh}|${sig}`;
+        const small = getBlurCanvas(key, bw, bh);
+        const src = scene.kind === "video" ? v : scene.img;
+        if (!small.__painted) {
+          paintBlurCover(small, src, sw, sh);
+          if (scene.kind !== "video") small.__painted = true;
+        }
+        drawBlurFill(ctx, W, H, small);
+        const r = containRect(mediaBox, sw, sh);
+        ctx.drawImage(src, r.x, r.y, r.w, r.h);
+        drewMedia = true;
+      }
+    }
+    if (!drewMedia) {
+      mediaBox = null;
+      const bg = getStaticBg(W, H, scene, p, light);
+      const prev = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;   // 반 해상도 배경 확대 (훨씬 빠름)
+      ctx.drawImage(bg, 0, 0, W, H);
+      ctx.imageSmoothingEnabled = prev;
+    }
+  } else {
+    const bg = getStaticBg(W, H, scene, p, light);
+    const prev = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(bg, 0, 0, W, H);
+    ctx.imageSmoothingEnabled = prev;
+  }
+
+  // 사진·동영상 위 스크림
+  if (isMedia && drewMedia) {
+    if (mediaBox) {
+      // 전체 보기: 사진·영상은 가리지 않고 글자 영역(아래쪽)만 어둡게
+      const scTop = Math.min(H * 0.86, mediaBox.y + mediaBox.h - base * 0.004);
+      const sc = ctx.createLinearGradient(0, scTop, 0, H);
+      sc.addColorStop(0, "rgba(0,0,0,0)");
+      sc.addColorStop(0.4, "rgba(0,0,0,0.45)");
+      sc.addColorStop(1, "rgba(0,0,0,0.82)");
+      ctx.fillStyle = sc;
+      ctx.fillRect(0, scTop, W, H - scTop);
+    } else {
+      // 꽉 채우기(cover): 기존 스크림
+      const sc = ctx.createLinearGradient(0, H * 0.18, 0, H);
+      sc.addColorStop(0, "rgba(0,0,0,0)");
+      sc.addColorStop(0.42, "rgba(0,0,0,0.30)");
+      sc.addColorStop(0.68, "rgba(0,0,0,0.66)");
+      sc.addColorStop(1, "rgba(0,0,0,0.94)");
+      ctx.fillStyle = sc;
+      ctx.fillRect(0, H * 0.18, W, H * 0.82);
+
+      const top = ctx.createLinearGradient(0, 0, 0, H * 0.22);
+      top.addColorStop(0, "rgba(0,0,0,0.45)");
+      top.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = top;
+      ctx.fillRect(0, 0, W, H * 0.22);
+    }
+  }
 
   // 강조 바 (그라데이션 + 둥근 모서리)
   const accentX = align === "center" ? W / 2 - accentW / 2 : pad;
