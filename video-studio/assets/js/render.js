@@ -1,6 +1,6 @@
 /* 캔버스 렌더러 · 장면 → 프레임 */
 import { PALETTES, SOLIDS } from "./presets.js";
-import { qrMatrix } from "./qr.js?v=27";
+import { qrMatrix } from "./qr.js?v=28";
 
 /* ---------------- 사이트 다운로드 QR ---------------- */
 /* 마지막 장면 뒤에 붙는 QR 엔딩 카드 길이(초) */
@@ -26,6 +26,46 @@ function getQrInfo(id) {
     } catch (_) { return null; }
   }
   return info;
+}
+
+/* ---------------- 긴 동영상 자동 하이라이트 분할 ---------------- */
+/* 35초 이상 긴 동영상은 한 장면만 길게 쓰지 않고, 전체 길이에서 균등한 간격으로
+   4~5개 구간(초반·중반·후반)을 뽑아 여러 장면에 나눠 배치합니다. */
+export const HIGHLIGHT_MIN_DUR = 35;
+const HL_MIN_CLIP = 6;      // 구간이 이보다 짧아지면 개수를 줄입니다
+export function highlightSegmentCount(dur, requested) {
+  const total = Number(dur) || 0;
+  if (total < HIGHLIGHT_MIN_DUR) return 1;
+  let n = total >= 55 ? 5 : 4;
+  if (requested != null && Number.isFinite(Number(requested))) {
+    const r = Math.round(Number(requested));
+    if (r >= 4 && r <= 5) n = r;
+  }
+  const maxByDur = Math.max(2, Math.floor(total / HL_MIN_CLIP));
+  return Math.max(2, Math.min(n, maxByDur));
+}
+
+/* dur(초)의 긴 동영상을 n개 하이라이트 구간으로 나눕니다.
+   각 구간은 { index, count, start, len } — start는 원본에서 시작 오프셋(초)이며
+   첫 구간은 0초, 마지막 구간은 끝에서 len만큼 앞, 중간 구간은 균등 간격입니다. */
+export function buildHighlightSegments(dur, requestedCount) {
+  const total = Number(dur) || 0;
+  if (total < HIGHLIGHT_MIN_DUR) return null;
+  const n = highlightSegmentCount(total, requestedCount);
+  const share = total / n;
+  const clipLen = Math.min(share, 12);
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const segs = [];
+  for (let i = 0; i < n; i++) {
+    let start;
+    if (i === 0) start = 0;
+    else if (i === n - 1) start = total - clipLen;
+    else start = ((total - clipLen) * i) / (n - 1);
+    start = Math.max(0, Math.min(total - 1, start));
+    const len = Math.max(1, Math.min(clipLen, total - start));
+    segs.push({ index: i, count: n, start: r3(start), len: r3(len) });
+  }
+  return segs;
 }
 
 export const FONT_STACK = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
@@ -298,16 +338,27 @@ function drawCardBg(ctx, W, H, p, localT, light) {
   ctx.fillRect(0, 0, W, H);
 }
 
-function drawImageBg(ctx, W, H, img, localT, dur) {
+function drawImageBg(ctx, W, H, img) {
   if (!img || !img.naturalWidth) return false;
-  const zoom = 1.04 + 0.06 * (localT / Math.max(0.8, dur));
-  const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight) * zoom;
+  const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
   const dw = img.naturalWidth * scale;
   const dh = img.naturalHeight * scale;
   const dx = (W - dw) / 2;
-  const dy = (H - dh) / 2 - H * 0.01 * (localT / Math.max(0.8, dur));
+  const dy = (H - dh) / 2;
   ctx.drawImage(img, dx, dy, dw, dh);
   return true;
+}
+
+/* 부드러운 줌·팬(Ken Burns) — 캔버스 scale/translate 보간만 써서 가볍습니다.
+   장면마다 방향을 바꿔(줌인·줌아웃·좌우팬·대각팬) 정적인 느낌을 없앱니다. */
+function kenBurnsMotion(idx, sceneProgress) {
+  const p = Math.min(1, Math.max(0, sceneProgress));
+  const e = p * p * (3 - 2 * p);        // ease-in-out
+  const v = ((idx % 4) + 4) % 4;
+  if (v === 0) return { scale: 1.03 + 0.08 * e, tx: -0.012 + 0.024 * e, ty: 0 };
+  if (v === 1) return { scale: 1.11 - 0.08 * e, tx: 0.012 - 0.024 * e, ty: 0 };
+  if (v === 2) return { scale: 1.05 + 0.04 * e, tx: 0, ty: -0.014 + 0.028 * e };
+  return { scale: 1.10 - 0.06 * e, tx: 0.010 - 0.020 * e, ty: 0.008 - 0.016 * e };
 }
 
 function drawVideoBg(ctx, W, H, video, fit) {
@@ -399,7 +450,7 @@ function qrPixelSize(qrInfo, target) {
 }
 
 /* 영상 본편 중 우상단의 작은 반투명 QR 배지 */
-function drawQrBadge(ctx, W, H, qrInfo, base) {
+function drawQrBadge(ctx, W, H, qrInfo, base, topY) {
   const site = qrInfo.site;
   const margin = base * 0.045;
   const qpad = base * 0.016;
@@ -417,7 +468,7 @@ function drawQrBadge(ctx, W, H, qrInfo, base) {
   const badgeH = qrPx + qpad * 2;
   const badgeW = qpad + qrPx + gap + textW + qpad + base * 0.016;
   const x = W - margin - badgeW;
-  const y = base * 0.050;
+  const y = topY != null ? topY : base * 0.050;
 
   ctx.fillStyle = "rgba(8,11,22,0.74)";
   roundRect(ctx, x, y, badgeW, badgeH, base * 0.022);
@@ -570,6 +621,187 @@ function getXfBuffer(w, h) {
   return xfBuf;
 }
 
+/* ---------------- 방송국형 LIVE 배지 · 사이트 주소 배지 · 챕터 태그 ---------------- */
+const BRAND_LIVE_TAGS = {
+  배틀링고: "BATTLELINGO", 말문클릭: "MALMUNCLICK", 코리언클릭: "KOREANCLICK",
+  영고: "SPEAK YOUNG GO", 플레이온: "PLAYON", "영상 스튜디오": "VIDEO STUDIO",
+};
+const BRAND_SITE_IDS = {
+  배틀링고: "battlelingo", 말문클릭: "koreanclick", 코리언클릭: "koreanclick",
+  영고: "younggo", 플레이온: "playon",
+};
+const TAG_SITE_HINTS = [
+  [/BATTLE\s*LINGO/i, "battlelingo"], [/MALMUN|KOREAN\s*CLICK/i, "koreanclick"],
+  [/YOUNG\s*GO/i, "younggo"], [/PLAY\s*ON/i, "playon"],
+];
+const DEFAULT_SITE_URL = "henry88587113-tech.github.io/video-studio/";
+
+export function liveBrandLabel(opts) {
+  const tag = String(opts.brandTag || "").trim().toUpperCase();
+  const bn = String(opts.brandName || "").trim();
+  const known = BRAND_LIVE_TAGS[bn];
+  // AI가 브랜드 태그를 "BATTLE"처럼 짧게 줄여 보내면 브랜드명에 맞는 정식 태그(BATTLELINGO)로 되돌립니다.
+  if (known) {
+    const norm = tag.replace(/\s+/g, "");
+    const knownNorm = known.replace(/\s+/g, "");
+    if (!norm || (knownNorm.startsWith(norm) && norm.length < knownNorm.length)) {
+      return known;
+    }
+    return tag;
+  }
+  if (tag) return tag;
+  if (bn) return bn.toUpperCase();
+  const site = QR_SITES[opts.qr];
+  if (site) return String(site.en || site.id).toUpperCase();
+  return "VIDEO STUDIO";
+}
+
+function siteBadgeLabel(opts) {
+  const site = QR_SITES[opts.qr];
+  if (site) return site.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const bn = String(opts.brandName || "").trim();
+  const id = BRAND_SITE_IDS[bn];
+  if (id && QR_SITES[id]) return QR_SITES[id].url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const tag = String(opts.brandTag || "");
+  for (const [re, key] of TAG_SITE_HINTS) {
+    if (re.test(tag) && QR_SITES[key]) return QR_SITES[key].url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  }
+  return DEFAULT_SITE_URL.replace(/\/$/, "");
+}
+
+/* 렌더 결과물과 미리보기가 같은 레이아웃 숫자를 쓰도록 한 곳으로 모읍니다. */
+function broadcastLayout(base) {
+  const barH = Math.max(6, base * 0.008);
+  const rowY = Math.max(barH + base * 0.020, base * 0.038);
+  const pillH = Math.round(base * 0.052);
+  const chapY = rowY + pillH + base * 0.014;
+  const chapH = Math.round(base * 0.044);
+  const top = chapY + chapH + base * 0.022;     // 본문·미디어가 시작할 수 있는 안전선
+  const qrY = rowY + pillH + base * 0.016;
+  return { barH, rowY, pillH, chapY, chapH, top, qrY };
+}
+
+function isLightHex(hex) {
+  const h = String(hex || "").replace("#", "");
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.padEnd(6, "0").slice(0, 6);
+  const n = parseInt(full, 16) || 0;
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
+}
+
+function drawGlass(ctx, x, y, w, h, r, fill = "rgba(8,11,22,0.66)") {
+  ctx.save();
+  ctx.fillStyle = fill;
+  roundRect(ctx, x, y, w, h, r);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.24)";
+  ctx.lineWidth = Math.max(1, Math.min(w, h) * 0.03);
+  roundRect(ctx, x, y, w, h, r);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* 상단 좌측 ● LIVE | BRAND  +  우측 사이트 주소 배지  +  장면별 챕터 태그(01, 02…) */
+function drawBroadcastChrome(ctx, W, H, base, opts, p, sceneIdx, t) {
+  const L = broadcastLayout(base);
+  const pad = Math.round(base * 0.072);
+  const brand = liveBrandLabel(opts);
+  const siteTxt = siteBadgeLabel(opts);
+  const pillH = L.pillH;
+  const liveFont = Math.round(base * 0.027);
+  const siteFont = Math.round(base * 0.021);
+  const padX = Math.round(base * 0.020);
+  const dotR = Math.max(2.5, base * 0.0095);
+  const innerGap = Math.round(base * 0.011);
+
+  // 1) 좌측 LIVE | BRAND 배지
+  ctx.save();
+  ctx.font = font(900, liveFont);
+  const liveTxtW = ctx.measureText("LIVE").width;
+  ctx.font = font(800, liveFont);
+  const brandW = ctx.measureText(brand).width;
+  const dividerW = Math.max(2, base * 0.0022);
+  const liveW = padX + dotR * 2 + innerGap + liveTxtW + innerGap * 1.4 + dividerW + innerGap * 1.4 + brandW + padX;
+  drawGlass(ctx, pad, L.rowY, liveW, pillH, pillH * 0.30, "rgba(8,11,22,0.72)");
+
+  // 빨간 LIVE 점멸 점 (파형에 맞춰 은은하게 깜빡임)
+  const pulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 5.2));
+  const cy = L.rowY + pillH / 2;
+  const dx = pad + padX + dotR;
+  const rg = ctx.createRadialGradient(dx, cy, 0, dx, cy, dotR * 2.6);
+  rg.addColorStop(0, `rgba(255,45,85,${0.55 * pulse})`);
+  rg.addColorStop(1, "rgba(255,45,85,0)");
+  ctx.fillStyle = rg;
+  ctx.beginPath(); ctx.arc(dx, cy, dotR * 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath();
+  ctx.arc(dx, cy, dotR, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(255,45,85,${0.72 + 0.28 * pulse})`;
+  ctx.fill();
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  let tx = pad + padX + dotR * 2 + innerGap;
+  ctx.font = font(900, liveFont);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText("LIVE", tx, cy + liveFont * 0.04);
+  tx += liveTxtW + innerGap * 1.4;
+  ctx.fillStyle = "rgba(255,255,255,0.34)";
+  ctx.fillRect(tx, cy - pillH * 0.24, dividerW, pillH * 0.48);
+  tx += dividerW + innerGap * 1.4;
+  ctx.font = font(800, liveFont);
+  ctx.fillStyle = p.accent && isLightHex(p.accent) ? p.accent : "#ffd166";
+  ctx.fillText(brand, tx, cy + liveFont * 0.04);
+
+  // 2) 우측 사이트 주소 배지 — LIVE 배지와 겹치면 글자를 줄이거나 줄임표로 자릅니다.
+  let sFont = siteFont;
+  let sTxt = siteTxt;
+  const maxSiteW = W - pad * 2 - liveW - base * 0.018;
+  ctx.font = font(700, sFont);
+  let sW = ctx.measureText(sTxt).width;
+  const minFont = Math.round(siteFont * 0.74);
+  while (sW + padX * 1.5 > maxSiteW && sFont > minFont) {
+    sFont -= 1;
+    ctx.font = font(700, sFont);
+    sW = ctx.measureText(sTxt).width;
+  }
+  while (sW + padX * 1.5 > maxSiteW && sTxt.length > 8) {
+    sTxt = sTxt.slice(0, -2);
+    ctx.font = font(700, sFont);
+    sW = ctx.measureText(sTxt + "…").width;
+  }
+  const showSite = maxSiteW > base * 0.12;
+  if (showSite) {
+    const sitePillH = Math.round(pillH * 0.86);
+    const sitePillY = L.rowY + (pillH - sitePillH) / 2;
+    const sitePillW = sW + padX * 1.5;
+    const sx = W - pad - sitePillW;
+    drawGlass(ctx, sx, sitePillY, sitePillW, sitePillH, sitePillH * 0.32, "rgba(8,11,22,0.60)");
+    ctx.font = font(700, sFont);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    ctx.fillText(sTxt, sx + padX * 0.75, sitePillY + sitePillH / 2 + sFont * 0.04);
+  }
+  ctx.restore();
+
+  // 3) 장면별 챕터 태그 (01, 02, …)
+  ctx.save();
+  const chapFont = Math.round(base * 0.026);
+  const chapTxt = String((sceneIdx || 0) + 1).padStart(2, "0");
+  ctx.font = font(900, chapFont);
+  const cw = ctx.measureText(chapTxt).width;
+  const cpadX = Math.round(base * 0.016);
+  const chipW = cw + cpadX * 2;
+  const accent = p.accent || "#FFD166";
+  drawGlass(ctx, pad, L.chapY, chipW, L.chapH, L.chapH * 0.30, accent);
+  ctx.fillStyle = isLightHex(accent) ? "#10131c" : "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = font(900, chapFont);
+  ctx.fillText(chapTxt, pad + chipW / 2, L.chapY + L.chapH / 2 + chapFont * 0.04);
+  ctx.restore();
+}
+
 /* ---------------- 메인 프레임 ---------------- */
 export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
   if (!scenes.length) {
@@ -595,6 +827,9 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
 
   const qrInfo = opts.qr ? getQrInfo(opts.qr) : null;
   const hasEnd = !!(qrInfo && tl.endDur > 0);
+  const baseForChrome = Math.min(W, H);
+  const bl = opts.liveBadge !== false ? broadcastLayout(baseForChrome) : null;
+  const qrTop = bl ? bl.qrY : undefined;
 
   // 마지막 QR 엔딩 카드 (2.5초) — 이전 장면 마지막 프레임에서 부드럽게 이어집니다.
   if (hasEnd && t >= tl.endStart) {
@@ -603,7 +838,7 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
     if (blend < 1) {
       const li = scenes.length - 1;
       drawScene(ctx, W, H, scenes[li], tl.durs[li], tl.durs[li], tl, { ...opts, _noXf: true }, li, tl.endStart);
-      if (qrInfo) drawQrBadge(ctx, W, H, qrInfo, Math.min(W, H));
+      if (qrInfo) drawQrBadge(ctx, W, H, qrInfo, baseForChrome, qrTop);
       const w2 = Math.max(2, Math.round(W / 2));
       const h2 = Math.max(2, Math.round(H / 2));
       const off = getXfBuffer(w2, h2);
@@ -666,7 +901,7 @@ export function drawFrame(ctx, W, H, scenes, t, tl, opts = {}) {
   }
 
   // 본편 장면 위 우상단 QR 배지
-  if (qrInfo) drawQrBadge(ctx, W, H, qrInfo, Math.min(W, H));
+  if (qrInfo) drawQrBadge(ctx, W, H, qrInfo, baseForChrome, qrTop);
 
   // 끝 검은 페이드 — 시작(0초) 페이드 인은 없앴습니다(0.0초 첫 프레임부터 100% 밝게: 썸네일 밝은 화면).
   // QR 엔딩 카드가 있으면 마지막 프레임까지 QR이 선명하게 보이도록 끝 페이드도 넣지 않습니다.
@@ -685,6 +920,10 @@ function drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t) {
   const pad = Math.round(base * 0.072);
   const isVertical = H > W;
   const align = isVertical ? "center" : "left";
+  const broadcast = opts.liveBadge !== false;
+  const bl = broadcast ? broadcastLayout(base) : null;
+  const motionOn = opts.kenBurns !== false && !opts._noMotion;
+  const kb = kenBurnsMotion(idx, Math.min(1, Math.max(0, localT / Math.max(0.01, dur))));
 
   ctx.clearRect(0, 0, W, H);
   ctx.textBaseline = "alphabetic";
@@ -748,13 +987,13 @@ function drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t) {
     const centerY = H * (isVertical ? 0.46 : 0.48);
     blockTop = centerY - blockH / 2;
   }
-  blockTop = Math.max(pad * 1.6, blockTop);
+  blockTop = Math.max(bl ? bl.top : pad * 1.6, blockTop);
 
   /* ---------- 2) 배경 · 사진 · 동영상 ---------- */
   // 전체 보기(contain) 박스: 상단 여백 아래 ~ 제목/자막 블록 위
   let mediaBox = null;
   if (isMedia && !fitCover) {
-    const boxTop = Math.round(Math.max(pad * 1.25, base * 0.075));
+    const boxTop = Math.round(Math.max(pad * 1.25, bl ? bl.top : base * 0.075));
     const boxBottom = Math.max(boxTop + base * 0.3, blockTop - base * 0.03);
     mediaBox = { x: 0, y: boxTop, w: W, h: boxBottom - boxTop };
   }
@@ -769,13 +1008,20 @@ function drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t) {
     const sh = scene.kind === "video" ? (vReady ? v.videoHeight : 0) : (scene.img && scene.img.naturalHeight ? scene.img.naturalHeight : 0);
     if (sw && sh) {
       if (fitCover) {
-        // 꽉 채우기 (cover): 화면을 가득 채우고 남는 부분은 잘림
+        // 꽉 채우기 (cover): 화면을 가득 채우고 남는 부분은 잘림 + 은은한 줌·팬(Ken Burns)
+        ctx.save();
+        if (motionOn) {
+          ctx.translate(W / 2 + kb.tx * W, H / 2 + kb.ty * H);
+          ctx.scale(kb.scale, kb.scale);
+          ctx.translate(-W / 2, -H / 2);
+        }
         drewMedia = scene.kind === "video"
           ? drawVideoBg(ctx, W, H, v, "cover")
-          : drawImageBg(ctx, W, H, scene.img, localT, dur);
+          : drawImageBg(ctx, W, H, scene.img);
+        ctx.restore();
       } else {
         // 전체 보기 (contain): 자르지 않고 전부 보여 주고, 남는 여백은 같은 사진/영상을
-        // 크게 확대·블러한 배경 + 어두운 틴트로 채웁니다.
+        // 크게 확대·블러한 배경 + 어두운 틴트로 채웁니다. (미디어만 은은하게 줌·팬)
         const bw = Math.max(8, Math.round(W / 12));
         const bh = Math.max(8, Math.round(H / 12));
         const sig = scene.kind === "video" ? (scene.videoSrc || "").length : (scene.imageSrc || "").length;
@@ -788,7 +1034,18 @@ function drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t) {
         }
         drawBlurFill(ctx, W, H, small);
         const r = containRect(mediaBox, sw, sh);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(mediaBox.x, mediaBox.y, mediaBox.w, mediaBox.h);
+        ctx.clip();
+        if (motionOn) {
+          const mcx = W / 2, mcy = mediaBox.y + mediaBox.h / 2;
+          ctx.translate(mcx + kb.tx * W, mcy + kb.ty * H * 0.6);
+          ctx.scale(kb.scale, kb.scale);
+          ctx.translate(-mcx, -mcy);
+        }
         ctx.drawImage(src, r.x, r.y, r.w, r.h);
+        ctx.restore();
         drewMedia = true;
       }
     }
@@ -835,6 +1092,17 @@ function drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t) {
       ctx.fillStyle = top;
       ctx.fillRect(0, 0, W, H * 0.22);
     }
+  }
+
+  // 방송국 스타일: 사진·영상이 아닌 카드 장면(어두운 배경)에도 하단 자막 가독성 스크림
+  if (broadcast && !(isMedia && drewMedia) && !light) {
+    const sTop = H - Math.max(H * 0.26, base * 0.30);
+    const sg = ctx.createLinearGradient(0, sTop, 0, H);
+    sg.addColorStop(0, "rgba(0,0,0,0)");
+    sg.addColorStop(0.55, "rgba(0,0,0,0.30)");
+    sg.addColorStop(1, "rgba(0,0,0,0.66)");
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, sTop, W, H - sTop);
   }
 
   // 강조 바 (그라데이션 + 둥근 모서리)
@@ -915,8 +1183,8 @@ function drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t) {
     ctx.restore();
   }
 
-  // 브랜드 태그
-  if (opts.brandTag) {
+  // 브랜드 태그 (방송국 LIVE 배지를 끈 경우에만 기존 스타일 유지)
+  if (!broadcast && opts.brandTag) {
     const tagSize = Math.round(base * 0.023);
     ctx.save();
     ctx.textAlign = "left";
@@ -938,6 +1206,9 @@ function drawScene(ctx, W, H, scene, localT, dur, tl, opts, idx, t) {
     spacedText(ctx, String(opts.brandTag).toUpperCase(), tx + dotR * 3.2, tagY, tagSize * 0.16);
     ctx.restore();
   }
+
+  // 방송국형 상단 배지: ● LIVE | 브랜드  +  사이트 주소 배지  +  장면 챕터 태그(01, 02…)
+  if (broadcast) drawBroadcastChrome(ctx, W, H, base, opts, p, idx, t);
 
   // 상단 진행 프로그레스 바
   const barH = Math.max(6, base * 0.008);

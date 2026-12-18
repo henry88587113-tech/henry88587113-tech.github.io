@@ -1,10 +1,10 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=27";
-import { buildBgmBuffer } from "./bgm.js?v=27";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=27";
-import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK, QR_SITES, END_CARD_DUR } from "./render.js?v=27";
-import { generateVideoPlan, detectCommandLang, parseCommandDetails } from "./aiplan.js?v=27";
-import { Muxer, ArrayBufferTarget } from "./vendor/mp4-muxer.mjs?v=27";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=28";
+import { buildBgmBuffer } from "./bgm.js?v=28";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=28";
+import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK, QR_SITES, END_CARD_DUR, HIGHLIGHT_MIN_DUR, buildHighlightSegments } from "./render.js?v=28";
+import { generateVideoPlan, detectCommandLang, parseCommandDetails } from "./aiplan.js?v=28";
+import { Muxer, ArrayBufferTarget } from "./vendor/mp4-muxer.mjs?v=28";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -40,6 +40,9 @@ const state = {
   quality: (IS_MOBILE || window.innerWidth < 820 || (navigator.hardwareConcurrency || 8) <= 4) ? "720" : "1080",
   scenes: [],
   qrSite: "",        // "" | battlelingo | younggo | koreanclick | playon — 다운로드 QR
+  autoSplit: true,   // 35초 이상 긴 동영상 → 4~5구간 하이라이트 자동 분할
+  kenBurns: true,    // 사진·동영상 은은한 줌·팬 모션
+  liveBadge: true,   // 방송국형 LIVE 배지 · 사이트 주소 · 챕터 태그 · 하단 자막 스크림
   recordPath: null,  // 녹화 경로: { kind: "webcodecs", ... } | { kind: "mediarecorder" }
   resultMime: "",
   resultURL: null,
@@ -48,6 +51,18 @@ const state = {
 
 let project = 0;           // 장면 고유 id
 function qrTlOpts() { return state.qrSite ? { endCard: true } : {}; }
+/* 렌더·미리보기·썸네일이 모두 같은 스타일 옵션을 쓰도록 한 곳으로 모읍니다. */
+function styleOpts(extra = {}) {
+  return {
+    brandTag: state.brandTag,
+    brandName: state.brandName,
+    transition: state.transition,
+    qr: state.qrSite || "",
+    liveBadge: state.liveBadge !== false,
+    kenBurns: state.kenBurns !== false,
+    ...extra,
+  };
+}
 let audioCtx = null;
 let bgmCache = new Map();
 let activeRun = null;      // {cancel}
@@ -75,6 +90,7 @@ function init() {
   adoptProjectIntoSimple();
   initSimple();
   syncQrUI();
+  syncStyleUI();
   setMode("simple", { silent: true });
 }
 
@@ -216,6 +232,7 @@ function applyPreset(id) {
 }
 
 function makeScene(extra = {}) {
+  const vStart = Math.max(0, Number(extra.videoStart != null ? extra.videoStart : extra.startSec) || 0);
   return {
     id: ++project,
     kind: extra.kind || "card",
@@ -234,8 +251,12 @@ function makeScene(extra = {}) {
     videoH: extra.videoH || 0,
     videoVol: extra.videoVol ?? 0,      // 0 = 무음, 1 = 원래 소리 100%
     videoVolAuto: extra.videoVolAuto ?? false,  // 올릴 때 자동으로 정한 소리인지(대본이 생기면 70%로 낮춤)
-    videoStart: extra.videoStart ?? 0,  // 원본에서 쓰기 시작할 초
+    videoStart: vStart,  // 원본에서 쓰기 시작할 초 (startSec 별칭)
+    startSec: vStart,    // 원본 시작 오프셋 별칭 — 하이라이트 분할 검사용
     videoLen: extra.videoLen ?? 0,      // 쓸 길이(초), 0 = 시작부터 끝까지
+    autoSeg: !!extra.autoSeg,           // 긴 동영상 자동 하이라이트 분할 구간인지
+    segIndex: extra.segIndex ?? 0,      // 분할 구간 번호(0부터)
+    segTotal: extra.segTotal ?? 1,      // 전체 분할 구간 수
     holdFullClip: !!extra.holdFullClip, // true면 나레이션이 있어도 원본 클립 끝까지 재생(기본: 나레이션 길이에 맞춰 컷)
     mediaId: extra.mediaId ?? null,     // 초간단 모드에서 올린 파일 id
     videoFit: extra.videoFit === "cover" ? "cover" : "contain",   // 기본: 전체 보기(contain) + 블러 배경
@@ -322,6 +343,9 @@ function sceneKindLabel(s) {
   if (s.kind === "video") {
     if (!s.videoSrc) return "동영상 장면 · 다시 올리기";
     const { start, len, total } = videoWindow(s);
+    if (s.autoSeg && s.segTotal > 1) {
+      return `동영상 장면 · 하이라이트 ${s.segIndex + 1}/${s.segTotal} · ${fmtClock(total)} 중 ${fmtClock(start)}~${fmtClock(start + len)}`;
+    }
     const trimmed = start > 0.05 || (len > 0 && len < total - 0.3);
     if (!trimmed) return `동영상 장면 · ${fmtClock(total)}`;
     return `동영상 장면 · ${fmtClock(total)} 중 ${fmtClock(start)}~${fmtClock(start + len)}`;
@@ -497,11 +521,12 @@ function drawThumb(canvas, scene) {
   // 전환 페이드를 피하기 위해 중간 시점을 그립니다
   scene.__thumbImg = scene.img;
   const ctxState = scene.kind;
+  const thumbOpts = styleOpts({ _noXf: true, liveBadge: false, qr: "", _noMotion: true });
   if (ctxState === "image" && !scene.img) {
     const tmp = { ...scene, kind: "card" };
-    drawFrame(c, W, H, [tmp], Math.min(1.2, tl.total * 0.4), tl, { _noXf: true });
+    drawFrame(c, W, H, [tmp], Math.min(1.2, tl.total * 0.4), tl, thumbOpts);
   } else {
-    drawFrame(c, W, H, one, Math.min(1.2, tl.total * 0.4), tl, { _noXf: true });
+    drawFrame(c, W, H, one, Math.min(1.2, tl.total * 0.4), tl, thumbOpts);
   }
 }
 
@@ -679,6 +704,8 @@ function bindEvents() {
         holdDur: src.holdDur, imageSrc: src.imageSrc,
         videoSrc: src.videoSrc, videoName: src.videoName, videoDur: src.videoDur,
         videoW: src.videoW, videoH: src.videoH, videoVol: src.videoVol, videoFit: src.videoFit,
+        videoStart: src.videoStart, startSec: src.startSec, videoLen: src.videoLen,
+        holdFullClip: src.holdFullClip, autoSeg: src.autoSeg, segIndex: src.segIndex, segTotal: src.segTotal,
       });
       copy.img = src.img;
       if (copy.kind === "video" && copy.videoSrc) copy.videoEl = attachVideo(copy);
@@ -816,9 +843,8 @@ async function addVideoScene(file, { render = true } = {}) {
   let meta;
   try { meta = await loadVideoMeta(src); } catch (e) { try { URL.revokeObjectURL(src); } catch (_) {} throw e; }
   const dur = Number.isFinite(meta.dur) && meta.dur > 0 ? meta.dur : 0;
-  const s = makeScene({
+  const baseExtra = {
     kind: "video",
-    bg: state.scenes.length % PALETTES.length,
     videoSrc: src,
     videoName: file.name || "동영상",
     videoDur: dur,
@@ -826,20 +852,41 @@ async function addVideoScene(file, { render = true } = {}) {
     // 성우 대본이 없을 때는 원래 소리를 100%로 들려 줍니다(예전처럼 10%로 작아지지 않게).
     videoVol: 1,
     videoVolAuto: true,
-    // 30초가 넘는 긴 동영상은 앞 20초만 씁니다(사용자가 바꿀 수 있음).
-    videoStart: 0,
-    videoLen: dur > 30 ? 20 : 0,
-  });
-  s.videoEl = attachVideo(s);
-  state.scenes.push(s);
+  };
+  // 35초 이상 긴 동영상 → 전체 길이에서 균등한 간격으로 4~5구간을 뽑아 여러 장면으로 자동 분할
+  const segs = state.autoSplit !== false ? buildHighlightSegments(dur) : null;
+  const list = [];
+  if (segs && segs.length > 1) {
+    segs.forEach((sg, k) => {
+      const s = makeScene({
+        ...baseExtra,
+        bg: (state.scenes.length + k) % PALETTES.length,
+        videoStart: sg.start, startSec: sg.start, videoLen: sg.len,
+        autoSeg: true, segIndex: sg.index, segTotal: sg.count,
+      });
+      s.videoEl = attachVideo(s);
+      list.push(s);
+    });
+  } else {
+    const s = makeScene({
+      ...baseExtra,
+      bg: state.scenes.length % PALETTES.length,
+      videoStart: 0, startSec: 0,
+      // 30초가 넘는 긴 동영상은 앞 20초만 씁니다(사용자가 바꿀 수 있음).
+      videoLen: dur > 30 ? 20 : 0,
+    });
+    s.videoEl = attachVideo(s);
+    list.push(s);
+  }
+  state.scenes.push(...list);
   if (render) { renderSceneList(); updateAll(); saveProject(); }
-  return s;
+  return list;
 }
 
 async function addMedia(files) {
   const arr = Array.from(files || []);
   if (!arr.length) return;
-  let nImg = 0, nVid = 0, fail = 0;
+  let nImg = 0, nVid = 0, nVidScenes = 0, fail = 0;
   toast(`사진·동영상을 장면으로 추가하는 중…`);
   for (const file of arr) {
     if (isImageFile(file)) {
@@ -849,7 +896,7 @@ async function addMedia(files) {
         nImg++;
       } catch (_) { fail++; }
     } else if (isVideoFile(file)) {
-      try { await addVideoScene(file, { render: false }); nVid++; }
+      try { const list = await addVideoScene(file, { render: false }); nVid++; nVidScenes += list.length; }
       catch (err) { fail++; console.warn("동영상 추가 실패", err); }
     } else {
       fail++;
@@ -858,7 +905,7 @@ async function addMedia(files) {
   renderSceneList(); updateAll(); saveProject();
   const parts = [];
   if (nImg) parts.push(`사진 ${nImg}장`);
-  if (nVid) parts.push(`동영상 ${nVid}개`);
+  if (nVid) parts.push(`동영상 ${nVid}개${nVidScenes > nVid ? ` (하이라이트 ${nVidScenes}구간)` : ""}`);
   if (parts.length) toast(`${parts.join(" · ")}를 장면으로 추가했습니다`, "ok");
   if (fail) toast(`${fail}개 파일은 열지 못했습니다 (사진 PNG·JPG, 동영상 MP4·WebM)`, "err");
 }
@@ -909,18 +956,44 @@ async function setSceneMedia(i, file) {
     }
     const oldSrc = s.videoSrc;
     detachVideo(s);
+    const dur = Number.isFinite(meta.dur) && meta.dur > 0 ? meta.dur : 0;
+    const segs = state.autoSplit !== false ? buildHighlightSegments(dur) : null;
+    if (segs && segs.length > 1) {
+      // 35초 이상 긴 동영상: 기존 장면을 첫 구간으로 바꾸고 나머지 구간을 바로 뒤에 장면으로 끼워 넣습니다.
+      const list = [];
+      segs.forEach((sg, k) => {
+        const bg = k === 0 ? s.bg : ((typeof s.bg === "number" ? s.bg + k : state.scenes.length + k) % PALETTES.length);
+        const ns = makeScene({
+          kind: "video", bg,
+          title: k === 0 ? s.title : "",
+          subtitle: k === 0 ? s.subtitle : "",
+          narration: k === 0 ? s.narration : "",
+          videoSrc: src, videoName: file.name || "동영상", videoDur: dur, videoW: meta.w, videoH: meta.h,
+          videoVol: 1, videoVolAuto: true, videoFit: "contain",
+          videoStart: sg.start, startSec: sg.start, videoLen: sg.len,
+          autoSeg: true, segIndex: sg.index, segTotal: sg.count,
+        });
+        ns.videoEl = attachVideo(ns);
+        list.push(ns);
+      });
+      state.scenes.splice(i, 1, ...list);
+      revokeIfUnused(oldSrc);
+      renderSceneList(); updateAll(); saveProject();
+      toast(`동영상(${fmtClock(dur)})을 하이라이트 ${segs.length}구간으로 자동 분할했습니다`, "ok");
+      return;
+    }
     s.kind = "video";
     s.imageSrc = null; s.img = null;
     s.videoSrc = src;
     s.videoName = file.name || "동영상";
-    const dur = Number.isFinite(meta.dur) && meta.dur > 0 ? meta.dur : 0;
     s.videoDur = dur;
     s.videoW = meta.w; s.videoH = meta.h;
-    s.videoStart = 0;
+    s.videoStart = 0; s.startSec = 0;
     s.videoLen = dur > 30 ? 20 : 0;
     s.videoVol = 1;
     s.videoVolAuto = true;
     s.videoFit = "contain";
+    s.autoSeg = false; s.segIndex = 0; s.segTotal = 1;
     s.videoEl = attachVideo(s);
     revokeIfUnused(oldSrc);
     renderSceneList(); updateAll(); saveProject();
@@ -957,6 +1030,7 @@ function removeSceneMedia(i) {
   s.imageSrc = null; s.img = null;
   s.videoSrc = null; s.videoName = ""; s.videoDur = 0; s.videoW = 0; s.videoH = 0;
   s.videoVol = 0; s.videoFit = "contain"; s.imageFit = "contain";
+  s.videoStart = 0; s.startSec = 0; s.videoLen = 0; s.autoSeg = false; s.segIndex = 0; s.segTotal = 1;
   revokeIfUnused(oldSrc);
   renderSceneList(); updateAll(); saveProject();
   toast("사진·영상을 지우고 타이틀 카드로 바꿨습니다");
@@ -1201,7 +1275,7 @@ function drawPreview() {
       }
     }
   }
-  drawFrame(ctx, c.width, c.height, state.scenes, t, tl, { brandTag: state.brandTag, transition: state.transition, qr: state.qrSite || "", _noXf: true });
+  drawFrame(ctx, c.width, c.height, state.scenes, t, tl, styleOpts({ _noXf: true }));
   $("#stage-empty").hidden = state.scenes.length > 0;
 }
 
@@ -1623,7 +1697,7 @@ function ensurePcmWorklet(ac) {
   if (!ac || !ac.audioWorklet) return Promise.resolve(false);
   if (!pcmWorkletPromise) {
     let url;
-    try { url = new URL("./pcm-tap-worklet.js?v=27", import.meta.url).href; } catch (_) { return Promise.resolve(false); }
+    try { url = new URL("./pcm-tap-worklet.js?v=28", import.meta.url).href; } catch (_) { return Promise.resolve(false); }
     pcmWorkletPromise = ac.audioWorklet.addModule(url).then(() => true).catch((e) => {
       console.warn("PCM worklet 로드 실패", e);
       pcmWorkletPromise = null;
@@ -1818,7 +1892,7 @@ async function runTimeline({ mode, onProgress }) {
   const ac = await ensureAudio();
   const scenes = state.scenes;
   const tl = computeTimeline(scenes, qrTlOpts());
-  const renderOpts = { brandTag: state.brandTag, transition: state.transition, qr: state.qrSite || "" };
+  const renderOpts = styleOpts();
 
   // WebCodecs 녹화면 PCM 캡처 worklet 모듈을 먼저 준비합니다(t0 계산 전).
   if (mode === "record" && state.recordPath && state.recordPath.kind === "webcodecs") {
@@ -2433,6 +2507,9 @@ function saveProject() {
       brandName: state.brandName,
       presetId: state.presetId,
       qrSite: state.qrSite || "",
+      autoSplit: state.autoSplit !== false,
+      kenBurns: state.kenBurns !== false,
+      liveBadge: state.liveBadge !== false,
       bgm: state.bgm,
       transition: state.transition,
       quality: state.quality,
@@ -2442,7 +2519,10 @@ function saveProject() {
         // 동영상 파일 내용은 용량 때문에 저장하지 않고 이름·길이·설정만 남깁니다.
         videoName: s.kind === "video" ? (s.videoName || "동영상") : "",
         videoDur: s.kind === "video" ? (s.videoDur || 0) : 0,
-        videoStart: s.videoStart || 0, videoLen: s.videoLen || 0,
+        videoStart: s.videoStart || 0,
+        startSec: s.startSec != null ? s.startSec : (s.videoStart || 0),
+        videoLen: s.videoLen || 0,
+        autoSeg: !!s.autoSeg, segIndex: s.segIndex || 0, segTotal: s.segTotal || 1,
         holdFullClip: !!s.holdFullClip,
         videoVol: s.videoVol || 0,
         videoFit: s.videoFit === "cover" ? "cover" : "contain",
@@ -2475,6 +2555,10 @@ function restoreProject() {
     state.brandName = d.brandName || "";
     state.presetId = d.presetId || null;
     state.qrSite = QR_SITES[d.qrSite] ? d.qrSite : "";
+    // 새 스타일 옵션(없던 저장분은 기본 켜짐)
+    state.autoSplit = d.autoSplit !== false;
+    state.kenBurns = d.kenBurns !== false;
+    state.liveBadge = d.liveBadge !== false;
     // v1(예전 버전)에 "cover"로 저장된 기본값은 새 기본값인 전체 보기(contain + 블러 배경)로 옮깁니다.
     const legacyFit = !(Number(d.v) >= 2);
     state.bgm = d.bgm || { style: "upbeat", volume: 0.14 };
@@ -2485,7 +2569,9 @@ function restoreProject() {
       kind: s.kind, bg: s.bg, title: s.title, subtitle: s.subtitle,
       narration: s.narration, holdDur: s.holdDur, imageSrc: s.imageSrc,
       videoName: s.videoName || "", videoDur: s.videoDur || 0,
-      videoStart: s.videoStart || 0, videoLen: s.videoLen || 0,
+      videoStart: s.videoStart != null ? s.videoStart : (s.startSec || 0),
+      videoLen: s.videoLen || 0,
+      autoSeg: !!s.autoSeg, segIndex: s.segIndex || 0, segTotal: s.segTotal || 1,
       holdFullClip: !!s.holdFullClip,
       videoVol: Number(s.videoVol) || 0,
       videoFit: legacyFit ? "contain" : (s.videoFit === "cover" ? "cover" : "contain"),
@@ -2523,10 +2609,14 @@ function resetProject() {
   state.bgm = { style: "upbeat", volume: 0.14 };
   state.transition = "fade";
   state.qrSite = "";
+  state.autoSplit = true;
+  state.kenBurns = true;
+  state.liveBadge = true;
   state.recordPath = null;
   state.resultMime = "";
   resetAiUi();
   syncQrUI();
+  syncStyleUI();
   syncSimpleLang();
   $("#rate-select").value = state.rate;
   $("#bgm-select").value = "upbeat";
@@ -2641,6 +2731,25 @@ function syncQrUI() {
   }
 }
 
+/* 영상 스타일 토글 (긴 영상 하이라이트 자동 분할 · 줌·팬 모션 · LIVE 배지) */
+function syncStyleUI() {
+  $$("[data-style]").forEach((b) => {
+    const k = b.dataset.style;
+    const on = state[k] !== false;
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+
+function setStyleToggle(k, on) {
+  if (!["autoSplit", "kenBurns", "liveBadge"].includes(k)) return;
+  state[k] = !!on;
+  syncStyleUI();
+  if (k === "autoSplit" && simple.media.length) composeFromSimple();
+  updateAll();
+  saveProject();
+}
+
 /* 화면에 보이는 영상 길이는 모두 render.js의 totalDuration 하나만 씁니다(미리보기·요약·2번·3번). */
 function estimateTotal() {
   return totalDuration(state.scenes, qrTlOpts());
@@ -2691,13 +2800,14 @@ function updateSimpleMediaStatus() {
     return;
   }
   const nImg = simple.media.filter((m) => m.kind === "image").length;
+  const autoSplitLong = state.autoSplit !== false && simple.media.some((m) => m.kind === "video" && (m.videoDur || 0) >= HIGHLIGHT_MIN_DUR && m.autoSplit !== false);
   const nVid = simple.media.length - nImg;
-  const trimmed = simple.media.filter((m) => m.kind === "video" && m.len > 0).length;
+  const trimOn = simple.media.filter((m) => m.kind === "video" && !(state.autoSplit !== false && m.autoSplit !== false && (m.videoDur || 0) >= HIGHLIGHT_MIN_DUR) && m.len > 0).length;
   const parts = [];
   if (nImg) parts.push(`사진 ${nImg}장`);
   if (nVid) parts.push(`동영상 ${nVid}개`);
   el.hidden = false;
-  el.innerHTML = `${parts.join(" · ")}를 내 영상으로 씁니다${trimmed ? ` · 긴 동영상 ${trimmed}개는 앞 20초만` : ""}`;
+  el.innerHTML = `${parts.join(" · ")}를 내 영상으로 씁니다${autoSplitLong ? " · 긴 동영상은 하이라이트 4~5구간 자동 분할" : (trimOn ? ` · 긴 동영상 ${trimOn}개는 앞 20초만` : "")}`;
 }
 
 /* ---------- 1단계: 파일 올리기 ---------- */
@@ -2731,7 +2841,8 @@ async function simpleAddMedia(files) {
           id: ++simpleSeq, kind: "video", name: file.name || "동영상",
           videoSrc: src, videoDur: dur, videoW: meta.w, videoH: meta.h,
           start: 0,
-          len: dur > 30 ? 20 : 0,   // 30초가 넘으면 앞 20초만 (기본 켜짐)
+          len: dur > 30 ? 20 : 0,   // 자동 분할을 끄면 30초 초과 영상은 앞 20초만
+          autoSplit: true,          // 35초 이상이면 전체에서 4~5구간 하이라이트로 자동 분할
           volAuto: true,            // 대본이 없으면 100%, 생기면 70%
         });
         added++;
@@ -2748,11 +2859,14 @@ async function simpleAddMedia(files) {
   renderSimpleMedia();
   updateSimpleUI();
   if (added) {
-    const longOne = simple.media.some((m) => m.kind === "video" && m.len > 0);
-    toast(`${added}개를 넣었습니다${longOne ? " · 긴 동영상은 앞 20초만 씁니다" : ""}`, "ok");
-    setSimpleStatus(longOne
-      ? "넣었습니다. 긴 동영상은 <b>앞 20초만</b> 쓰도록 맞춰 뒀어요. 아래에서 시작·길이를 바꿀 수 있습니다. 이제 2번으로 가서 무슨 영상인지 적어 주세요."
-      : "넣었습니다. 이제 2번으로 가서 무슨 영상인지 적어 주세요.");
+    const longSplit = state.autoSplit !== false && simple.media.some((m) => m.kind === "video" && (m.videoDur || 0) >= HIGHLIGHT_MIN_DUR && m.autoSplit !== false);
+    const longTrim = !longSplit && simple.media.some((m) => m.kind === "video" && m.len > 0);
+    toast(`${added}개를 넣었습니다${longSplit ? " · 긴 동영상은 4~5구간 하이라이트로 자동 분할합니다" : (longTrim ? " · 긴 동영상은 앞 20초만 씁니다" : "")}`, "ok");
+    setSimpleStatus(longSplit
+      ? "넣었습니다. 긴 동영상은 전체 길이에서 <b>4~5구간 하이라이트</b>로 자동 분할해 차례로 배치했어요. 이제 2번으로 가서 무슨 영상인지 적어 주세요."
+      : (longTrim
+        ? "넣었습니다. 긴 동영상은 <b>앞 20초만</b> 쓰도록 맞춰 뒀어요. 아래에서 시작·길이를 바꿀 수 있습니다. 이제 2번으로 가서 무슨 영상인지 적어 주세요."
+        : "넣었습니다. 이제 2번으로 가서 무슨 영상인지 적어 주세요."));
   }
   if (fail) toast(`${fail}개 파일은 열지 못했습니다 (사진 PNG·JPG, 동영상 MP4·WebM)`, "err");
 }
@@ -2768,17 +2882,26 @@ function renderSimpleMedia() {
     return;
   }
   wrap.hidden = false;
+  const planCount = simplePlanCount();
   wrap.innerHTML = media.map((m, i) => {
     const isVid = m.kind === "video";
+    const longVid = isVid && (m.videoDur || 0) >= HIGHLIGHT_MIN_DUR;
+    const splitOn = longVid && state.autoSplit !== false && m.autoSplit !== false;
+    const segs = splitOn ? (buildHighlightSegments(m.videoDur, planCount) || []) : [];
     const thumb = isVid
       ? `<video src="${escAttr(m.videoSrc || "")}" muted playsinline preload="metadata"></video>`
       : `<img src="${escAttr(m.imageSrc || "")}" alt="">`;
-    const trim = isVid ? `
+    const trim = isVid ? (splitOn
+      ? `
+        <label class="strim-toggle"><input type="checkbox" data-sm="split" checked><span>✂️ 하이라이트 자동 분할 (${segs.length}구간)</span></label>
+        <div class="strim-nums">${segs.map((sg, k) => `<span>${k + 1}구간 ${fmtClock(sg.start)}~${fmtClock(sg.start + sg.len)}</span>`).join(" · ")}</div>`
+      : `
+        ${longVid ? `<label class="strim-toggle"><input type="checkbox" data-sm="split"><span>✂️ 하이라이트 자동 분할</span></label>` : ""}
         <label class="strim-toggle"><input type="checkbox" data-sm="trim" ${m.len > 0 ? "checked" : ""}><span>앞 20초만 쓰기</span></label>
         <div class="strim-nums">
           <label>시작 <input type="number" data-sm="start" min="0" max="${Math.max(0, Math.floor(m.videoDur || 0))}" step="1" value="${Math.round(m.start || 0)}">초</label>
           <label>길이 <input type="number" data-sm="len" min="1" max="${Math.max(1, Math.ceil(m.videoDur || 20))}" step="1" value="${Math.round(m.len || m.videoDur || 20)}">초</label>
-        </div>` : "";
+        </div>`) : "";
     return `
       <div class="smedia-item" data-mid="${m.id}">
         <div class="smedia-thumb">${thumb}<span class="smeta">${isVid ? "🎬" : "🖼️"} ${i + 1}</span></div>
@@ -2790,6 +2913,12 @@ function renderSimpleMedia() {
       </div>`;
   }).join("");
   updateSimpleMediaStatus();
+}
+
+/* 하이라이트 분할 개수 — AI 대본 장면 수(4~5)에 맞춰 구간 수를 정합니다. */
+function simplePlanCount() {
+  const ps = simple.plan && Array.isArray(simple.plan.scenes) ? simple.plan.scenes.length : 0;
+  return ps >= 4 ? Math.min(5, ps) : null;
 }
 
 function onSimpleMediaClick(e) {
@@ -2821,14 +2950,27 @@ function onSimpleMediaChange(e) {
   if (!m || m.kind !== "video") return;
   const dur = Math.max(0, m.videoDur || 0);
   const kind = e.target.dataset.sm;
+  if (kind === "split") {
+    m.autoSplit = !!e.target.checked;
+    if (m.autoSplit) { m.start = 0; m.len = 0; }
+    else { m.start = 0; m.len = dur > 30 ? 20 : 0; }
+    composeFromSimple();
+    renderSimpleMedia();
+    updateSimpleUI();
+    saveProject();
+    return;
+  }
   if (kind === "trim") {
+    m.autoSplit = false;
     m.len = e.target.checked ? Math.max(1, Math.min(20, Math.round(dur || 20))) : 0;
   } else if (kind === "start") {
+    m.autoSplit = false;
     let st = Math.round(Number(e.target.value) || 0);
     st = Math.max(0, Math.min(st, Math.max(0, Math.floor(dur) - 1)));
     m.start = st;
     if (m.len > 0) m.len = Math.max(1, Math.min(m.len, Math.round(dur - st)));
   } else if (kind === "len") {
+    m.autoSplit = false;
     let len = Math.round(Number(e.target.value) || 0);
     len = Math.max(1, Math.min(len, Math.max(1, Math.round(dur - (m.start || 0)))));
     m.len = len;
@@ -2843,7 +2985,9 @@ function onSimpleMediaChange(e) {
 function applyMediaTrim(m) {
   state.scenes.forEach((s, i) => {
     if (s.mediaId !== m.id) return;
+    if (s.autoSeg) return;
     s.videoStart = Math.max(0, Number(m.start) || 0);
+    s.startSec = s.videoStart;
     s.videoLen = Math.max(0, Number(m.len) || 0);
     updateSceneCard(i);
   });
@@ -2855,10 +2999,32 @@ function applyMediaTrim(m) {
 /* ---------- 장면 새로 구성 ---------- */
 /* 내 파일을 중심으로 장면을 다시 만듭니다. (프리셋 뒤에 붙이지 않음)
    이미 쓴 대본은 같은 자리에서 유지하고, 자동 채우기를 눌렀을 때만(freshText) 새 대본으로 바꿉니다. */
+/* 내 파일을 장면 목록으로 펼칩니다. 35초 이상 긴 동영상은 전체 길이에서 균등한 간격으로
+   4~5개 하이라이트 구간(서로 다른 startSec)으로 나눠 여러 장면에 배치합니다. */
+function expandSimpleMedia() {
+  const requested = simplePlanCount();
+  const clips = [];
+  for (const md of simple.media) {
+    const dur = Number(md.videoDur) || 0;
+    const canSplit = md.kind === "video" && state.autoSplit !== false && md.autoSplit !== false && dur >= HIGHLIGHT_MIN_DUR;
+    if (canSplit) {
+      const segs = buildHighlightSegments(dur, requested) || [];
+      if (segs.length > 1) {
+        for (const sg of segs) {
+          clips.push({ ...md, segIndex: sg.index, segTotal: sg.count, start: sg.start, len: sg.len, autoSeg: true });
+        }
+        continue;
+      }
+    }
+    clips.push({ ...md, segIndex: 0, segTotal: 1, autoSeg: false });
+  }
+  return clips;
+}
+
 function composeFromSimple({ freshText = false } = {}) {
   const plan = simple.plan;
   const planScenes = (plan && plan.scenes) || [];
-  const media = simple.media;
+  const media = expandSimpleMedia();
   if (!media.length && !planScenes.length) return;
   const n = Math.max(media.length, planScenes.length);
   const prev = state.scenes.slice();
@@ -2869,10 +3035,11 @@ function composeFromSimple({ freshText = false } = {}) {
     const md = media[i];
     const ps = planScenes[i];
     const old = prev[i];
+    const oldMatch = !!(old && md && old.mediaId === md.id && (old.segIndex || 0) === (md.segIndex || 0) && (old.segTotal || 1) === (md.segTotal || 1));
     const text = (k) => {
       if (freshText) return ps ? (ps[k] || "") : "";
       // 이미 초간단 모드에서 내 파일과 함께 쓰던 장면이면 그 글을 그대로 살립니다.
-      if (old && md && old.mediaId === md.id && old[k]) return old[k];
+      if (oldMatch && old[k]) return old[k];
       if (ps && ps[k]) return ps[k];
       // 프리셋·다른 작업에서 온 글은 내 파일에 붙이지 않습니다.
       return "";
@@ -2894,11 +3061,18 @@ function composeFromSimple({ freshText = false } = {}) {
         videoW: md.videoW || 0,
         videoH: md.videoH || 0,
         mediaId: md.id,
+        autoSeg: !!md.autoSeg, segIndex: md.segIndex || 0, segTotal: md.segTotal || 1,
       });
       s.img = md.img || null;
       if (md.kind === "video") {
         s.videoStart = Math.max(0, Number(md.start) || 0);
+        s.startSec = s.videoStart;
         s.videoLen = Math.max(0, Number(md.len) || 0);
+        // 하이라이트 구간: 대본·목소리 길이가 구간보다 길면 모자라지 않게 구간 길이를 늘립니다.
+        if (md.autoSeg && hasNarr) {
+          const need = estimatedSceneDuration(s) + 0.6;
+          if (need > s.videoLen) s.videoLen = Math.min(Math.max(0, (Number(md.videoDur) || 0) - s.videoStart), Math.round(need * 100) / 100);
+        }
         s.videoVolAuto = !!md.volAuto;
         s.videoVol = md.volAuto ? (hasNarr ? 0.7 : 1) : (md.vol != null ? md.vol : 1);
         if (md.videoSrc) s.videoEl = attachVideo(s);
@@ -3111,6 +3285,13 @@ function initSimple() {
   const detail = $("#btn-detail");
   if (detail) detail.addEventListener("click", () => setMode(document.body.classList.contains("mode-simple") ? "detail" : "simple"));
 
+  // 영상 스타일 토글 버튼 (초간단 2번 · 세부 편집 3번 양쪽 모두)
+  $$("[data-style]").forEach((b) => b.addEventListener("click", () => {
+    if (simple.busy || activeRun) return;
+    setStyleToggle(b.dataset.style, state[b.dataset.style] === false);
+  }));
+  syncStyleUI();
+
   syncSimpleRatio();
   renderSimpleMedia();
   updateSimpleUI();
@@ -3296,10 +3477,11 @@ window.__studio = {
   get installable() { return !!deferredInstallPrompt; },
   isStandalone: () => isStandaloneApp(),
   computeTimeline: () => computeTimeline(state.scenes, qrTlOpts()),
-  drawOpts: () => ({ brandTag: state.brandTag, transition: state.transition, qr: state.qrSite || "" }),
+  drawOpts: () => styleOpts(),
+  highlightSegments: (dur, n) => buildHighlightSegments(dur, n),
   drawFrameAt: (ctx, W, H, t, extra = {}) => {
     const tl = computeTimeline(state.scenes, qrTlOpts());
-    drawFrame(ctx, W, H, state.scenes, t, tl, { brandTag: state.brandTag, transition: state.transition, qr: state.qrSite || "", ...extra });
+    drawFrame(ctx, W, H, state.scenes, t, tl, styleOpts(extra));
     return tl;
   },
   probeWebCodecs, wcSupported,

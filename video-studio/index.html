@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="assets/icons/icon-180.png" />
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%236C5CE7'/%3E%3Cpath d='M40 32l26 18-26 18z' fill='white'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="assets/css/style.css?v=27" />
+<link rel="stylesheet" href="assets/css/style.css?v=28" />
 </head>
 <body class="mode-simple">
 <header class="topbar">
@@ -60,7 +60,7 @@
             <input type="file" id="s-file" accept="image/*,video/mp4,video/webm" multiple hidden>
             <span class="dz-icon" aria-hidden="true">📁</span>
             <span class="dz-main">사진이나 동영상 올리기</span>
-            <span class="dz-sub">여기를 누르면 파일을 고를 수 있어요<br>긴 동영상은 앞 20초만 자동으로 씁니다</span>
+            <span class="dz-sub">여기를 누르면 파일을 고를 수 있어요<br>긴 동영상은 4~5구간 하이라이트로 자동 분할합니다</span>
           </label>
           <div class="smedia" id="s-media" hidden></div>
           <p class="sstatus" id="s-media-status" hidden></p>
@@ -114,6 +114,14 @@
               <button type="button" class="sqr-btn" data-qr="playon">플레이온</button>
             </div>
             <p class="sqr-hint" id="s-qr-hint" hidden></p>
+          </div>
+          <div class="sqr" id="s-style" role="group" aria-label="영상 스타일">
+            <div class="sqr-title">🎬 영상 스타일 <span class="sqr-opt">(기본 켜짐 · 필요하면 끌 수 있어요)</span></div>
+            <div class="sqr-chips">
+              <button type="button" class="sqr-btn style-btn is-active" data-style="autoSplit" aria-pressed="true">✂️ 하이라이트 자동 분할</button>
+              <button type="button" class="sqr-btn style-btn is-active" data-style="kenBurns" aria-pressed="true">🎥 줌·팬 모션</button>
+              <button type="button" class="sqr-btn style-btn is-active" data-style="liveBadge" aria-pressed="true">📺 LIVE 배지·챕터</button>
+            </div>
           </div>
           <button type="button" class="slink" id="s-autofill">✨ 대본만 먼저 보기 (녹화 없이)</button>
         </div>
@@ -291,6 +299,15 @@
           </label>
           <p class="hint" style="margin-top:0">장면이 바뀔 때의 전환 효과입니다. 영상 움직임이 더 살아납니다.</p>
         </div>
+        <div class="quality-row" id="d-style" role="group" aria-label="영상 스타일">
+          <span class="label">스타일</span>
+          <div class="segmented">
+            <button type="button" class="style-btn is-active" data-style="autoSplit" aria-pressed="true">✂️ 하이라이트 분할</button>
+            <button type="button" class="style-btn is-active" data-style="kenBurns" aria-pressed="true">🎥 줌·팬</button>
+            <button type="button" class="style-btn is-active" data-style="liveBadge" aria-pressed="true">📺 LIVE 배지</button>
+          </div>
+          <p class="hint" style="margin-top:0">긴 동영상 자동 분할 · 부드러운 줌·팬 모션 · 방송국형 LIVE 배지·챕터 태그·자막 스크림</p>
+        </div>
 
         <div class="render-actions">
           <button class="btn ghost" id="btn-preview" type="button">미리보기 재생</button>
@@ -363,7 +380,7 @@
     <button class="modal-close" id="btn-help-close" type="button" aria-label="닫기">✕</button>
     <h2>이렇게 쓰면 됩니다 (딱 3단계)</h2>
     <ol class="howto">
-      <li><b>1 · 사진이나 동영상 올리기</b> — 큰 점선 박스를 누르고 사진(여러 장 가능)이나 동영상을 고릅니다. 안 올려도 됩니다. 30초가 넘는 긴 동영상은 <b>앞 20초만</b> 자동으로 쓰고, 시작 초·길이는 직접 바꿀 수 있습니다.</li>
+      <li><b>1 · 사진이나 동영상 올리기</b> — 큰 점선 박스를 누르고 사진(여러 장 가능)이나 동영상을 고릅니다. 안 올려도 됩니다. 35초가 넘는 긴 동영상은 전체 길이에서 <b>4~5구간 하이라이트</b>로 자동 분할해 초반·중반·후반이 이어지는 영상으로 만들고, 파일 아래 체크박스로 끄거나 시작 초·길이를 직접 바꿀 수 있습니다.</li>
       <li><b>2 · 무슨 영상인가요?</b> — <code>배틀링고 홍보</code>처럼 적고 <b>세로 쇼츠 / 가로 유튜브</b>를 고릅니다. <b>여러 줄로 구체적으로</b> 적어도 그대로 반영됩니다(예: <code>배틀링고 3:3 대결 소개하고, 12월 19일 대회 참가 방법 설명, 마지막엔 다운로드하라고 해줘. 4장면으로 활기차게</code>). <b>🌐 나레이션 언어</b> 칩(한국어·영어·일본어·베트남어·인니어·스페인어)으로 목소리 언어를 바로 바꿀 수 있고, 명령어에 <code>한국어로</code>처럼 쓰면 자동으로 그 언어로 바뀝니다. 예시 칩을 눌러도 됩니다. <b>📲 다운로드 QR 넣기</b>에서 배틀링고·영고·말문클릭·플레이온을 고르면 본편 우상단 배지와 마지막 2.5초 엔딩 카드에 스캔되는 QR 코드가 자동으로 들어갑니다. 대본만 먼저 보고 싶으면 <b>✨ 대본만 먼저 보기</b>를 누르세요.</li>
       <li><b>3 · 영상 만들기</b> — 큰 <b>🎬 바로 영상 만들기</b> 버튼 하나만 누르면 AI 대본·자막·성우 목소리 준비부터 녹화까지 한 번에 끝나고, <b>💾 내 컴퓨터에 저장하기</b> 버튼이 뜹니다.</li>
     </ol>
@@ -371,6 +388,7 @@
     <p class="howto-p">위쪽 <b>⚙️ 세부 편집</b>을 누르면 예전 1·2·3단계 편집 화면이 열립니다. 장면 순서, 장면마다 다른 대본, 원본 소리, 영상 맞춤, 전환 효과, 화질, 언어·성우까지 모두 고칠 수 있습니다. 다시 <b>✨ 초간단 모드</b>를 누르면 쉬운 화면으로 돌아옵니다.</p>
     <h3>알아 두면 좋아요</h3>
     <ul class="howto">
+      <li>올린 사진과 영상에는 <b>은은한 줌·팬 모션</b>이 자동으로 움직이고, 상단에는 <b>● LIVE | 브랜드</b> 배지·사이트 주소·장면 챕터 태그(01, 02…), 하단에는 자막 가독성 스크림이 들어갑니다. 2번의 <b>🎬 영상 스타일</b>에서 끄거나 켤 수 있습니다.</li>
       <li>동영상을 올리면 원본 소리는 <b>목소리가 없으면 100%, 성우 대본이 있으면 70%</b>로 들어가고, 세부 편집에서 장면마다 조절할 수 있습니다.</li>
       <li>대본을 넣으면 성우 음성 길이에 맞춰 장면 길이가 자동으로 늘어납니다.</li>
       <li>영상은 기기 안에서 만들어집니다. 서버비가 없어 횟수 제한이 없습니다.</li>
@@ -396,6 +414,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="assets/js/app.js?v=27"></script>
+<script type="module" src="assets/js/app.js?v=28"></script>
 </body>
 </html>
