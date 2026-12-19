@@ -6,8 +6,8 @@
  * · 모바일: 좌하단 조이스틱 · 화면 드래그 시점 · 우하단 Open Door / Jump 버튼
  */
 import * as THREE from 'three';
-import { COLS, ROWS, CELL, WALL_H, MAP, DOORS, START, EXIT, QUESTIONS, I18N, CASTER, POSTERS } from './data.js?v=4';
-import { Sfx, ensureAudio } from './audio.js?v=4';
+import { COLS, ROWS, CELL, WALL_H, MAP, DOORS, START, EXIT, QUESTIONS, I18N, CASTER, POSTERS } from './data.js?v=5';
+import { Sfx, ensureAudio } from './audio.js?v=5';
 
 /* ────────────────────────── helpers ────────────────────────── */
 const $ = (id) => document.getElementById(id);
