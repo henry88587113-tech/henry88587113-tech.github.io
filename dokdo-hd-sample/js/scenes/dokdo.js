@@ -107,8 +107,8 @@ function createOcean({ islands, sunDir, fogColor, fogDensity, skyHorizon, skyTop
         vec3 L = normalize(uSunDir);
         vec3 H = normalize(L + V);
         float nh = max(dot(N, H), 0.0);
-        float glintFade = smoothstep(4.0, 30.0, camDist0);   // no big hotspot right under the camera
-        col += uSunColor * (pow(nh, 700.0) * 2.2 * mix(0.35, 1.0, detailK) * glintFade + pow(nh, 58.0) * 0.09 + pow(nh, 8.0) * 0.012);
+        float nearK = smoothstep(9.0, 26.0, camDist0);   // no big specular blob right under the camera
+        col += uSunColor * (pow(nh, 700.0) * 2.2 * mix(0.35, 1.0, detailK) * nearK + pow(nh, 58.0) * 0.09 * nearK + pow(nh, 8.0) * 0.012);
 
         // rolling sparkle glints (small star points near the camera only)
         vec2 sp2 = p * 3.6 + vec2(tt * 0.6, -tt * 0.45);
