@@ -11,6 +11,29 @@ import { Sfx, ensureAudio } from './audio.js';
 
 /* ────────────────────────── helpers ────────────────────────── */
 const $ = (id) => document.getElementById(id);
+// 브라우저 자동번역 차단: 만들거나 글자를 쓰는 모든 요소에 translate="no" class="notranslate"
+const noTranslate = (node) => {
+  if (node && node.setAttribute) {
+    node.setAttribute('translate', 'no');
+    if (node.classList) node.classList.add('notranslate');
+  }
+  return node;
+};
+const mk = (tag) => noTranslate(document.createElement(tag));
+const sealNoTranslate = (root) => {
+  if (!root || root.nodeType !== 1) return;
+  noTranslate(root);
+  if (root.querySelectorAll) root.querySelectorAll('*').forEach(noTranslate);
+};
+new MutationObserver((muts) => {
+  for (const m of muts) {
+    if (m.type === 'childList') {
+      for (const n of m.addedNodes) if (n.nodeType === 1) sealNoTranslate(n);
+    } else if (m.type === 'attributes' && m.target.nodeType === 1 && !m.target.classList.contains('notranslate')) {
+      noTranslate(m.target);
+    }
+  }
+}).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -123,7 +146,7 @@ const canvas = $('game');
 // 소프트웨어(헤드리스·저사양) 렌더러 감지 → 안티얼리어스/해상도 자동 조절로 60fps 유지
 function detectSoftwareGL() {
   try {
-    const c = document.createElement('canvas');
+    const c = mk('canvas');
     const gl = c.getContext('webgl2') || c.getContext('webgl');
     if (!gl) return false;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
@@ -138,7 +161,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_SOFT_GL, powerPreference: 'high-performance', alpha: false });
 } catch (e) {
-  const st = document.createElement('div');
+  const st = mk('div');
   st.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;background:#16224a;color:#fff;font:700 18px sans-serif;text-align:center;padding:24px;z-index:999';
   st.textContent = '이 브라우저에서는 3D(WebGL)를 사용할 수 없어요. 최신 Chrome/Edge/Safari에서 열어 주세요.';
   document.body.appendChild(st);
@@ -156,7 +179,7 @@ const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 260);
 
 /* ────────────────────────── 캔버스 텍스처 ────────────────────────── */
 function canvas2d(w, h) {
-  const c = document.createElement('canvas');
+  const c = mk('canvas');
   c.width = w; c.height = h;
   return [c, c.getContext('2d')];
 }
@@ -729,7 +752,7 @@ const el = {
   btnOpen: $('btnOpen'), btnJump: $('btnJump'),
 };
 for (let i = 0; i < 10; i++) {
-  const d = document.createElement('i');
+  const d = mk('i');
   if (i === 9) d.className = 'boss';
   el.progressDots.appendChild(d);
 }
@@ -742,6 +765,7 @@ function applyLang() {
   document.querySelectorAll('[data-i18n]').forEach((node) => {
     const k = node.dataset.i18n;
     if (L[k] != null) node.textContent = L[k];
+    noTranslate(node);
   });
   document.querySelectorAll('#langToggle button').forEach((b) => b.classList.toggle('active', b.dataset.lang === state.lang));
   lastPromptKey = '';
@@ -876,11 +900,11 @@ function onCorrect() {
   const L = I18N[state.lang];
   el.quizFeedback.className = 'correct';
   el.quizFeedback.innerHTML = '';
-  const line = document.createElement('span');
+  const line = mk('span');
   line.textContent = L.correct;
   el.quizFeedback.appendChild(line);
   if (quiz.v && quiz.v.explain) {
-    const ex = document.createElement('span');
+    const ex = mk('span');
     ex.className = 'explain';
     ex.textContent = quiz.v.explain;
     el.quizFeedback.appendChild(ex);
@@ -918,11 +942,11 @@ function renderQuiz() {
   el.quizTypeBadge.textContent = L['type' + q.type.charAt(0).toUpperCase() + q.type.slice(1)];
 
   el.quizPrompt.innerHTML = '';
-  const p = document.createElement('div');
+  const p = mk('div');
   p.textContent = v.prompt;
   el.quizPrompt.appendChild(p);
   if (q.type === 'order' && v.sub) {
-    const s = document.createElement('div');
+    const s = mk('div');
     s.className = 'quizSub';
     s.textContent = v.sub;
     el.quizPrompt.appendChild(s);
@@ -939,16 +963,16 @@ function renderQuiz() {
 }
 
 function buildChoiceQuiz(options, isCorrectFn, isPicture) {
-  const wrap = document.createElement('div');
+  const wrap = mk('div');
   wrap.className = 'choices' + (isPicture ? ' picture-grid' : '');
   options.forEach((opt, i) => {
-    const b = document.createElement('button');
+    const b = mk('button');
     b.type = 'button';
     b.className = 'choiceBtn';
     b.dataset.idx = String(i);
     if (isPicture) {
       b.innerHTML = '';
-      const sp = document.createElement('span');
+      const sp = mk('span');
       sp.textContent = opt.emoji;
       sp.setAttribute('role', 'img');
       sp.setAttribute('aria-label', opt.label || '');
@@ -976,12 +1000,12 @@ function buildChoiceQuiz(options, isCorrectFn, isPicture) {
 function buildOrderQuiz(v) {
   const L = I18N[state.lang];
   const tokens = v.tokens;
-  const row = document.createElement('div');
+  const row = mk('div');
   row.className = 'orderRow';
-  const label = document.createElement('span');
+  const label = mk('span');
   label.className = 'orderLabel';
   label.textContent = L.orderBuiltLabel;
-  const reset = document.createElement('button');
+  const reset = mk('button');
   reset.type = 'button';
   reset.className = 'orderReset';
   reset.textContent = L.orderReset;
@@ -994,17 +1018,17 @@ function buildOrderQuiz(v) {
   row.append(label, reset);
   el.quizBody.appendChild(row);
 
-  const built = document.createElement('div');
+  const built = mk('div');
   built.className = 'orderBuilt';
   built.id = 'orderBuilt';
   el.quizBody.appendChild(built);
 
-  const bankLabel = document.createElement('span');
+  const bankLabel = mk('span');
   bankLabel.className = 'orderLabel';
   bankLabel.textContent = L.orderHint;
   el.quizBody.appendChild(bankLabel);
 
-  const bank = document.createElement('div');
+  const bank = mk('div');
   bank.className = 'orderBank';
   bank.id = 'orderBank';
   el.quizBody.appendChild(bank);
@@ -1014,13 +1038,13 @@ function buildOrderQuiz(v) {
     bank.innerHTML = '';
     built.classList.remove('correct', 'wrong');
     if (!quiz.orderSel.length) {
-      const ph = document.createElement('span');
+      const ph = mk('span');
       ph.className = 'placeholder';
       ph.textContent = '…';
       built.appendChild(ph);
     } else {
       quiz.orderSel.forEach((idx, pos) => {
-        const b = document.createElement('button');
+        const b = mk('button');
         b.type = 'button';
         b.className = 'tokenBtn placed';
         b.dataset.pos = String(pos);
@@ -1034,7 +1058,7 @@ function buildOrderQuiz(v) {
       });
     }
     tokens.forEach((tok, idx) => {
-      const b = document.createElement('button');
+      const b = mk('button');
       b.type = 'button';
       b.className = 'tokenBtn';
       b.dataset.idx = String(idx);
@@ -1071,20 +1095,20 @@ function buildOrderQuiz(v) {
 
 function buildBlankQuiz(v) {
   const L = I18N[state.lang];
-  const sent = document.createElement('div');
+  const sent = mk('div');
   sent.className = 'blankSentence';
   const parts = v.sentence.split('___');
   sent.appendChild(document.createTextNode(parts[0] || ''));
-  const slot = document.createElement('span');
+  const slot = mk('span');
   slot.className = 'blankSlot';
   slot.textContent = '?';
   sent.appendChild(slot);
   sent.appendChild(document.createTextNode(parts[1] || ''));
   el.quizBody.appendChild(sent);
 
-  const row = document.createElement('div');
+  const row = mk('div');
   row.className = 'blankRow';
-  const input = document.createElement('input');
+  const input = mk('input');
   input.type = 'text';
   input.className = 'blankInput';
   input.id = 'blankInput';
@@ -1093,7 +1117,7 @@ function buildBlankQuiz(v) {
   input.autocapitalize = 'off';
   input.spellcheck = false;
   input.setAttribute('enterkeyhint', 'done');
-  const btn = document.createElement('button');
+  const btn = mk('button');
   btn.type = 'button';
   btn.className = 'primaryBtn';
   btn.id = 'blankSubmit';
@@ -1101,7 +1125,7 @@ function buildBlankQuiz(v) {
   row.append(input, btn);
   el.quizBody.appendChild(row);
 
-  const hint = document.createElement('div');
+  const hint = mk('div');
   hint.className = 'blankHint';
   hint.id = 'blankHint';
   el.quizBody.appendChild(hint);
@@ -1156,48 +1180,48 @@ function speechMatches(transcript, acceptList) {
 
 function buildSpeakQuiz(v) {
   const L = I18N[state.lang];
-  const sent = document.createElement('div');
+  const sent = mk('div');
   sent.className = 'speakSentence';
   sent.id = 'speakSentence';
   sent.textContent = v.sentence;
   el.quizBody.appendChild(sent);
 
   if (quiz.q.boss) {
-    const bossTag = document.createElement('div');
+    const bossTag = mk('div');
     bossTag.className = 'speakHint';
     bossTag.textContent = '👑 BOSS';
     el.quizBody.appendChild(bossTag);
   }
-  const hint = document.createElement('div');
+  const hint = mk('div');
   hint.className = 'speakHint';
   hint.textContent = L.speakHint;
   el.quizBody.appendChild(hint);
 
-  const mic = document.createElement('button');
+  const mic = mk('button');
   mic.type = 'button';
   mic.className = 'micBtn';
   mic.id = 'micBtn';
   mic.textContent = L.speakPress;
   el.quizBody.appendChild(mic);
 
-  const status = document.createElement('div');
+  const status = mk('div');
   status.className = 'speakStatus';
   status.id = 'speakStatus';
   el.quizBody.appendChild(status);
 
-  const heard = document.createElement('div');
+  const heard = mk('div');
   heard.className = 'speakStatus';
   heard.id = 'speakHeard';
   el.quizBody.appendChild(heard);
 
-  const fbBtn = document.createElement('button');
+  const fbBtn = mk('button');
   fbBtn.type = 'button';
   fbBtn.className = 'linkBtn';
   fbBtn.id = 'speakFallbackBtn';
   fbBtn.textContent = L.speakFallbackBtn;
   el.quizBody.appendChild(fbBtn);
 
-  const fbWrap = document.createElement('div');
+  const fbWrap = mk('div');
   fbWrap.className = 'speakFallback hidden';
   fbWrap.id = 'speakFallback';
   el.quizBody.appendChild(fbWrap);
@@ -1208,14 +1232,14 @@ function buildSpeakQuiz(v) {
     if (fallbackShown) return;
     fallbackShown = true;
     fbWrap.innerHTML = '';
-    const title = document.createElement('div');
+    const title = mk('div');
     title.className = 'speakFallbackTitle';
     title.textContent = v.fallbackPrompt;
     fbWrap.appendChild(title);
-    const grid = document.createElement('div');
+    const grid = mk('div');
     grid.className = 'choices';
     v.fallbackOptions.forEach((opt, i) => {
-      const b = document.createElement('button');
+      const b = mk('button');
       b.type = 'button';
       b.className = 'choiceBtn';
       b.textContent = opt;

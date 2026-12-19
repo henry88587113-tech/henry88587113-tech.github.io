@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" translate="no" class="notranslate">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>🔑 3D 방탈출 미로 | 배움놀이</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%91%3C/text%3E%3C/svg%3E">
 <meta name="description" content="직접 아바타로 3D 미로를 걸어 다니며 잠긴 문 10개의 한국어·영어 문제를 풀고 탈출하는 3D 방탈출 게임!">
-<link rel="stylesheet" href="./css/style.css?v=2">
+<link rel="stylesheet" href="./css/style.css?v=3">
 <script>
   try {
     if (matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 || 'ontouchstart' in window) {
@@ -23,10 +24,10 @@
 <canvas id="confetti" aria-hidden="true"></canvas>
 
 <!-- HUD -->
-<div id="hud">
+<div id="hud" translate="no" class="notranslate">
   <div id="hudLeft">
-    <div id="brand" data-i18n="brand">🔑 3D 방탈출</div>
-    <div id="hudStats">
+    <div id="brand" translate="no" class="notranslate" data-i18n="brand">🔑 3D 방탈출</div>
+    <div id="hudStats" translate="no" class="notranslate">
       <span id="statDoors">🔓 문 0/10</span>
       <span id="statTimer">⏱ 00:00</span>
     </div>
@@ -35,19 +36,19 @@
 
   <div id="minimapBox" role="button" tabindex="0" aria-label="미로 지도">
     <canvas id="minimap"></canvas>
-    <span id="minimapHint" data-i18n="mapHint">클릭해서 크게 보기</span>
+    <span id="minimapHint" translate="no" class="notranslate" data-i18n="mapHint">클릭해서 크게 보기</span>
   </div>
 </div>
 
 <!-- 언어 전환 (우상단 고정 · 모든 모달 위) -->
-<div id="langToggle" role="group" aria-label="Language / 언어">
+<div id="langToggle" translate="no" class="notranslate" role="group" aria-label="Language / 언어">
   <button type="button" data-lang="ko">한국어</button>
   <button type="button" data-lang="en">EN</button>
 </div>
 
 <!-- 문 앞 상호작용 안내 -->
-<div id="doorPrompt" class="hidden"><kbd>E</kbd><span id="doorPromptText"></span></div>
-<div id="toast" role="status"></div>
+<div id="doorPrompt" class="hidden notranslate" translate="no"><kbd>E</kbd><span id="doorPromptText"></span></div>
+<div id="toast" class="notranslate" translate="no" role="status"></div>
 
 <!-- 모바일 조이스틱 -->
 <div id="joystick" aria-label="이동 조이스틱">
@@ -55,13 +56,13 @@
 </div>
 
 <!-- 우하단 버튼 -->
-<div id="actionButtons">
-  <button id="btnJump" type="button">
+<div id="actionButtons" translate="no" class="notranslate">
+  <button id="btnJump" class="notranslate" translate="no" type="button">
     <span class="btnIcon">🦘</span>
     <span class="btnLabel" data-i18n="btnJump">점프</span>
     <span class="btnSub" data-i18n="btnJumpSub">Space</span>
   </button>
-  <button id="btnOpen" type="button">
+  <button id="btnOpen" class="notranslate" translate="no" type="button">
     <span class="btnIcon">🔓</span>
     <span class="btnLabel" data-i18n="btnOpen">문 열기</span>
     <span class="btnSub" data-i18n="btnOpenSub">퀴즈</span>
@@ -69,14 +70,14 @@
 </div>
 
 <!-- 미니맵 확대 -->
-<div id="mapOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-  <div class="mapCard">
-    <div class="mapHead">
+<div id="mapOverlay" class="overlay hidden notranslate" translate="no" role="dialog" aria-modal="true">
+  <div class="mapCard notranslate" translate="no">
+    <div class="mapHead notranslate" translate="no">
       <h2 data-i18n="mapTitle">미로 지도</h2>
       <button id="mapClose" type="button" class="closeBtn" aria-label="닫기">✕</button>
     </div>
     <canvas id="minimapBig"></canvas>
-    <div id="mapLegend">
+    <div id="mapLegend" translate="no" class="notranslate">
       <span><i>🔵</i><span data-i18n="legendMe">내 위치</span></span>
       <span><i>🔒</i><span data-i18n="legendLocked">잠긴 문</span></span>
       <span><i>✅</i><span data-i18n="legendOpen">열린 문</span></span>
@@ -87,24 +88,24 @@
 </div>
 
 <!-- 퀴즈 모달 -->
-<div id="quizOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-  <div id="quizCard">
-    <div id="quizHead">
-      <span id="quizDoorBadge"></span>
-      <span id="quizTypeBadge"></span>
+<div id="quizOverlay" class="overlay hidden notranslate" translate="no" role="dialog" aria-modal="true">
+  <div id="quizCard" class="notranslate" translate="no">
+    <div id="quizHead" translate="no" class="notranslate">
+      <span id="quizDoorBadge" class="notranslate" translate="no"></span>
+      <span id="quizTypeBadge" class="notranslate" translate="no"></span>
       <span id="quizHeadSpacer"></span>
-      <button id="quizListen" type="button">🔊 <span data-i18n="listen">듣기</span></button>
+      <button id="quizListen" class="notranslate" translate="no" type="button">🔊 <span data-i18n="listen">듣기</span></button>
       <button id="quizClose" type="button" class="closeBtn" aria-label="닫기">✕</button>
     </div>
-    <div id="quizPrompt"></div>
-    <div id="quizBody"></div>
-    <div id="quizFeedback" aria-live="polite"></div>
+    <div id="quizPrompt" class="notranslate" translate="no"></div>
+    <div id="quizBody" class="notranslate" translate="no"></div>
+    <div id="quizFeedback" class="notranslate" translate="no" aria-live="polite"></div>
   </div>
 </div>
 
 <!-- 결과 모달 -->
-<div id="resultOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-  <div id="resultCard">
+<div id="resultOverlay" class="overlay hidden notranslate" translate="no" role="dialog" aria-modal="true">
+  <div id="resultCard" class="notranslate" translate="no">
     <h2 id="resultTitle" data-i18n="successTitle">🎉 탈출 성공!</h2>
     <p id="resultSub" data-i18n="successSub"></p>
     <div id="resultTimeWrap">
@@ -123,8 +124,8 @@
 </div>
 
 <!-- 시작 화면 -->
-<div id="startOverlay" class="overlay">
-  <div id="startCard">
+<div id="startOverlay" class="overlay notranslate" translate="no">
+  <div id="startCard" class="notranslate" translate="no">
     <div id="startEmoji">🔑🚪</div>
     <h1 id="startTitle" data-i18n="title">🔑 3D 방탈출 미로</h1>
     <p id="startTagline" data-i18n="tagline"></p>
@@ -137,6 +138,6 @@
   </div>
 </div>
 
-<script type="module" src="./js/main.js?v=2"></script>
+<script type="module" src="./js/main.js?v=3"></script>
 </body>
 </html>
