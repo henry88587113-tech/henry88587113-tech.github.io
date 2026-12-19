@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko" translate="no" class="notranslate">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="google" content="notranslate" />
+  <meta name="theme-color" content="#0b1c33" />
+  <meta name="description" content="서울 광화문과 독도를 고퀄리티 3D로 체험하는 무료 3D 관광 어드벤처 샘플 — 실사 배경 + 상세 3D 모델 + 귀여운 아바타" />
+  <title>한국 3D 어드벤처 — 서울 광화문 · 독도 | 고퀄리티 3D 샘플</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body translate="no" class="notranslate">
+  <div id="app">
+    <canvas id="stage" aria-label="3D scene"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <header id="topbar" translate="no" class="notranslate">
+      <div id="brand">
+        <span class="brand-mark">✦</span>
+        <div class="brand-text"><b>KOREA 3D</b><small data-i18n="brandSub">고퀄리티 3D 샘플</small></div>
+      </div>
+      <div id="topActions">
+        <div id="sceneSwitch" role="tablist" aria-label="Scene">
+          <button id="btnSeoul" data-scene="seoul" class="active" role="tab" aria-selected="true"><i>①</i><span data-i18n="sceneSeoul">서울 광화문</span></button>
+          <button id="btnDokdo" data-scene="dokdo" role="tab" aria-selected="false"><i>②</i><span data-i18n="sceneDokdo">독도</span></button>
+        </div>
+        <button id="langBtn" aria-label="Language toggle">EN</button>
+      </div>
+    </header>
+
+    <div id="placeTag" translate="no" class="notranslate">
+      <span class="dot"></span>
+      <span id="placeName">서울 · 광화문 광장</span>
+      <button id="creditsBtn" aria-label="Photo credits">ⓘ <span data-i18n="credits">사진 출처</span></button>
+    </div>
+
+    <div id="hint" translate="no" class="notranslate"><span id="hintText"></span></div>
+
+    <div id="touch" translate="no" class="notranslate">
+      <div id="joy" aria-label="Joystick"><div id="joyKnob"></div></div>
+      <div id="actionBtns">
+        <button id="btnWave" class="round" aria-label="Wave"><b>👋</b><span data-i18n="wave">손 흔들기</span></button>
+        <button id="btnJump" class="round primary" aria-label="Jump"><b>⤒</b><span data-i18n="jump">점프</span></button>
+      </div>
+    </div>
+
+    <div id="creditsPanel" hidden translate="no" class="notranslate">
+      <div class="credits-card">
+        <button id="creditsClose" aria-label="Close">✕</button>
+        <h3 data-i18n="creditsTitle">사진 출처 · 라이선스</h3>
+        <p class="note" data-i18n="creditsNote">모든 사진은 Wikimedia Commons에서 확인한 자유 라이선스(CC0 · 퍼블릭 도메인 · CC BY-SA) 자료이며, 3D 모델·텍스처·아바타는 이 페이지에서 직접 제작했습니다.</p>
+        <ul class="credit-list">
+          <li><b>서울 배경 (북악산·경복궁 담장)</b><span>“Gwanghwamun December 2023” — Huntsmanleader · <em>CC0</em> · Wikimedia Commons</span></li>
+          <li><b>하늘 구름</b><span>“Kwanghwamun.JPG” — Pulgasari · <em>Public domain</em> · Wikimedia Commons</span></li>
+          <li><b>광화문 현판·단청·기와·창살·벽돌</b><span>“Gwanghwamun Close Up of Roof and Title” — Huntsmanleader · <em>CC0</em> · Wikimedia Commons</span></li>
+          <li><b>독도 원경 (실사 배경)</b><span>“Koreanet Honorary Reporters Dokdo 01” — Korea.net · <em>CC BY-SA 2.0</em> · Wikimedia Commons</span></li>
+          <li><b>독도 바위 질감</b><span>“Dokdo-West-Isle.JPG” — Ulleungdont · <em>CC BY-SA 3.0</em> · Wikimedia Commons</span></li>
+          <li><b>3D 씬 · 아바타 · 텍스처</b><span>이 페이지에서 직접 제작 (Three.js r160 · MIT / Baloo 2 글꼴 · OFL)</span></li>
+        </ul>
+        <p class="note small">CC BY-SA 자료를 사용한 파생 텍스처(독도 원경·바위 질감)는 동일 라이선스(CC BY-SA)로 공유됩니다. 자세한 원본 링크는 README.md에 있습니다.</p>
+      </div>
+    </div>
+
+    <div id="loading">
+      <div class="load-card">
+        <div class="load-emblem">✦</div>
+        <div class="load-title">KOREA 3D</div>
+        <div class="load-sub" data-i18n="loadingTitle">고퀄리티 3D를 준비하고 있어요…</div>
+        <div class="bar"><div id="loadBar"></div></div>
+      </div>
+    </div>
+    <div id="fade"></div>
+  </div>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

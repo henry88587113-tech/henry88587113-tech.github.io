@@ -1,0 +1,243 @@
+/* KOREA 3D — high-detail Seoul & Dokdo sample · clean tourism-adventure UI */
+@font-face {
+  font-family: "Baloo 2";
+  src: url("../vendor/fonts/baloo2-latin.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+:root {
+  --navy: #0b1c33;
+  --navy-2: #12315a;
+  --gold: #f6c453;
+  --gold-2: #ffdf8e;
+  --ink: #10203a;
+  --glass: rgba(10, 24, 46, 0.52);
+  --glass-strong: rgba(8, 20, 40, 0.72);
+  --line: rgba(255, 255, 255, 0.16);
+  --text: #ffffff;
+  --shadow: 0 10px 30px rgba(3, 12, 28, 0.35);
+  --font-kr: "Noto Sans CJK KR", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+  --font-latin: "Baloo 2", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: var(--navy); }
+body {
+  font-family: var(--font-kr);
+  color: var(--text);
+  user-select: none; -webkit-user-select: none;
+  touch-action: none;
+}
+button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+
+#app { position: fixed; inset: 0; overflow: hidden; }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 50% 45%, rgba(0, 0, 0, 0) 55%, rgba(4, 14, 30, 0.38) 100%),
+    linear-gradient(180deg, rgba(4, 14, 30, 0.34) 0%, rgba(4, 14, 30, 0) 16%, rgba(4, 14, 30, 0) 82%, rgba(4, 14, 30, 0.34) 100%);
+}
+
+/* ------------------------------------------------ top bar */
+#topbar {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  padding: 14px 18px 0; gap: 10px; pointer-events: none;
+  padding-top: max(14px, env(safe-area-inset-top));
+}
+#brand {
+  display: flex; align-items: center; gap: 9px;
+  background: var(--glass); border: 1px solid var(--line);
+  border-radius: 16px; padding: 8px 14px 8px 10px;
+  backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: var(--shadow); pointer-events: auto;
+}
+.brand-mark {
+  width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
+  background: linear-gradient(145deg, var(--gold-2), var(--gold)); color: #2a1c00;
+  font-size: 16px; font-weight: 800; box-shadow: 0 3px 10px rgba(246, 196, 83, 0.45);
+}
+.brand-text { display: flex; flex-direction: column; line-height: 1.05; }
+.brand-text b { font-family: var(--font-latin); font-size: 15.5px; letter-spacing: 0.08em; font-weight: 800; }
+.brand-text small { font-size: 10.5px; opacity: 0.78; letter-spacing: 0.02em; margin-top: 2px; }
+
+#topActions { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+#sceneSwitch {
+  display: flex; align-items: center; gap: 3px; padding: 4px;
+  background: var(--glass); border: 1px solid var(--line); border-radius: 999px;
+  backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: var(--shadow);
+}
+#sceneSwitch button {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 13px 8px 10px; border-radius: 999px;
+  font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; color: rgba(255, 255, 255, 0.86);
+  transition: background 0.22s ease, color 0.22s ease, box-shadow 0.22s ease, transform 0.15s ease;
+  white-space: nowrap;
+}
+#sceneSwitch button i { font-style: normal; font-size: 13px; opacity: 0.85; }
+#sceneSwitch button:hover { color: #fff; }
+#sceneSwitch button:active { transform: scale(0.97); }
+#sceneSwitch button.active {
+  background: linear-gradient(145deg, var(--gold-2), var(--gold)); color: #2a1c00;
+  box-shadow: 0 4px 14px rgba(246, 196, 83, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+#sceneSwitch button.active i { opacity: 0.9; }
+#langBtn {
+  height: 42px; min-width: 46px; padding: 0 12px; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--line); color: #fff;
+  font-family: var(--font-latin); font-weight: 700; font-size: 13.5px; letter-spacing: 0.04em;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--shadow);
+  transition: background 0.2s, transform 0.15s;
+}
+#langBtn:hover { background: var(--glass-strong); }
+#langBtn:active { transform: scale(0.96); }
+
+/* ------------------------------------------------ location tag + credits button */
+#placeTag {
+  position: absolute; left: 18px; top: 74px;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 8px 7px 12px; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--line);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  font-size: 12.5px; font-weight: 600; letter-spacing: 0.01em; box-shadow: var(--shadow);
+  pointer-events: auto; max-width: calc(100vw - 36px);
+}
+#placeTag .dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--gold);
+  box-shadow: 0 0 0 4px rgba(246, 196, 83, 0.22);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 3px rgba(246, 196, 83, 0.22); } 50% { box-shadow: 0 0 0 6px rgba(246, 196, 83, 0.06); } }
+#placeName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#creditsBtn {
+  margin-left: 4px; padding: 4px 9px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10); font-size: 11.5px; font-weight: 600; color: rgba(255, 255, 255, 0.86);
+  transition: background 0.2s; white-space: nowrap;
+}
+#creditsBtn:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* ------------------------------------------------ hint pill */
+#hint {
+  position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
+  padding: 9px 16px; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--line);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow); white-space: nowrap; pointer-events: none;
+  transition: opacity 0.5s ease; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis;
+}
+#hint.dim { opacity: 0.0; }
+
+/* ------------------------------------------------ touch controls */
+#touch { display: none; }
+body.touch #touch { display: block; }
+body.touch #hint { bottom: 150px; }
+#joy {
+  position: absolute; left: 20px; bottom: 22px;
+  width: 122px; height: 122px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05) 68%, rgba(255, 255, 255, 0.02));
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(3, 12, 28, 0.35), inset 0 0 0 10px rgba(255, 255, 255, 0.04);
+  touch-action: none;
+}
+#joy::before {
+  content: ""; position: absolute; inset: 26px; border-radius: 50%;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+}
+#joyKnob {
+  position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.95), rgba(230, 236, 245, 0.82));
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35), inset 0 -2px 4px rgba(0, 0, 0, 0.14);
+  transition: transform 0.05s linear;
+}
+#actionBtns { position: absolute; right: 18px; bottom: 26px; display: flex; align-items: flex-end; gap: 10px; }
+#actionBtns .round {
+  width: 74px; height: 74px; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: var(--glass-strong); border: 1.5px solid rgba(255, 255, 255, 0.26);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 22px rgba(3, 12, 28, 0.4);
+  font-size: 10.5px; font-weight: 700; color: #fff;
+  touch-action: none; transition: transform 0.12s ease, background 0.2s;
+}
+#actionBtns .round b { font-size: 20px; line-height: 1; }
+#actionBtns .round.primary {
+  width: 84px; height: 84px;
+  background: linear-gradient(145deg, var(--gold-2), var(--gold)); color: #2a1c00;
+  border-color: rgba(255, 255, 255, 0.5); box-shadow: 0 10px 26px rgba(246, 196, 83, 0.45);
+}
+#actionBtns .round:active { transform: scale(0.92); }
+
+/* ------------------------------------------------ credits panel */
+#creditsPanel {
+  position: absolute; inset: 0; z-index: 30;
+  display: grid; place-items: center; padding: 20px;
+  background: rgba(4, 12, 26, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+#creditsPanel[hidden] { display: none; }
+.credits-card {
+  position: relative; width: min(540px, 100%); max-height: min(78vh, 640px); overflow: auto;
+  background: linear-gradient(180deg, #12315a, #0b1c33);
+  border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 22px; padding: 22px 22px 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+.credits-card h3 { margin: 0 0 8px; font-size: 17px; letter-spacing: -0.01em; }
+.credits-card .note { margin: 0 0 12px; font-size: 12.5px; line-height: 1.55; color: rgba(255, 255, 255, 0.78); }
+.credits-card .note.small { font-size: 11.5px; opacity: 0.72; margin-top: 10px; }
+.credit-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 9px; }
+.credit-list li { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; }
+.credit-list b { font-size: 12.5px; color: var(--gold-2); }
+.credit-list span { font-size: 12px; color: rgba(255, 255, 255, 0.84); line-height: 1.45; }
+.credit-list em { font-style: normal; color: #9fd8ff; font-weight: 700; }
+#creditsClose { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); font-size: 15px; }
+#creditsClose:hover { background: rgba(255, 255, 255, 0.22); }
+
+/* ------------------------------------------------ loading + fade */
+#loading {
+  position: absolute; inset: 0; z-index: 40; display: grid; place-items: center;
+  background: radial-gradient(120% 100% at 50% 0%, #1a3f6e 0%, #0b1c33 55%, #07121f 100%);
+  transition: opacity 0.7s ease, visibility 0.7s ease;
+}
+#loading.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.load-card { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 24px; }
+.load-emblem { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; font-size: 26px; color: #2a1c00; background: linear-gradient(145deg, var(--gold-2), var(--gold)); box-shadow: 0 10px 30px rgba(246, 196, 83, 0.45); }
+.load-title { font-family: var(--font-latin); font-size: 30px; font-weight: 800; letter-spacing: 0.14em; }
+.load-sub { font-size: 13px; color: rgba(255, 255, 255, 0.75); }
+.load-card .bar { width: min(280px, 70vw); height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.14); overflow: hidden; margin-top: 8px; }
+#loadBar { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, var(--gold), var(--gold-2)); transition: width 0.25s ease; }
+#fade { position: absolute; inset: 0; z-index: 35; background: #07121f; opacity: 0; pointer-events: none; transition: opacity 0.26s ease; }
+#fade.on { opacity: 1; pointer-events: auto; }
+
+/* ------------------------------------------------ responsive */
+@media (max-width: 720px) {
+  #topbar { padding: 10px 10px 0; padding-top: max(10px, env(safe-area-inset-top)); gap: 6px; }
+  #brand { padding: 6px 10px 6px 7px; border-radius: 14px; gap: 7px; }
+  .brand-mark { width: 25px; height: 25px; border-radius: 8px; font-size: 13px; }
+  .brand-text b { font-size: 13px; }
+  .brand-text small { font-size: 9px; }
+  #sceneSwitch { padding: 3px; gap: 2px; }
+  #sceneSwitch button { padding: 7px 10px 7px 8px; font-size: 12px; gap: 4px; }
+  #sceneSwitch button i { font-size: 11.5px; }
+  #langBtn { height: 36px; min-width: 40px; padding: 0 9px; font-size: 12.5px; }
+  #placeTag { top: 58px; left: 10px; font-size: 11.5px; padding: 6px 7px 6px 10px; }
+  #creditsBtn { font-size: 10.5px; padding: 3px 7px; }
+  #hint { font-size: 11px; padding: 7px 12px; bottom: 14px; }
+  body.touch #hint { bottom: 158px; }
+}
+@media (max-width: 420px) {
+  .brand-text small { display: none; }
+  #brand { padding: 7px 9px; }
+}
+@media (max-height: 520px) {
+  #placeTag { top: 58px; }
+  body.touch #hint { bottom: 128px; }
+  #joy { width: 104px; height: 104px; bottom: 14px; left: 14px; }
+  #actionBtns { bottom: 16px; right: 14px; }
+  #actionBtns .round { width: 62px; height: 62px; }
+  #actionBtns .round.primary { width: 70px; height: 70px; }
+}
