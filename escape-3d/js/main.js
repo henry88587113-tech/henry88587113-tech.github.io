@@ -6,8 +6,8 @@
  * · 모바일: 좌하단 조이스틱 · 화면 드래그 시점 · 우하단 Open Door / Jump 버튼
  */
 import * as THREE from 'three';
-import { COLS, ROWS, CELL, WALL_H, MAP, DOORS, START, EXIT, QUESTIONS, I18N } from './data.js';
-import { Sfx, ensureAudio } from './audio.js';
+import { COLS, ROWS, CELL, WALL_H, MAP, DOORS, START, EXIT, QUESTIONS, I18N, CASTER, POSTERS } from './data.js?v=4';
+import { Sfx, ensureAudio } from './audio.js?v=4';
 
 /* ────────────────────────── helpers ────────────────────────── */
 const $ = (id) => document.getElementById(id);
@@ -79,6 +79,9 @@ const state = {
   nearDoor: null,
   newRecord: false,
   best: 0,
+  broadcast: false,   // v2: 중계 모드 (분할 레이아웃 + 드론 카메라 + 중계 패널)
+  caster: false,      // v2: AI 캐스터 음성 ON/OFF
+  uiModal: null,      // v2: 'avatar' | 'ranking' | null (열려 있으면 이동 입력 차단)
 };
 try {
   const saved = localStorage.getItem('escape3d_lang');
@@ -544,6 +547,102 @@ function buildDoors() {
 }
 buildDoors();
 
+/* ────────────────────────── v2: 4대 사이트 브랜드 배너/포스터 (벽면 3D 액자) ────────────────────────── */
+function makePosterTexture(p) {
+  const [c, x] = canvas2d(768, 384);
+  const g = x.createLinearGradient(0, 0, 768, 384);
+  g.addColorStop(0, p.bg1); g.addColorStop(1, p.bg2);
+  x.fillStyle = g; x.fillRect(0, 0, 768, 384);
+  // 대각선 빛줄기
+  x.save();
+  x.globalAlpha = 0.09; x.fillStyle = '#ffffff';
+  for (let i = 0; i < 7; i++) {
+    x.beginPath();
+    x.moveTo(i * 150, 0); x.lineTo(i * 150 + 64, 0);
+    x.lineTo(i * 150 - 130, 384); x.lineTo(i * 150 - 194, 384);
+    x.closePath(); x.fill();
+  }
+  x.restore();
+  // 상단 광채
+  const rg = x.createRadialGradient(120, 40, 10, 120, 40, 330);
+  rg.addColorStop(0, 'rgba(255,255,255,0.3)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = rg; x.fillRect(0, 0, 768, 384);
+  // 테두리
+  x.strokeStyle = 'rgba(255,255,255,0.88)'; x.lineWidth = 14; rrPath(x, 14, 14, 740, 356, 34); x.stroke();
+  x.strokeStyle = p.accent; x.lineWidth = 6; rrPath(x, 32, 32, 704, 320, 24); x.stroke();
+  // 이모지 배지
+  x.font = '148px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", Arial, sans-serif';
+  x.textAlign = 'left'; x.textBaseline = 'middle';
+  x.fillText(p.emoji, 62, 148);
+  // 한글 이름
+  x.textBaseline = 'alphabetic';
+  x.font = '900 106px "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", Arial, sans-serif';
+  x.lineWidth = 16; x.strokeStyle = 'rgba(0,0,0,0.38)'; x.lineJoin = 'round';
+  x.strokeText(p.ko, 242, 180);
+  x.fillStyle = p.ink; x.fillText(p.ko, 242, 180);
+  // 영문 이름
+  x.font = '900 56px "EscapeLatin", "Segoe UI", Arial, sans-serif';
+  x.fillStyle = p.accent; x.fillText(p.en, 244, 250);
+  // 설명
+  x.font = '800 30px "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", Arial, sans-serif';
+  x.fillStyle = 'rgba(255,255,255,0.94)'; x.fillText(p.sub, 64, 344);
+  x.font = '700 24px "EscapeLatin", Arial, sans-serif';
+  x.fillStyle = 'rgba(255,255,255,0.75)'; x.textAlign = 'right';
+  x.fillText(p.subEn, 704, 344);
+  // 새 탭 열기 표시
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.beginPath(); x.arc(688, 92, 38, 0, Math.PI * 2);
+  x.fillStyle = 'rgba(255,255,255,0.18)'; x.fill();
+  x.lineWidth = 5; x.strokeStyle = p.accent; x.stroke();
+  x.fillStyle = p.accent; x.font = '900 46px Arial, sans-serif';
+  x.fillText('↗', 688, 94);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+const posterHitMeshes = [];
+function buildPosters() {
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xffd24a, roughness: 0.35, metalness: 0.45, emissive: 0x6b4300, emissiveIntensity: 0.35 });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
+  const W = 2.16, H = 1.08;
+  for (const p of POSTERS) {
+    const cx = wx(p.wall.col), cz = wz(p.wall.row);
+    const off = CELL / 2 + 0.1; // 벽면에서 살짝 앞(offset) — 벽에 박히지 않음
+    let px = cx, pz = cz, ry = 0;
+    if (p.face === 'N') { pz = cz - off; ry = Math.PI; }
+    else if (p.face === 'S') { pz = cz + off; ry = 0; }
+    else if (p.face === 'E') { px = cx + off; ry = Math.PI / 2; }
+    else if (p.face === 'W') { px = cx - off; ry = -Math.PI / 2; }
+    const group = new THREE.Group();
+    group.position.set(px, 1.88, pz);
+    group.rotation.y = ry;
+    scene.add(group);
+    // 3D 액자 테두리
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(W + 0.16, H + 0.16, 0.08), frameMat);
+    frame.position.z = -0.04;
+    group.add(frame);
+    // 포스터 판 (앞면 = +Z → 그룹 회전으로 벽면 정면을 향함)
+    const tex = makePosterTexture(p);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.05, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.32 });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
+    plane.position.z = 0.012;
+    group.add(plane);
+    // 클릭/탭 판정용 투명 박스
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(W + 0.14, H + 0.14, 0.14), hitMat);
+    hit.position.z = 0.02;
+    hit.userData.posterUrl = p.url;
+    hit.userData.posterId = p.id;
+    group.add(hit);
+    posterHitMeshes.push(hit);
+    // 위쪽 작은 벽등
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(W * 0.5, 0.07, 0.1), lampMat);
+    lamp.position.set(0, H / 2 + 0.2, 0.04);
+    group.add(lamp);
+  }
+}
+buildPosters();
+
 /* ────────────────────────── EXIT 포털 ────────────────────────── */
 const exitPos = { x: wx(EXIT.col), z: wz(EXIT.row) };
 let exitRing, exitSwirl, exitBeam, exitLabel, exitPlatform;
@@ -607,25 +706,141 @@ let exitRing, exitSwirl, exitBeam, exitLabel, exitPlatform;
   g.add(exLight);
 }
 
-/* ────────────────────────── 아바타 ────────────────────────── */
-function buildAvatar() {
+/* ────────────────────────── 아바타 (v2: 꾸미기 · localStorage 유지) ────────────────────────── */
+const AVATAR_KEY = 'escape3d_avatar_v1';
+const AVATAR_DEFAULTS = { hood: 'sun', hair: 'brown', hat: 'none', pack: 'red' };
+const AVATAR_OPTS = {
+  hood: [
+    { id: 'sun', color: '#ffcf3f' }, { id: 'coral', color: '#ff7a6b' }, { id: 'sky', color: '#4da3ff' },
+    { id: 'mint', color: '#37d39b' }, { id: 'grape', color: '#a06bff' }, { id: 'pink', color: '#ff8fc7' },
+  ],
+  hair: [
+    { id: 'brown', color: '#3d2a1a', style: 'short' },
+    { id: 'black', color: '#26222e', style: 'bob' },
+    { id: 'gold', color: '#f2bf3a', style: 'spike' },
+    { id: 'pink', color: '#ff6fa8', style: 'pony' },
+    { id: 'sky', color: '#59b8ff', style: 'twin' },
+    { id: 'purple', color: '#9b5cf6', style: 'curly' },
+  ],
+  hat: [
+    { id: 'none', icon: '🚫' }, { id: 'cap', icon: '🧢' }, { id: 'crown', icon: '👑' }, { id: 'cat', icon: '🐱' }, { id: 'explorer', icon: '🧭' },
+  ],
+  pack: [
+    { id: 'red', color: '#ff6b6b' }, { id: 'blue', color: '#4d8dff' }, { id: 'green', color: '#37c97a' },
+    { id: 'yellow', color: '#ffc63d' }, { id: 'purple', color: '#a66bff' },
+  ],
+};
+function avOpt(list, id) { return list.find((o) => o.id === id) || list[0]; }
+function loadAvatarCfg() {
+  const cfg = { ...AVATAR_DEFAULTS };
+  try {
+    const raw = JSON.parse(localStorage.getItem(AVATAR_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      cfg.hood = avOpt(AVATAR_OPTS.hood, raw.hood).id;
+      cfg.hair = avOpt(AVATAR_OPTS.hair, raw.hair).id;
+      cfg.hat = avOpt(AVATAR_OPTS.hat, raw.hat).id;
+      cfg.pack = avOpt(AVATAR_OPTS.pack, raw.pack).id;
+    }
+  } catch (e) {}
+  return cfg;
+}
+let avatarCfg = loadAvatarCfg();
+
+function disposeGroupChildren(group) {
+  while (group.children.length) {
+    const c = group.children[group.children.length - 1];
+    group.remove(c);
+    if (c.traverse) c.traverse((n) => { if (n.geometry && n.geometry.dispose) n.geometry.dispose(); });
+  }
+}
+
+function buildHair(group, style, mHair, mAccent) {
+  disposeGroupChildren(group);
+  const add = (geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, mat = mHair) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz);
+    group.add(m); return m;
+  };
+  // 기본 머리 덮개 + 앞머리
+  add(new THREE.SphereGeometry(0.455, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), 0, 0.05, -0.03, -0.22, 0, 0);
+  add(new THREE.SphereGeometry(0.2, 14, 10), 0.12, 0.22, 0.3, 0, 0, 0, 1.1, 0.55, 0.6);
+  if (style === 'bob') {
+    for (const s of [-1, 1]) add(new THREE.SphereGeometry(0.2, 14, 12), s * 0.36, -0.12, 0.02, 0, 0, 0, 0.62, 1.25, 0.85);
+    add(new THREE.SphereGeometry(0.3, 14, 12), 0, -0.12, -0.2, 0, 0, 0, 1, 0.85, 0.7);
+  } else if (style === 'spike') {
+    const spikes = [[0, 0.5, 0.04, 0, 0.16], [0.2, 0.44, -0.02, 0.45, 0.14], [-0.2, 0.44, -0.02, -0.45, 0.14], [0.08, 0.44, -0.22, 0.22, 0.14], [-0.08, 0.44, -0.22, -0.22, 0.14]];
+    for (const [x, y, z, rz, r] of spikes) add(new THREE.ConeGeometry(r, 0.34, 8), x, y, z, 0.1, 0, rz);
+  } else if (style === 'pony') {
+    add(new THREE.SphereGeometry(0.19, 14, 12), 0, -0.2, -0.44, 0.35, 0, 0, 0.85, 1.0, 0.85);
+    add(new THREE.SphereGeometry(0.15, 12, 10), 0, -0.46, -0.5, 0.25, 0, 0, 0.85, 1.25, 0.85);
+    add(new THREE.TorusGeometry(0.12, 0.035, 8, 18), 0, -0.02, -0.44, 0.9, 0, 0, 1, 1, 1, mAccent);
+  } else if (style === 'twin') {
+    for (const s of [-1, 1]) {
+      add(new THREE.SphereGeometry(0.17, 12, 10), s * 0.48, -0.02, -0.06, 0, 0, 0, 0.8, 1.15, 0.8);
+      add(new THREE.SphereGeometry(0.15, 12, 10), s * 0.5, -0.3, -0.1, 0, 0, s * 0.1, 0.8, 1.35, 0.8);
+      add(new THREE.TorusGeometry(0.1, 0.032, 8, 16), s * 0.42, 0.08, -0.05, 1.0, 0, 0, 1, 1, 1, mAccent);
+    }
+  } else if (style === 'curly') {
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      add(new THREE.SphereGeometry(0.15, 10, 8), Math.cos(a) * 0.3, 0.3 - (i % 3) * 0.06, Math.sin(a) * 0.26 - 0.05);
+    }
+    add(new THREE.SphereGeometry(0.2, 10, 8), 0, 0.46, 0);
+  }
+}
+
+function buildHat(group, hatId, mHat, mHatAccent, mHood) {
+  disposeGroupChildren(group);
+  if (hatId === 'none') return;
+  const add = (geo, x, y, z, mat, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz);
+    group.add(m); return m;
+  };
+  if (hatId === 'cap') {
+    add(new THREE.SphereGeometry(0.47, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), 0, 0.14, 0, mHat);
+    add(new THREE.CylinderGeometry(0.62, 0.62, 0.055, 26), 0, 0.2, 0.14, mHatAccent);
+    add(new THREE.SphereGeometry(0.07, 10, 8), 0, 0.61, 0, mHatAccent);
+  } else if (hatId === 'crown') {
+    add(new THREE.TorusGeometry(0.3, 0.055, 8, 22), 0, 0.42, 0, mHat, Math.PI / 2, 0, 0);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      add(new THREE.ConeGeometry(0.075, 0.2, 6), Math.cos(a) * 0.3, 0.54, Math.sin(a) * 0.3, mHat);
+    }
+  } else if (hatId === 'cat') {
+    for (const s of [-1, 1]) {
+      add(new THREE.ConeGeometry(0.15, 0.3, 4), s * 0.27, 0.42, 0.0, mHood, 0, Math.PI / 4, -s * 0.28);
+      add(new THREE.ConeGeometry(0.085, 0.17, 4), s * 0.27, 0.42, 0.03, mHatAccent, 0, Math.PI / 4, -s * 0.28);
+    }
+  } else if (hatId === 'explorer') {
+    add(new THREE.CylinderGeometry(0.4, 0.46, 0.28, 22), 0, 0.34, 0, mHat);
+    add(new THREE.CylinderGeometry(0.68, 0.68, 0.05, 28), 0, 0.22, 0, mHat);
+    add(new THREE.TorusGeometry(0.44, 0.04, 8, 24), 0, 0.27, 0, mHatAccent, Math.PI / 2, 0, 0);
+    add(new THREE.SphereGeometry(0.075, 10, 8), 0, 0.5, 0, mHatAccent);
+  }
+}
+
+function createAvatarRig() {
   const g = new THREE.Group();
-  const mSkin = new THREE.MeshStandardMaterial({ color: 0xffe0b8, roughness: 0.65 });
-  const mHood = new THREE.MeshStandardMaterial({ color: 0xffcf3f, roughness: 0.55 });
-  const mPants = new THREE.MeshStandardMaterial({ color: 0x3f7cf6, roughness: 0.6 });
-  const mShoe = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
-  const mHair = new THREE.MeshStandardMaterial({ color: 0x3d2a1a, roughness: 0.8 });
-  const mDark = new THREE.MeshStandardMaterial({ color: 0x1e1a2e, roughness: 0.4 });
-  const mPack = new THREE.MeshStandardMaterial({ color: 0xff6b6b, roughness: 0.6 });
-  const mCheek = new THREE.MeshStandardMaterial({ color: 0xff9db0, roughness: 0.8 });
+  const mats = {
+    skin: new THREE.MeshStandardMaterial({ color: 0xffe0b8, roughness: 0.65 }),
+    hood: new THREE.MeshStandardMaterial({ color: 0xffcf3f, roughness: 0.55 }),
+    pants: new THREE.MeshStandardMaterial({ color: 0x3f7cf6, roughness: 0.6 }),
+    shoe: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }),
+    hair: new THREE.MeshStandardMaterial({ color: 0x3d2a1a, roughness: 0.8 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x1e1a2e, roughness: 0.4 }),
+    pack: new THREE.MeshStandardMaterial({ color: 0xff6b6b, roughness: 0.6 }),
+    cheek: new THREE.MeshStandardMaterial({ color: 0xff9db0, roughness: 0.8 }),
+    hat: new THREE.MeshStandardMaterial({ color: 0xff5a5f, roughness: 0.5 }),
+    hatAccent: new THREE.MeshStandardMaterial({ color: 0xfff3c4, roughness: 0.5 }),
+  };
 
   // 다리
   const legL = new THREE.Group();
   legL.position.set(-0.17, 0.58, 0);
   {
-    const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.26, 4, 10), mPants);
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.26, 4, 10), mats.pants);
     m.position.y = -0.2; legL.add(m);
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.15, 0.34), mShoe);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.15, 0.34), mats.shoe);
     shoe.position.set(0, -0.43, 0.06); legL.add(shoe);
   }
   g.add(legL);
@@ -634,13 +849,13 @@ function buildAvatar() {
   g.add(legR);
 
   // 몸통
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.33, 0.36, 6, 14), mHood);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.33, 0.36, 6, 14), mats.hood);
   torso.position.y = 1.0;
   g.add(torso);
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.08, 8, 20), mHood);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.08, 8, 20), mats.hood);
   collar.position.set(0, 1.36, 0); collar.rotation.x = Math.PI / 2;
   g.add(collar);
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.22), mPack);
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.22), mats.pack);
   pack.position.set(0, 1.02, -0.34);
   g.add(pack);
 
@@ -648,27 +863,25 @@ function buildAvatar() {
   const head = new THREE.Group();
   head.position.y = 1.74;
   g.add(head);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.43, 24, 18), mSkin);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.43, 24, 18), mats.skin);
   skull.scale.set(1, 0.95, 0.96);
   head.add(skull);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.455, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), mHair);
-  hair.position.set(0, 0.05, -0.03); hair.rotation.x = -0.22;
-  head.add(hair);
-  const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), mHair);
-  fringe.position.set(0.12, 0.22, 0.3); fringe.scale.set(1.1, 0.55, 0.6);
-  head.add(fringe);
+  const hairGroup = new THREE.Group();
+  head.add(hairGroup);
+  const hatGroup = new THREE.Group();
+  head.add(hatGroup);
   for (const sx of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), mDark);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), mats.dark);
     eye.position.set(sx * 0.16, 0.02, 0.385);
     head.add(eye);
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), mShoe);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), mats.shoe);
     shine.position.set(sx * 0.16 + 0.02, 0.05, 0.43);
     head.add(shine);
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), mCheek);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), mats.cheek);
     cheek.position.set(sx * 0.27, -0.08, 0.32); cheek.scale.set(1, 0.6, 0.45);
     head.add(cheek);
   }
-  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.02, 8, 16, Math.PI), mDark);
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.02, 8, 16, Math.PI), mats.dark);
   mouth.position.set(0, -0.08, 0.385); mouth.rotation.z = Math.PI;
   head.add(mouth);
 
@@ -676,9 +889,9 @@ function buildAvatar() {
   const armL = new THREE.Group();
   armL.position.set(-0.43, 1.28, 0);
   {
-    const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.28, 4, 10), mHood);
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.28, 4, 10), mats.hood);
     m.position.y = -0.22; armL.add(m);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), mSkin);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), mats.skin);
     hand.position.y = -0.44; armL.add(hand);
   }
   g.add(armL);
@@ -686,9 +899,31 @@ function buildAvatar() {
   armR.position.x = 0.43;
   g.add(armR);
 
-  return { group: g, legL, legR, armL, armR, head };
+  return { group: g, legL, legR, armL, armR, head, hairGroup, hatGroup, mats };
 }
-const avatar = buildAvatar();
+
+function applyAvatarLook(rig, cfg) {
+  const hood = avOpt(AVATAR_OPTS.hood, cfg.hood);
+  const hair = avOpt(AVATAR_OPTS.hair, cfg.hair);
+  const hat = avOpt(AVATAR_OPTS.hat, cfg.hat);
+  const pack = avOpt(AVATAR_OPTS.pack, cfg.pack);
+  rig.mats.hood.color.set(hood.color);
+  rig.mats.pack.color.set(pack.color);
+  rig.mats.hair.color.set(hair.color);
+  if (hat.id === 'crown') { rig.mats.hat.color.set('#ffd24a'); rig.mats.hatAccent.color.set('#fff6c9'); }
+  else if (hat.id === 'explorer') { rig.mats.hat.color.set('#c9a86a'); rig.mats.hatAccent.color.set('#7a5a2a'); }
+  else if (hat.id === 'cap') { rig.mats.hat.color.set('#ff5a5f'); rig.mats.hatAccent.color.set('#fff3c4'); }
+  else { rig.mats.hat.color.set(hood.color); rig.mats.hatAccent.color.set('#ffb3c7'); }
+  rig.mats.hat.metalness = hat.id === 'crown' ? 0.55 : 0.0;
+  rig.mats.hat.roughness = hat.id === 'crown' ? 0.3 : 0.55;
+  rig.mats.hat.emissive.set(hat.id === 'crown' ? 0x5a3a00 : 0x000000);
+  rig.mats.hat.emissiveIntensity = hat.id === 'crown' ? 0.4 : 0.0;
+  buildHair(rig.hairGroup, hair.style, rig.mats.hair, rig.mats.hatAccent);
+  buildHat(rig.hatGroup, hat.id, rig.mats.hat, rig.mats.hatAccent, rig.mats.hood);
+}
+
+const avatar = createAvatarRig();
+applyAvatarLook(avatar, avatarCfg);
 scene.add(avatar.group);
 const shadow = new THREE.Mesh(
   new THREE.CircleGeometry(0.62, 24),
@@ -750,6 +985,16 @@ const el = {
   toast: $('toast'),
   statDoors: $('statDoors'), statTimer: $('statTimer'), progressDots: $('progressDots'),
   btnOpen: $('btnOpen'), btnJump: $('btnJump'),
+  // v2
+  topMenus: $('topMenus'), btnAvatar: $('btnAvatar'), btnBroadcast: $('btnBroadcast'), btnRanking: $('btnRanking'),
+  avatarOverlay: $('avatarOverlay'), avatarCard: $('avatarCard'), avatarClose: $('avatarClose'), avatarDone: $('avatarDone'), avatarReset: $('avatarReset'),
+  avatarPreview: $('avatarPreview'), avatarPreviewHint: $('avatarPreviewHint'),
+  rankingOverlay: $('rankingOverlay'), rankingCard: $('rankingCard'), rankingClose: $('rankingClose'), rankingDone: $('rankingDone'), rankRows: $('rankRows'), rankMyBest: $('rankMyBest'),
+  broadcastPanel: $('broadcastPanel'), bcStageOverlay: $('bcStageOverlay'), bcTopBug: $('bcTopBug'), bcExitChip: $('bcExitChip'), bcExitArrow: $('bcExitArrow'), bcExitDist: $('bcExitDist'), bcBanner: $('bcBanner'),
+  bcDoors: $('bcDoors'), bcTimer: $('bcTimer'), bcCorrect: $('bcCorrect'), bcWrong: $('bcWrong'), bcBarFill: $('bcBarFill'),
+  bcCard: $('bcCard'), bcDoorBadge: $('bcDoorBadge'), bcTypeBadge: $('bcTypeBadge'), bcPrompt: $('bcPrompt'), bcInput: $('bcInput'), bcStatus: $('bcStatus'), bcCaption: $('bcCaption'),
+  bcMinimap: $('bcMinimap'), bcMapWrap: $('bcMapWrap'),
+  btnCaster: $('btnCaster'), casterLabel: $('casterLabel'), btnFullscreen: $('btnFullscreen'), fsLabel: $('fsLabel'),
 };
 for (let i = 0; i < 10; i++) {
   const d = mk('i');
@@ -770,6 +1015,12 @@ function applyLang() {
   document.querySelectorAll('#langToggle button').forEach((b) => b.classList.toggle('active', b.dataset.lang === state.lang));
   lastPromptKey = '';
   updateHud();
+  // v2: 새 UI도 언어에 맞춰 갱신
+  updateCasterUi();
+  updateFullscreenUi();
+  syncAvatarUi();
+  if (state.uiModal === 'ranking') renderRanking();
+  updateBroadcast();
 }
 
 /* ────────────────────────── HUD ────────────────────────── */
@@ -856,18 +1107,28 @@ function openQuiz(door) {
   resetJoy();
   el.doorPrompt.classList.add('hidden');
   el.quizOverlay.classList.remove('hidden');
+  document.documentElement.classList.add('in-quiz');
   Sfx.click();
   renderQuiz();
+  // v2: 중계 캐스터/패널
+  bc.liveKind = ''; bc.liveText = '';
+  if (state.broadcast) {
+    casterSay(door.isBoss ? 'boss' : 'challenge', { n: door.num });
+    updateBroadcast(true);
+  }
 }
 
 function finishQuiz() {
   cancelQuizTimers();
   el.quizOverlay.classList.add('hidden');
+  document.documentElement.classList.remove('in-quiz');
   quiz.active = false; quiz.door = null; quiz.busy = false; quiz.final = false;
   el.quizBody.innerHTML = '';
   el.quizPrompt.innerHTML = '';
   el.quizFeedback.textContent = '';
   el.quizFeedback.className = '';
+  bc.liveKind = ''; bc.liveText = '';
+  updateBroadcast(true);
 }
 
 function lockQuizControls() {
@@ -882,6 +1143,11 @@ function onWrong(resetUI) {
   Sfx.wrong();
   el.quizFeedback.className = 'wrong';
   el.quizFeedback.textContent = tfSafe('wrong');
+  // v2: 중계 패널 — 빨간 펄스 + 캐스터
+  bc.liveKind = ''; bc.liveText = '';
+  broadcastBanner('wrong', I18N[state.lang].bcWrongPulse);
+  pulseBcCard('wrong');
+  casterSay('wrong', { n: quiz.door ? quiz.door.num : '' });
   quiz.fbTimer = setTimeout(() => {
     quiz.fbTimer = null;
     el.quizFeedback.className = '';
@@ -898,6 +1164,11 @@ function onCorrect() {
   lockQuizControls();
   Sfx.correct();
   const L = I18N[state.lang];
+  // v2: 중계 패널 — 녹색 펄스 + 캐스터
+  bc.liveKind = ''; bc.liveText = '';
+  broadcastBanner('correct', L.bcCorrectPulse);
+  pulseBcCard('correct');
+  casterSay('correct', { n: quiz.door ? quiz.door.num : '' });
   el.quizFeedback.className = 'correct';
   el.quizFeedback.innerHTML = '';
   const line = mk('span');
@@ -927,6 +1198,8 @@ function openDoor(d) {
   if (d.isBoss) Sfx.bossOpen(); else Sfx.doorOpen();
   burstAtDoor(d, d.isBoss ? 90 : 46);
   updateHud();
+  updateBroadcast(true);
+  if (state.solved >= 10) setTimeout(() => casterSay('allOpen'), 1500);
 }
 
 function renderQuiz() {
@@ -960,6 +1233,8 @@ function renderQuiz() {
   else if (q.type === 'order') buildOrderQuiz(v);
   else if (q.type === 'blank') buildBlankQuiz(v);
   else if (q.type === 'speak') buildSpeakQuiz(v);
+  bc.liveKind = ''; bc.liveText = '';
+  updateBroadcast(true);
 }
 
 function buildChoiceQuiz(options, isCorrectFn, isPicture) {
@@ -984,6 +1259,10 @@ function buildChoiceQuiz(options, isCorrectFn, isPicture) {
     }
     b.addEventListener('click', () => {
       if (quiz.busy || quiz.final) return;
+      // v2: 중계 패널에 실시간 선택 표시
+      bc.liveKind = isPicture ? 'picture' : 'choice';
+      bc.liveText = isPicture ? `${opt.emoji} ${opt.label || ''}` : opt;
+      updateBroadcast(true);
       if (isCorrectFn(i)) {
         b.classList.add('correct');
         onCorrect();
@@ -1073,6 +1352,10 @@ function buildOrderQuiz(v) {
       });
       bank.appendChild(b);
     });
+    // v2: 중계 패널에 조립 중인 문장 실시간 표시
+    bc.liveKind = 'order';
+    bc.liveText = quiz.orderSel.map((i) => tokens[i]).join(' ');
+    updateBroadcast();
   }
 
   function checkOrder() {
@@ -1161,6 +1444,12 @@ function buildBlankQuiz(v) {
     if (e.key === 'Enter') { e.preventDefault(); submit(); }
     else if (e.key === 'Escape') { finishQuiz(); }
   });
+  // v2: 중계 패널 — 입력 중인 글자를 실시간으로 표시
+  input.addEventListener('input', () => {
+    bc.liveKind = 'blank';
+    bc.liveText = input.value;
+    updateBroadcast();
+  });
   setTimeout(() => { try { input.focus(); } catch (e) {} }, 70);
 }
 
@@ -1245,6 +1534,7 @@ function buildSpeakQuiz(v) {
       b.textContent = opt;
       b.addEventListener('click', () => {
         if (quiz.busy || quiz.final) return;
+        bc.liveKind = 'speak'; bc.liveText = opt; updateBroadcast(true);
         if (v.fallbackOptions[i] === v.fallbackAnswer) {
           b.classList.add('correct');
           onCorrect();
@@ -1290,6 +1580,7 @@ function buildSpeakQuiz(v) {
       mic.textContent = L.speakStop;
       status.textContent = L.speakListening;
       heard.textContent = '';
+      bc.liveKind = 'speak'; bc.liveText = L.speakListening; updateBroadcast(true);
       rec.onresult = (ev) => {
         const alts = [];
         for (let i = 0; i < ev.results.length; i++) {
@@ -1299,6 +1590,7 @@ function buildSpeakQuiz(v) {
           }
         }
         heard.textContent = L.speakHeard + '“' + (alts[0] || '') + '”';
+        bc.liveKind = 'speak'; bc.liveText = (alts[0] || ''); updateBroadcast(true);
         const pass = alts.some((a) => speechMatches(a, v.accept || [v.sentence]));
         if (pass) {
           sent.style.borderColor = '#22c777';
@@ -1313,6 +1605,7 @@ function buildSpeakQuiz(v) {
         listening = false;
         mic.classList.remove('listening');
         mic.textContent = L.speakPress;
+        bc.liveKind = ''; bc.liveText = ''; updateBroadcast(true);
         showFallback(ev && ev.error === 'no-speech' ? L.speakNoMatch : L.speakUnsupported);
       };
       rec.onend = () => {
@@ -1524,6 +1817,10 @@ let keys = {};
 window.addEventListener('keydown', (e) => {
   const tag = e.target && e.target.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (state.uiModal) {
+    if (e.code === 'Escape') closeUiModal();
+    return;
+  }
   if (e.code === 'Escape') {
     if (state.mapOpen) { closeMap(); return; }
     if (quiz.active && !quiz.final) { finishQuiz(); return; }
@@ -1542,7 +1839,7 @@ window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 window.addEventListener('blur', () => { keys = {}; resetJoy(); });
 
 function doJump() {
-  if (!state.running || state.escaped || quiz.active || state.mapOpen) return;
+  if (!state.running || state.escaped || quiz.active || state.mapOpen || state.uiModal) return;
   if (!player.grounded) return;
   player.grounded = false;
   player.vy = 7.3;
@@ -1550,7 +1847,7 @@ function doJump() {
 }
 
 function interact() {
-  if (!state.running || state.escaped || quiz.active || state.mapOpen) return;
+  if (!state.running || state.escaped || quiz.active || state.mapOpen || state.uiModal) return;
   const d = nearestLockedDoor(4.4);
   if (d) openQuiz(d);
   else toast(I18N[state.lang].toastNoDoor);
@@ -1571,7 +1868,7 @@ canvas.addEventListener('pointermove', (e) => {
   const dx = e.clientX - drag.lx, dy = e.clientY - drag.ly;
   drag.lx = e.clientX; drag.ly = e.clientY;
   drag.moved += Math.abs(dx) + Math.abs(dy);
-  if (quiz.active || state.mapOpen || state.escaped || !state.started) return;
+  if (quiz.active || state.mapOpen || state.escaped || !state.started || state.broadcast || state.uiModal) return;
   const k = e.pointerType === 'touch' ? 0.0062 : 0.0052;
   cam.yaw -= dx * k;
   cam.pitch = clamp(cam.pitch + dy * 0.0036, 0.14, 1.05);
@@ -1585,7 +1882,7 @@ function endDrag(e) {
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', (e) => { if (drag && drag.id === e.pointerId) drag = null; });
 canvas.addEventListener('wheel', (e) => {
-  if (quiz.active || state.mapOpen) return;
+  if (quiz.active || state.mapOpen || state.broadcast || state.uiModal) return;
   e.preventDefault();
   cam.dist = clamp(cam.dist + Math.sign(e.deltaY) * 0.6, 5.2, 11);
 }, { passive: false });
@@ -1593,10 +1890,25 @@ canvas.addEventListener('wheel', (e) => {
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 function tryTapDoor(cx, cy) {
+  if (!state.running || state.escaped || quiz.active || state.mapOpen || state.uiModal) return;
   const rect = canvas.getBoundingClientRect();
   ndc.x = ((cx - rect.left) / rect.width) * 2 - 1;
   ndc.y = -((cy - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(ndc, camera);
+  // v2: 벽면 브랜드 배너/포스터 클릭 → 새 탭으로 해당 사이트 열기
+  const posterHits = posterHitMeshes.length ? raycaster.intersectObjects(posterHitMeshes, false) : [];
+  if (posterHits.length) {
+    const ph = posterHits[0];
+    const url = ph.object.userData.posterUrl;
+    const distP = Math.hypot(player.x - ph.point.x, player.z - ph.point.z);
+    // 벽 뒤에 가려진 배너가 잘못 눌리지 않도록 거리·시야 확인
+    if (url && distP <= 28 && hasLineOfSight(player.x, player.z, ph.point.x, ph.point.z)) {
+      Sfx.click();
+      toast(I18N[state.lang].posterOpen);
+      try { window.open(url, '_blank', 'noopener'); } catch (err) { try { window.open(url, '_blank'); } catch (err2) {} }
+      return;
+    }
+  }
   const hits = raycaster.intersectObjects(doorHitMeshes, false);
   if (!hits.length) return;
   for (const h of hits) {
@@ -1720,10 +2032,11 @@ const confetti = (() => {
 const projV = new THREE.Vector3();
 function burstAtDoor(d, n) {
   projV.set(d.x, 2.2, d.z).project(camera);
-  const sx = (projV.x * 0.5 + 0.5) * window.innerWidth;
-  const sy = (-projV.y * 0.5 + 0.5) * window.innerHeight;
-  if (sx > -40 && sx < window.innerWidth + 40 && sy > -40 && sy < window.innerHeight + 40) confetti.burst(sx, sy, n);
-  else confetti.burst(window.innerWidth / 2, window.innerHeight * 0.4, Math.min(n, 34));
+  const vs = getViewSize();
+  const sx = (projV.x * 0.5 + 0.5) * vs.w;
+  const sy = (-projV.y * 0.5 + 0.5) * vs.h;
+  if (sx > -40 && sx < vs.w + 40 && sy > -40 && sy < vs.h + 40) confetti.burst(sx, sy, n);
+  else confetti.burst(vs.w / 2, vs.h * 0.4, Math.min(n, 34));
 }
 
 /* ────────────────────────── 게임 진행 ────────────────────────── */
@@ -1743,6 +2056,7 @@ function resetRun() {
   el.quizOverlay.classList.add('hidden');
   el.mapOverlay.classList.add('hidden');
   el.resultOverlay.classList.add('hidden');
+  document.documentElement.classList.remove('in-quiz', 'escaped-ui');
   quiz.active = false; quiz.door = null; quiz.busy = false; quiz.final = false;
   state.mapOpen = false;
   state.escaped = false; state.newRecord = false;
@@ -1760,7 +2074,9 @@ function resetRun() {
   resetJoy();
   confetti.clear();
   lastTimerText = '';
+  bc.liveKind = ''; bc.liveText = ''; bc.captionKey = ''; bc.captionVars = {};
   updateHud();
+  updateBroadcast(true);
 }
 
 function startGame() {
@@ -1770,6 +2086,9 @@ function startGame() {
   el.startOverlay.classList.add('hidden');
   document.documentElement.classList.add('started');
   resetRun();
+  // v2: 중계 캐스터 시작 멘트
+  casterSay('start');
+  updateBroadcast(true);
 }
 
 function renderResult() {
@@ -1808,6 +2127,13 @@ function triggerSuccess() {
   }
   renderResult();
   el.resultOverlay.classList.remove('hidden');
+  document.documentElement.classList.add('escaped-ui');
+  // v2: 가상 랭킹에 내 탈출 기록 저장 + 중계 배너/캐스터
+  saveEscapeRecord();
+  broadcastBanner('correct', I18N[state.lang].bcSuccessPulse);
+  pulseBcCard('correct');
+  casterSay('escape', {});
+  updateBroadcast(true);
 }
 
 el.btnStart.addEventListener('click', startGame);
@@ -1836,13 +2162,562 @@ document.querySelectorAll('#langToggle button').forEach((b) => {
   b.addEventListener('click', () => { Sfx.click(); setLang(b.dataset.lang); });
 });
 
+/* ══════════════════════ v2: 아바타 꾸미기 · 중계 · 캐스터 · 랭킹 ══════════════════════ */
+const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// 중계 모드 · 점수판/보드 레이아웃과 같은 화면 크기 계산 (데스크톱: 오른쪽 380px 패널 / 모바일: 아래 46vh 패널)
+function getViewSize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  if (state.broadcast) {
+    if (w >= 760) return { w: Math.max(280, w - 380), h };
+    const ph = Math.round(h * 0.46);
+    return { w, h: Math.max(180, h - ph) };
+  }
+  return { w, h };
+}
+
+/* ───────── 아바타 실시간 3D 미리보기 (별도 렌더러 · 모달 열렸을 때만 렌더) ───────── */
+const avatarPreview = (() => {
+  const cv = $('avatarPreview');
+  let ok = false;
+  let rend = null, pscene = null, pcam = null, rig = null;
+  try {
+    rend = new THREE.WebGLRenderer({ canvas: cv, antialias: !IS_SOFT_GL, alpha: true, powerPreference: 'low-power' });
+    rend.outputColorSpace = THREE.SRGBColorSpace;
+    rend.setClearColor(0x000000, 0);
+    pscene = new THREE.Scene();
+    pcam = new THREE.PerspectiveCamera(32, 1, 0.1, 30);
+    pcam.position.set(0, 1.5, 4.9);
+    pcam.lookAt(0, 1.18, 0);
+    pscene.add(new THREE.HemisphereLight(0xffffff, 0xffe6c0, 1.45));
+    const d = new THREE.DirectionalLight(0xffffff, 1.35);
+    d.position.set(2.5, 4.5, 3.5);
+    pscene.add(d);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.18, 0.12, 36), new THREE.MeshStandardMaterial({ color: 0xffe6a8, roughness: 0.6 }));
+    disc.position.y = 0.04;
+    pscene.add(disc);
+    rig = createAvatarRig();
+    applyAvatarLook(rig, avatarCfg);
+    pscene.add(rig.group);
+    ok = true;
+  } catch (e) { ok = false; }
+  return {
+    ok,
+    apply(cfg) { if (ok) applyAvatarLook(rig, cfg); },
+    resize() {
+      if (!ok) return;
+      const r = cv.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) return;
+      rend.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      rend.setSize(Math.round(r.width), Math.round(r.height), false);
+      pcam.aspect = r.width / r.height;
+      pcam.updateProjectionMatrix();
+    },
+    frame() {
+      if (!ok) return;
+      const t = performance.now();
+      rig.group.rotation.y += 0.012;
+      rig.group.position.y = Math.abs(Math.sin(t / 520)) * 0.045;
+      rig.armR.rotation.set(-0.15, 0, 2.15 + Math.sin(t / 210) * 0.32);
+      rend.render(pscene, pcam);
+    },
+  };
+})();
+
+function saveAvatarCfg() {
+  try { localStorage.setItem(AVATAR_KEY, JSON.stringify(avatarCfg)); } catch (e) {}
+}
+
+function buildAvatarUi() {
+  for (const part of ['hood', 'hair', 'hat', 'pack']) {
+    const host = $('av' + capitalize(part));
+    if (!host) continue;
+    host.innerHTML = '';
+    for (const opt of AVATAR_OPTS[part]) {
+      const b = mk('button');
+      b.type = 'button';
+      b.dataset.part = part;
+      b.dataset.id = opt.id;
+      if (part === 'hood' || part === 'pack') {
+        b.className = 'avColor';
+        b.style.background = opt.color;
+      } else {
+        b.className = 'avChip';
+        if (opt.color) { const dot = mk('span'); dot.className = 'dot'; dot.style.background = opt.color; b.appendChild(dot); }
+        if (opt.icon) { const ic = mk('span'); ic.textContent = opt.icon; b.appendChild(ic); }
+        const lb = mk('span'); lb.dataset.i18n = `av${capitalize(part)}_${opt.id}`; lb.textContent = ''; b.appendChild(lb);
+      }
+      b.addEventListener('click', () => setAvatarPart(part, opt.id));
+      host.appendChild(b);
+    }
+  }
+  syncAvatarUi();
+}
+
+function syncAvatarUi() {
+  const L = I18N[state.lang];
+  const hint = el.avatarPreviewHint;
+  if (hint) hint.textContent = avatarPreview.ok ? L.avatarPreviewHint : L.avatarPreviewUnsupported;
+  if (!el.avatarPreview) return;
+  el.avatarPreview.style.visibility = avatarPreview.ok ? 'visible' : 'hidden';
+  document.querySelectorAll('#avatarOptions [data-part]').forEach((b) => {
+    const part = b.dataset.part, id = b.dataset.id;
+    b.classList.toggle('selected', avatarCfg[part] === id);
+    const label = L[`av${capitalize(part)}_${id}`] || id;
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    const lbl = b.querySelector('[data-i18n]');
+    if (lbl) lbl.textContent = L[lbl.dataset.i18n] || label;
+  });
+}
+
+function setAvatarPart(part, id) {
+  if (!AVATAR_OPTS[part]) return;
+  avatarCfg[part] = avOpt(AVATAR_OPTS[part], id).id;
+  applyAvatarLook(avatar, avatarCfg);
+  avatarPreview.apply(avatarCfg);
+  saveAvatarCfg();
+  syncAvatarUi();
+  Sfx.click();
+}
+
+/* ───────── UI 모달 (아바타 · 랭킹) ───────── */
+function openUiModal(kind) {
+  if (state.uiModal) return;
+  state.uiModal = kind;
+  document.documentElement.classList.add('modal-open');
+  keys = {}; resetJoy();
+  if (kind === 'avatar') {
+    el.avatarOverlay.classList.remove('hidden');
+    syncAvatarUi();
+    avatarPreview.apply(avatarCfg);
+    avatarPreview.resize();
+  } else if (kind === 'ranking') {
+    renderRanking();
+    el.rankingOverlay.classList.remove('hidden');
+  }
+  Sfx.click();
+}
+function closeUiModal() {
+  if (!state.uiModal) return;
+  const kind = state.uiModal;
+  state.uiModal = null;
+  document.documentElement.classList.remove('modal-open');
+  if (kind === 'avatar') {
+    el.avatarOverlay.classList.add('hidden');
+    saveAvatarCfg();
+    toast(I18N[state.lang].avatarSaved);
+  } else if (kind === 'ranking') {
+    el.rankingOverlay.classList.add('hidden');
+  }
+  Sfx.click();
+  updateBroadcast();
+}
+
+/* ───────── v2: 가상 방탈랭킹 (localStorage 전용 · 본 DB 미연동) ───────── */
+const RANKING_KEY = 'escape3d_records_v1';
+const RANK_SAMPLE = [
+  { name: '김하늘', flag: '🇰🇷', emoji: '🦊', time: 72.4, accuracy: 100 },
+  { name: 'Minji', flag: '🇰🇷', emoji: '🐰', time: 88.75, accuracy: 91 },
+  { name: 'Jun', flag: '🇰🇷', emoji: '🐼', time: 105.1, accuracy: 86 },
+  { name: 'Sara', flag: '🇺🇸', emoji: '🐻', time: 123.55, accuracy: 80 },
+  { name: '박도윤', flag: '🇰🇷', emoji: '🐯', time: 142.05, accuracy: 75 },
+];
+function loadEscapeRecords() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(RANKING_KEY) || '[]');
+    if (Array.isArray(arr)) return arr.filter((r) => r && typeof r.time === 'number' && isFinite(r.time) && r.time > 0).slice(-30);
+  } catch (e) {}
+  return [];
+}
+function saveEscapeRecord() {
+  const attempts = state.correct + state.wrong;
+  const rec = {
+    time: +state.elapsed.toFixed(2),
+    accuracy: attempts ? Math.round((state.correct / attempts) * 100) : 100,
+    correct: state.correct, wrong: state.wrong, at: Date.now(),
+  };
+  const arr = loadEscapeRecords();
+  arr.push(rec);
+  try { localStorage.setItem(RANKING_KEY, JSON.stringify(arr.slice(-30))); } catch (e) {}
+}
+function renderRanking() {
+  if (!el.rankRows) return;
+  const L = I18N[state.lang];
+  const mine = loadEscapeRecords().map((r) => ({ name: L.rankMe, tag: L.rankMeTag, emoji: '🎮', time: r.time, accuracy: r.accuracy, me: true }));
+  const all = [...RANK_SAMPLE.map((r) => ({ ...r, me: false })), ...mine];
+  all.sort((a, b) => a.time - b.time || b.accuracy - a.accuracy);
+  el.rankRows.innerHTML = '';
+  if (!mine.length) {
+    const nr = mk('div'); nr.id = 'rankNoRecord'; nr.textContent = L.rankNoRecord;
+    el.rankRows.appendChild(nr);
+  }
+  const medals = ['🥇', '🥈', '🥉'];
+  all.forEach((r, i) => {
+    const row = mk('div');
+    row.className = 'rankRow' + (r.me ? ' me' : '');
+    if (r.me) row.dataset.me = '1';
+    const rk = mk('span'); rk.className = 'rk'; rk.textContent = medals[i] || String(i + 1);
+    const pl = mk('span'); pl.className = 'pl';
+    const em = mk('span'); em.className = 'em'; em.textContent = r.emoji; pl.appendChild(em);
+    const nm = mk('span'); nm.className = 'nm'; nm.textContent = r.name; pl.appendChild(nm);
+    if (r.me) { const tg = mk('span'); tg.className = 'meTag'; tg.textContent = r.tag; pl.appendChild(tg); }
+    const tm = mk('span'); tm.className = 'tm'; tm.textContent = fmtTime(r.time);
+    const ac = mk('span'); ac.className = 'ac'; ac.textContent = `${Math.round(r.accuracy)}%`;
+    row.append(rk, pl, tm, ac);
+    el.rankRows.appendChild(row);
+  });
+  if (mine.length) {
+    const best = mine.reduce((a, b) => (b.time < a.time ? b : a));
+    const idx = all.indexOf(best) + 1;
+    const place = medals[idx - 1] || (state.lang === 'en' ? '#' + idx : idx + '위');
+    el.rankMyBest.textContent = `${L.rankMyBest}: ${fmtTime(best.time)} · ${place} / ${all.length}${state.lang === 'en' ? '' : '명'}`;
+  } else {
+    el.rankMyBest.textContent = '';
+  }
+}
+
+/* ───────── v2: 중계 모드 · 드론 카메라 · 캐스터 ───────── */
+const bc = {
+  liveKind: '', liveText: '', captionKey: '', captionVars: {},
+  bannerTimer: null, cardTimer: null, lastLive: 0,
+};
+const bcCam = { yaw: 0.9, pitch: 0.8, dist: 13.5, cur: new THREE.Vector3(), target: new THREE.Vector3(), init: false };
+
+function updateBroadcastCamera(dt) {
+  bcCam.yaw += dt * 0.14; // 드론이 천천히 원을 그리며 돈다
+  if (!bcCam.init) {
+    bcCam.init = true;
+    bcCam.target.set(player.x, 1.0, player.z);
+    bcCam.cur.copy(camera.position);
+  }
+  const kT = 1 - Math.exp(-6 * dt);
+  bcCam.target.x = lerp(bcCam.target.x, player.x, kT);
+  bcCam.target.y = lerp(bcCam.target.y, 1.0 + player.y * 0.5, kT);
+  bcCam.target.z = lerp(bcCam.target.z, player.z, kT);
+  const cp = Math.cos(bcCam.pitch), sp = Math.sin(bcCam.pitch);
+  const tx = bcCam.target.x + Math.sin(bcCam.yaw) * cp * bcCam.dist;
+  const ty = bcCam.target.y + sp * bcCam.dist;
+  const tz = bcCam.target.z + Math.cos(bcCam.yaw) * cp * bcCam.dist;
+  const kP = 1 - Math.exp(-4.5 * dt);
+  bcCam.cur.x = lerp(bcCam.cur.x, tx, kP);
+  bcCam.cur.y = lerp(bcCam.cur.y, ty, kP);
+  bcCam.cur.z = lerp(bcCam.cur.z, tz, kP);
+  camera.position.copy(bcCam.cur);
+  camera.lookAt(bcCam.target.x, bcCam.target.y, bcCam.target.z);
+}
+
+function setBroadcast(on) {
+  on = !!on;
+  if (state.broadcast === on) return;
+  state.broadcast = on;
+  document.documentElement.classList.toggle('broadcast', on);
+  el.btnBroadcast.classList.toggle('active', on);
+  el.broadcastPanel.classList.toggle('hidden', !on);
+  el.bcStageOverlay.classList.toggle('hidden', !on);
+  if (on) {
+    bcCam.init = false;
+    bcCam.yaw = cam.yaw - Math.PI * 0.5;
+    keys = {}; resetJoy();
+    el.bcBanner.className = 'notranslate';
+    el.bcCard.className = 'notranslate';
+  } else {
+    stopCasterVoice();
+    clearTimeout(bc.bannerTimer); clearTimeout(bc.cardTimer);
+    el.bcBanner.className = 'notranslate';
+    el.bcCard.className = 'notranslate';
+    bcCam.init = false;
+  }
+  Sfx.click();
+  onResize();
+  updateBroadcast();
+  updateBroadcastLive(performance.now(), true);
+}
+
+function getFocusDoor() {
+  if (quiz.active && quiz.door) return quiz.door;
+  if (state.nearDoor) return state.nearDoor;
+  return doors.find((d) => !d.open) || null;
+}
+
+function updateBroadcast() {
+  if (!state.broadcast || !el.broadcastPanel) return;
+  const L = I18N[state.lang];
+  el.bcDoors.textContent = `${state.solved}/10`;
+  el.bcCorrect.textContent = String(state.correct);
+  el.bcWrong.textContent = String(state.wrong);
+  el.bcBarFill.style.width = `${state.solved * 10}%`;
+  // 문제 카드 (선택된 문 — 진행 중인 퀴즈 > 가까운 문 > 다음 문)
+  const focus = getFocusDoor();
+  const q = focus ? QUESTIONS[focus.num - 1] : null;
+  const v = q ? q[state.lang] : null;
+  const grid = $('bcDoorsGrid');
+  if (grid) {
+    for (let i = 0; i < grid.children.length; i++) {
+      const it = grid.children[i];
+      it.classList.toggle('done', !!(doors[i] && doors[i].open));
+      it.classList.toggle('now', !!(focus && focus.num === i + 1 && !doors[i].open));
+    }
+  }
+  if (focus && q && v) {
+    el.bcDoorBadge.textContent = tf(focus.isBoss ? L.quizBossBadge : L.quizDoorBadge, { n: focus.num });
+    el.bcDoorBadge.classList.toggle('boss', !!focus.isBoss);
+    el.bcTypeBadge.textContent = L['type' + q.type.charAt(0).toUpperCase() + q.type.slice(1)] || '';
+    el.bcPrompt.innerHTML = '';
+    const p = mk('div'); p.textContent = v.prompt; el.bcPrompt.appendChild(p);
+    if (q.type === 'order' && v.sub) { const s = mk('div'); s.className = 'bcSub'; s.textContent = v.sub; el.bcPrompt.appendChild(s); }
+  } else {
+    el.bcDoorBadge.textContent = '—';
+    el.bcDoorBadge.classList.remove('boss');
+    el.bcTypeBadge.textContent = '';
+    el.bcPrompt.textContent = state.escaped ? L.bcStatusSuccess : (state.started ? L.bcStatusIdle : L.bcWaitingStart);
+  }
+  // 상태 배지
+  let stText = '', stCls = '';
+  if (!state.started) stText = L.bcWaitingStart;
+  else if (state.escaped) { stText = L.bcStatusSuccess; stCls = 'success'; }
+  else if (quiz.active) {
+    if (quiz.busy && quiz.final) { stText = L.bcStatusCorrect; stCls = 'correct'; }
+    else if (quiz.busy) { stText = L.bcStatusWrong; stCls = 'wrong'; }
+    else stText = tf(L.bcStatusChallenge, { n: quiz.door ? quiz.door.num : '' });
+  } else if (state.nearDoor) stText = tf(L.bcStatusNear, { n: state.nearDoor.num });
+  else if (focus) stText = tf(L.bcStatusNext, { n: focus.num });
+  else stText = L.bcStatusIdle;
+  el.bcStatus.textContent = stText;
+  el.bcStatus.className = 'notranslate' + (stCls ? ' ' + stCls : '');
+  // 실시간 입력 줄
+  let inText = '', inCls = 'empty', typing = false;
+  if (quiz.active && quiz.q) {
+    const t = quiz.q.type;
+    if (t === 'blank') {
+      inText = `${L.bcAnswerInput}: ${bc.liveText || L.bcNoInput}`;
+      if (bc.liveText) { inCls = ''; typing = true; }
+    } else if (t === 'order') {
+      inText = `${L.bcStatusOrder}: ${bc.liveText || L.bcNoInput}`;
+      if (bc.liveText) inCls = '';
+    } else if (t === 'choice' || t === 'picture') {
+      inText = bc.liveText ? `👉 ${bc.liveText}` : L.bcStatusChoice;
+      if (bc.liveText) inCls = '';
+    } else if (t === 'speak') {
+      inText = bc.liveText ? `🎤 ${bc.liveText}` : L.bcStatusSpeak;
+      if (bc.liveText) inCls = '';
+    }
+  } else if (state.escaped) {
+    inText = `🎉 ${fmtTime(state.elapsed)}`; inCls = '';
+  } else if (state.nearDoor) {
+    inText = `${tf(L.promptOpen, { n: state.nearDoor.num })} · E / 🔓`;
+  } else {
+    inText = L.bcNoInput;
+  }
+  el.bcInput.textContent = inText;
+  el.bcInput.className = 'notranslate' + (inCls ? ' ' + inCls : '') + (typing ? ' typing' : '');
+  // 캡션
+  el.bcCaption.textContent = bc.captionKey ? casterLine(bc.captionKey, bc.captionVars) : '';
+}
+
+function updateBroadcastLive(now, force) {
+  if (!state.broadcast) return;
+  if (!force && now - bc.lastLive < 80) return;
+  bc.lastLive = now;
+  el.bcTimer.textContent = `${pad2(Math.floor(state.elapsed / 60))}:${pad2(Math.floor(state.elapsed % 60))}`;
+  const dx = exitPos.x - player.x, dz = exitPos.z - player.z;
+  const dist = Math.hypot(dx, dz);
+  el.bcExitDist.textContent = `${Math.max(1, Math.round((dist / CELL) * 2))}m`;
+  const fx = -Math.sin(bcCam.yaw), fz = -Math.cos(bcCam.yaw);
+  const rx = -fz, rz = fx;
+  const up = dx * fx + dz * fz, right = dx * rx + dz * rz;
+  const ang = (Math.atan2(right, up) * 180) / Math.PI;
+  el.bcExitArrow.style.transform = `rotate(${ang.toFixed(0)}deg)`;
+  updateBroadcast();
+  // 중계 패널 실시간 미니맵 (데스크톱)
+  if (el.bcMinimap && el.bcMapWrap && el.bcMapWrap.offsetParent !== null) {
+    try { drawMinimap(el.bcMinimap, false); } catch (e) {}
+  }
+}
+
+function broadcastBanner(kind, text) {
+  if (!el.bcBanner) return;
+  el.bcBanner.textContent = text || '';
+  el.bcBanner.className = `notranslate show ${kind}`;
+  clearTimeout(bc.bannerTimer);
+  bc.bannerTimer = setTimeout(() => { el.bcBanner.className = 'notranslate'; bc.bannerTimer = null; }, 1900);
+  updateBroadcast();
+}
+function pulseBcCard(kind) {
+  if (!el.bcCard) return;
+  el.bcCard.className = `notranslate pulse${kind === 'correct' ? 'Correct' : 'Wrong'}`;
+  clearTimeout(bc.cardTimer);
+  bc.cardTimer = setTimeout(() => { el.bcCard.className = 'notranslate'; bc.cardTimer = null; }, 950);
+}
+
+/* ───────── AI 캐스터 해설 (younggo-voice-api /api/tts 우선 → 실패 시 Web Speech 폴백) ───────── */
+const TTS_ENDPOINT = 'https://younggo-voice-api.vercel.app/api/tts';
+const casterAudio = { token: 0, audio: null, url: '', source: '' };
+function casterLine(key, vars = {}) {
+  const tbl = CASTER[state.lang] || CASTER.ko;
+  return tf(tbl[key] != null ? tbl[key] : key, vars || {});
+}
+function setCaption(key, vars = {}) {
+  bc.captionKey = key; bc.captionVars = vars || {};
+  if (el.bcCaption) el.bcCaption.textContent = key ? casterLine(key, vars) : '';
+}
+function casterSay(key, vars = {}) {
+  setCaption(key, vars);
+  if (!state.caster || !state.broadcast) return;
+  playCasterVoice(casterLine(key, vars), state.lang);
+}
+function setCasterSpeaking(on) {
+  if (el.btnCaster) el.btnCaster.classList.toggle('speaking', !!on);
+}
+function stopCasterVoice() {
+  casterAudio.token += 1;
+  try {
+    if (casterAudio.audio) {
+      casterAudio.audio.onended = null; casterAudio.audio.onerror = null;
+      casterAudio.audio.pause();
+    }
+  } catch (e) {}
+  casterAudio.audio = null;
+  if (casterAudio.url) { try { URL.revokeObjectURL(casterAudio.url); } catch (e) {} casterAudio.url = ''; }
+  try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+  setCasterSpeaking(false);
+}
+function webSpeechSay(text, lang) {
+  try {
+    if (!('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang === 'en' ? 'en-US' : 'ko-KR';
+    u.rate = 1.02; u.pitch = 1.0;
+    u.onstart = () => setCasterSpeaking(true);
+    u.onend = () => setCasterSpeaking(false);
+    u.onerror = () => setCasterSpeaking(false);
+    synth.speak(u);
+  } catch (e) {}
+}
+async function playCasterVoice(text, lang) {
+  stopCasterVoice();
+  const my = casterAudio.token;
+  setCasterSpeaking(true);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 7000);
+  try {
+    const u = new URL(TTS_ENDPOINT);
+    u.searchParams.set('text', text);
+    u.searchParams.set('voice', lang === 'en' ? 'en-US-GuyNeural' : 'ko-KR-InJoonNeural');
+    u.searchParams.set('rate', '+0%');
+    const res = await fetch(u.toString(), { signal: ctrl.signal, mode: 'cors' });
+    if (!res.ok) throw new Error('tts ' + res.status);
+    const buf = await res.arrayBuffer();
+    if (my !== casterAudio.token) return;
+    if (!buf || buf.byteLength < 256) throw new Error('tts empty');
+    const url = URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' }));
+    const audio = new Audio(url);
+    casterAudio.audio = audio; casterAudio.url = url; casterAudio.source = 'api';
+    audio.onended = () => { if (my === casterAudio.token) setCasterSpeaking(false); };
+    audio.onerror = () => {
+      if (my !== casterAudio.token) return;
+      setCasterSpeaking(false);
+      casterAudio.source = 'webspeech';
+      webSpeechSay(text, lang);
+    };
+    await audio.play();
+  } catch (e) {
+    if (my !== casterAudio.token) return;
+    casterAudio.source = 'webspeech';
+    webSpeechSay(text, lang);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function updateCasterUi() {
+  if (!el.casterLabel) return;
+  const L = I18N[state.lang];
+  el.casterLabel.textContent = state.caster ? L.casterOn : L.casterOff;
+  el.btnCaster.classList.toggle('on', state.caster);
+  el.btnCaster.dataset.on = state.caster ? '1' : '0';
+}
+
+/* ───────── 크게 보기 (Fullscreen API → 미지원/거부 시 CSS 100vw×100vh 폴백) ───────── */
+function isFullscreenNow() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement || document.documentElement.classList.contains('bc-faux-full'));
+}
+function updateFullscreenUi() {
+  if (!el.fsLabel) return;
+  const on = isFullscreenNow();
+  const L = I18N[state.lang];
+  el.fsLabel.textContent = on ? L.fullscreenExit : L.fullscreen;
+  el.btnFullscreen.classList.toggle('on', on);
+  el.btnFullscreen.dataset.on = on ? '1' : '0';
+}
+async function toggleFullscreen() {
+  const html = document.documentElement;
+  if (isFullscreenNow()) {
+    if (document.fullscreenElement && document.exitFullscreen) { try { await document.exitFullscreen(); } catch (e) {} }
+    else if (document.webkitFullscreenElement && document.webkitExitFullscreen) { try { document.webkitExitFullscreen(); } catch (e) {} }
+    html.classList.remove('bc-faux-full');
+  } else {
+    let ok = false;
+    const req = html.requestFullscreen || html.webkitRequestFullscreen;
+    if (req) {
+      try { await req.call(html); ok = !!(document.fullscreenElement || document.webkitFullscreenElement); } catch (e) { ok = false; }
+    }
+    if (!ok) html.classList.add('bc-faux-full');
+  }
+  updateFullscreenUi();
+  onResize();
+}
+document.addEventListener('fullscreenchange', () => { updateFullscreenUi(); onResize(); });
+document.addEventListener('webkitfullscreenchange', () => { updateFullscreenUi(); onResize(); });
+
+/* ───────── v2: 이벤트 연결 ───────── */
+buildAvatarUi();
+(function buildBcDoorGrid() {
+  const grid = $('bcDoorsGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  for (let i = 0; i < 10; i++) {
+    const d = mk('i');
+    d.textContent = String(i + 1);
+    if (i === 9) d.classList.add('boss');
+    grid.appendChild(d);
+  }
+})();
+el.btnAvatar.addEventListener('click', () => { if (quiz.active || state.mapOpen) return; openUiModal('avatar'); });
+el.btnRanking.addEventListener('click', () => { if (quiz.active || state.mapOpen) return; openUiModal('ranking'); });
+el.btnBroadcast.addEventListener('click', () => { if (quiz.active || state.mapOpen) return; setBroadcast(!state.broadcast); });
+el.avatarClose.addEventListener('click', closeUiModal);
+el.avatarDone.addEventListener('click', closeUiModal);
+el.avatarOverlay.addEventListener('click', (e) => { if (e.target === el.avatarOverlay) closeUiModal(); });
+el.avatarReset.addEventListener('click', () => {
+  avatarCfg = { ...AVATAR_DEFAULTS };
+  applyAvatarLook(avatar, avatarCfg);
+  avatarPreview.apply(avatarCfg);
+  saveAvatarCfg();
+  syncAvatarUi();
+  Sfx.click();
+});
+el.rankingClose.addEventListener('click', closeUiModal);
+el.rankingDone.addEventListener('click', closeUiModal);
+el.rankingOverlay.addEventListener('click', (e) => { if (e.target === el.rankingOverlay) closeUiModal(); });
+el.btnCaster.addEventListener('click', () => {
+  state.caster = !state.caster;
+  updateCasterUi();
+  if (state.caster) casterSay('casterOn');
+  else stopCasterVoice();
+  updateBroadcast();
+  Sfx.click();
+});
+el.btnFullscreen.addEventListener('click', () => { Sfx.click(); toggleFullscreen(); });
+
 /* ────────────────────────── 프레임 업데이트 ────────────────────────── */
 let clock = 0;
 let lastMapDraw = 0;
 let lastPromptKey = '';
 
 function updateInput(dt) {
-  const blocked = !state.running || state.escaped || quiz.active || state.mapOpen;
+  const blocked = !state.running || state.escaped || quiz.active || state.mapOpen || state.uiModal;
   let ix = 0, iz = 0;
   if (!blocked) {
     if (keys['KeyW'] || keys['ArrowUp']) iz += 1;
@@ -2048,14 +2923,15 @@ function applyPixelRatio() {
   renderer.setPixelRatio(Math.max(0.35, base * resScale));
 }
 function onResize() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const vs = getViewSize();
   applyPixelRatio();
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.fov = w / h < 0.75 ? 66 : 57;
+  renderer.setSize(vs.w, vs.h, false);
+  camera.aspect = vs.w / vs.h;
+  camera.fov = vs.w / vs.h < 0.75 ? 66 : 57;
   camera.updateProjectionMatrix();
   confetti.resize();
   if (state.mapOpen) sizeBigMap();
+  if (state.uiModal === 'avatar') avatarPreview.resize();
 }
 window.addEventListener('resize', onResize);
 
@@ -2080,7 +2956,7 @@ function stepGame(dt) {
   clock += dt;
   updateInput(dt);
   animateAvatar(dt);
-  updateCamera(dt);
+  if (state.broadcast) updateBroadcastCamera(dt); else updateCamera(dt);
   updateDoors(dt);
   updateWorldFx(dt);
 }
@@ -2096,6 +2972,8 @@ function loop(now) {
   updateTimer(now);
   updateNearDoor();
   updateMinimap(now);
+  updateBroadcastLive(now);
+  if (state.uiModal === 'avatar') avatarPreview.frame(dt);
   confetti.tick(dt);
   renderer.render(scene, camera);
 }
@@ -2120,7 +2998,29 @@ for (const d of doors) resetDoor(d);
 
 // 테스트/디버그용 읽기 전용 정보 (정답은 노출하지 않음)
 window.__escape3d = {
-  version: '1.0',
+  version: '2.0',
+  // v2 검증용 읽기 전용 정보
+  getAvatarCfg: () => ({ ...avatarCfg }),
+  getBroadcastState: () => ({
+    on: state.broadcast,
+    caster: state.caster,
+    fullscreen: isFullscreenNow(),
+    fauxFull: document.documentElement.classList.contains('bc-faux-full'),
+    panelVisible: !el.broadcastPanel.classList.contains('hidden'),
+    casterSource: casterAudio.source,
+    caption: el.bcCaption ? el.bcCaption.textContent : '',
+    status: el.bcStatus ? el.bcStatus.textContent : '',
+    input: el.bcInput ? el.bcInput.textContent : '',
+    view: getViewSize(),
+  }),
+  getRankingRecords: () => loadEscapeRecords(),
+  getCanvasRect: () => { const r = canvas.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; },
+  getPosterScreens: () => posterHitMeshes.map((m) => {
+    const v = new THREE.Vector3();
+    m.getWorldPosition(v);
+    v.project(camera);
+    return { id: m.userData.posterId, x: (v.x * 0.5 + 0.5) * getViewSize().w, y: (-v.y * 0.5 + 0.5) * getViewSize().h, visible: v.z < 1 };
+  }),
   // 테스트용: 문이 화면 어디에 그려졌는지(뷰포트 px) — 정답 정보 아님
   // 테스트/스크린샷용: 렌더 해상도 배율 (null = 자동)
   setQuality: (scale) => {
@@ -2143,6 +3043,7 @@ window.__escape3d = {
     quiz: quiz.active ? { door: quiz.door ? quiz.door.num : null, type: quiz.q ? quiz.q.type : null, busy: quiz.busy, final: quiz.final } : null,
     mapOpen: state.mapOpen, nearDoor: state.nearDoor ? state.nearDoor.num : null,
     elapsed: +state.elapsed.toFixed(2),
+    broadcast: state.broadcast, caster: state.caster, uiModal: state.uiModal,
   }),
 };
 window.__escape3dReady = true;
