@@ -32,7 +32,7 @@ export function createSkyDome({
         float h = dir.y;
         vec3 col = mix(uHorizon, uMid, smoothstep(-0.02, 0.22, h));
         col = mix(col, uTop, smoothstep(0.20, 0.85, h));
-        col = mix(col, uGround, smoothstep(0.0, -0.12, h));
+        col = mix(col, uGround, 1.0 - smoothstep(-0.12, 0.0, h));
         float sd = max(dot(dir, normalize(uSunDir)), 0.0);
         col += uSunColor * (pow(sd, 1200.0) * 2.2 + pow(sd, 60.0) * 0.35 + pow(sd, 6.0) * 0.10);
         gl_FragColor = vec4(col, 1.0);

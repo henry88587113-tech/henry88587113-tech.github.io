@@ -94,7 +94,7 @@ function createOcean({ islands, sunDir, fogColor, fogDensity, skyHorizon, skyTop
         vec3 skyCol = mix(uHorizon * vec3(0.80, 0.89, 0.98), uSky * vec3(0.62, 0.80, 0.98), smoothstep(0.0, 0.55, ry));
 
         float ed = islD(p);
-        float shallow = smoothstep(1.62, 0.96, ed);
+        float shallow = 1.0 - smoothstep(0.96, 1.62, ed);
         float camDist = distance(cameraPosition.xz, p);
         vec3 body = mix(uMid, uDeep, smoothstep(30.0, 150.0, camDist));
         body = mix(body, uShallow, shallow * 0.9);
@@ -116,14 +116,14 @@ function createOcean({ islands, sunDir, fogColor, fogDensity, skyHorizon, skyTop
         float rnd = hash21(cell);
         float dcell = length(fract(sp2) - 0.5);
         float tw = 0.5 + 0.5 * sin(tt * 3.6 + rnd * 6.2831);
-        float star2 = smoothstep(0.22, 0.0, dcell) * step(0.86, rnd) * smoothstep(0.45, 1.0, tw);
-        col += vec3(1.0, 0.99, 0.93) * star2 * 0.7 * detailK;
+        float star2 = (1.0 - smoothstep(0.0, 0.20, dcell)) * step(0.93, rnd) * smoothstep(0.5, 1.0, tw);
+        col += vec3(1.0, 0.99, 0.93) * star2 * 0.55 * detailK;
 
         // shoreline foam (pulsing band around the islands)
         float wv = 0.5 + 0.5 * sin(ed * 78.0 - tt * 2.6 + sin(p.x * 0.2) * 1.5);
-        float foam = smoothstep(0.085, 0.018, abs(ed - 1.005 - 0.012 * sin(tt * 1.1 + p.x * 0.15)));
+        float foam = 1.0 - smoothstep(0.018, 0.085, abs(ed - 1.005 - 0.012 * sin(tt * 1.1 + p.x * 0.15)));
         foam *= 0.45 + 0.55 * wv;
-        float foam2 = smoothstep(0.05, 0.012, abs(ed - 1.10 - 0.03 * sin(tt * 0.9 + p.y * 0.1))) * smoothstep(0.35, 0.95, wv) * 0.55;
+        float foam2 = (1.0 - smoothstep(0.012, 0.05, abs(ed - 1.10 - 0.03 * sin(tt * 0.9 + p.y * 0.1)))) * smoothstep(0.35, 0.95, wv) * 0.55;
         col = mix(col, vec3(0.95, 0.99, 1.0), clamp(foam * 0.92 + foam2, 0.0, 1.0));
 
         // distance haze (matches scene FogExp2)
