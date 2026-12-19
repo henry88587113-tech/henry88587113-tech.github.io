@@ -605,7 +605,7 @@ export const CASTER = {
  */
 export const POSTERS = [
   {
-    id: 'battlelingo', wall: { col: 7, row: 4 }, face: 'N',
+    id: 'battlelingo', wall: { col: 7, row: 4 }, face: 'W',
     ko: '배틀링고', en: 'BattleLingo', emoji: '⚔️',
     sub: '한국어·영어 배틀 학습', subEn: 'Korean · English battle learning',
     url: 'https://battlelingo.com',
@@ -619,14 +619,14 @@ export const POSTERS = [
     bg1: '#b23a0b', bg2: '#ff8a3d', accent: '#fff3c4', ink: '#ffffff',
   },
   {
-    id: 'younggo', wall: { col: 10, row: 7 }, face: 'E',
+    id: 'younggo', wall: { col: 18, row: 4 }, face: 'W',
     ko: '영고', en: 'YoungGo', emoji: '🗣️',
     sub: '영어 말하기 학습', subEn: 'Speak English with confidence',
     url: 'https://henry88587113-tech.github.io/speak-young-go/',
     bg1: '#065f46', bg2: '#10b981', accent: '#fff3b0', ink: '#ffffff',
   },
   {
-    id: 'playon', wall: { col: 6, row: 12 }, face: 'N',
+    id: 'playon', wall: { col: 10, row: 13 }, face: 'W',
     ko: '플레이온', en: 'PlayOn', emoji: '🎓',
     sub: '학원 프랜차이즈 플랫폼', subEn: 'Academy franchise platform',
     url: 'https://henry88587113-tech.github.io/younggo-academy/',
