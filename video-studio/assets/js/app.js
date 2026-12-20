@@ -1,10 +1,10 @@
 /* 영상 스튜디오 · 앱 로직 */
-import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=28";
-import { buildBgmBuffer } from "./bgm.js?v=28";
-import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=28";
-import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK, QR_SITES, END_CARD_DUR, HIGHLIGHT_MIN_DUR, buildHighlightSegments } from "./render.js?v=28";
-import { generateVideoPlan, detectCommandLang, parseCommandDetails } from "./aiplan.js?v=28";
-import { Muxer, ArrayBufferTarget } from "./vendor/mp4-muxer.mjs?v=28";
+import { LANGS, LANG_BY_ID, defaultVoice, synthesize } from "./tts.js?v=29";
+import { buildBgmBuffer } from "./bgm.js?v=29";
+import { PRESETS, PALETTES, SOLIDS } from "./presets.js?v=29";
+import { computeTimeline, drawFrame, sceneDuration, estimatedSceneDuration, totalDuration, videoWindow, LEAD_IN, FONT_STACK, QR_SITES, END_CARD_DUR, HIGHLIGHT_MIN_DUR, buildHighlightSegments } from "./render.js?v=29";
+import { generateVideoPlan, detectCommandLang, parseCommandDetails } from "./aiplan.js?v=29";
+import { Muxer, ArrayBufferTarget } from "./vendor/mp4-muxer.mjs?v=29";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -41,6 +41,7 @@ const state = {
   scenes: [],
   qrSite: "",        // "" | battlelingo | younggo | koreanclick | playon — 다운로드 QR
   autoSplit: true,   // 35초 이상 긴 동영상 → 4~5구간 하이라이트 자동 분할
+  myVoice: false,    // 🎙️ 내 목소리 살리기: 동영상 원본 소리 100% · AI 성우 끔 · BGM 12%
   kenBurns: true,    // 사진·동영상 은은한 줌·팬 모션
   liveBadge: true,   // 방송국형 LIVE 배지 · 사이트 주소 · 챕터 태그 · 하단 자막 스크림
   recordPath: null,  // 녹화 경로: { kind: "webcodecs", ... } | { kind: "mediarecorder" }
@@ -79,6 +80,7 @@ function init() {
   initPwa();
   const restored = restoreProject();
   if (!restored) setRatio("9:16", { silent: true });
+  initMyVoice();
   syncVoiceUI();
   syncBgmUI();
   syncQualityUI();
@@ -251,6 +253,7 @@ function makeScene(extra = {}) {
     videoH: extra.videoH || 0,
     videoVol: extra.videoVol ?? 0,      // 0 = 무음, 1 = 원래 소리 100%
     videoVolAuto: extra.videoVolAuto ?? false,  // 올릴 때 자동으로 정한 소리인지(대본이 생기면 70%로 낮춤)
+    aiVoiceOff: extra.aiVoiceOff ?? !!state.myVoice,  // 🎙️ 내 목소리 모드: AI 성우 대본 끔(자막·나레이션 길이 무시)
     videoStart: vStart,  // 원본에서 쓰기 시작할 초 (startSec 별칭)
     startSec: vStart,    // 원본 시작 오프셋 별칭 — 하이라이트 분할 검사용
     videoLen: extra.videoLen ?? 0,      // 쓸 길이(초), 0 = 시작부터 끝까지
@@ -455,7 +458,10 @@ function updateSceneCard(i) {
     kindEl.classList.toggle("is-video", s.kind === "video");
   }
   const vs = el.querySelector('[data-role="vstate"]');
-  if (!s.narration.trim()) {
+  if (s.aiVoiceOff) {
+    vs.textContent = s.narration.trim() ? "🤖 AI 성우 끔 · 내 목소리 모드" : "대본 없음";
+    vs.className = "voice-state";
+  } else if (!s.narration.trim()) {
     vs.textContent = "대본 없음";
     vs.className = "voice-state";
   } else if (s.voiceErr) {
@@ -615,6 +621,12 @@ function bindEvents() {
     if (e.target.id === "help-modal") $("#help-modal").hidden = true;
   });
   $("#btn-new").addEventListener("click", resetProject);
+
+  // 🎙️ 내 목소리 살리기 원클릭 토글 (상단바 · 1단계 · 2단계 · 세부 편집 모두 같은 동작)
+  $$(".myvoice-btn").forEach((b) => b.addEventListener("click", () => {
+    if (activeRun || simple.busy) { toast("영상을 만드는 중에는 바꿀 수 없어요. 끝난 뒤 다시 눌러 주세요"); return; }
+    setMyVoice(!state.myVoice);
+  }));
 
   // 장면 목록 이벤트 위임
   const list = $("#scene-list");
@@ -851,7 +863,7 @@ async function addVideoScene(file, { render = true } = {}) {
     videoW: meta.w, videoH: meta.h,
     // 성우 대본이 없을 때는 원래 소리를 100%로 들려 줍니다(예전처럼 10%로 작아지지 않게).
     videoVol: 1,
-    videoVolAuto: true,
+    videoVolAuto: !state.myVoice,   // 🎙️ 내 목소리 살리기 모드에서는 대본이 생겨도 100% 유지
   };
   // 35초 이상 긴 동영상 → 전체 길이에서 균등한 간격으로 4~5구간을 뽑아 여러 장면으로 자동 분할
   const segs = state.autoSplit !== false ? buildHighlightSegments(dur) : null;
@@ -969,7 +981,7 @@ async function setSceneMedia(i, file) {
           subtitle: k === 0 ? s.subtitle : "",
           narration: k === 0 ? s.narration : "",
           videoSrc: src, videoName: file.name || "동영상", videoDur: dur, videoW: meta.w, videoH: meta.h,
-          videoVol: 1, videoVolAuto: true, videoFit: "contain",
+          videoVol: 1, videoVolAuto: !state.myVoice, videoFit: "contain",
           videoStart: sg.start, startSec: sg.start, videoLen: sg.len,
           autoSeg: true, segIndex: sg.index, segTotal: sg.count,
         });
@@ -991,7 +1003,8 @@ async function setSceneMedia(i, file) {
     s.videoStart = 0; s.startSec = 0;
     s.videoLen = dur > 30 ? 20 : 0;
     s.videoVol = 1;
-    s.videoVolAuto = true;
+    s.videoVolAuto = !state.myVoice;
+    s.aiVoiceOff = !!state.myVoice;
     s.videoFit = "contain";
     s.autoSeg = false; s.segIndex = 0; s.segTotal = 1;
     s.videoEl = attachVideo(s);
@@ -1060,6 +1073,7 @@ function invalidateAllAudio() {
 async function synthScene(i) {
   const s = state.scenes[i];
   if (!s || !s.narration.trim()) return null;
+  if (state.myVoice) return null;   // 🎙️ 내 목소리 살리기: AI 성우 대본은 만들지 않습니다
   const ac = await ensureAudio();
   s.voiceErr = "";
   updateSceneCard(i);
@@ -1079,6 +1093,11 @@ async function synthScene(i) {
 }
 
 async function prepareVoices(onStep, shouldStop) {
+  // 🎙️ 내 목소리 살리기 모드에서는 AI 성우를 자동으로 읽지 않습니다(사용자 목소리 보호).
+  if (state.myVoice) {
+    if (onStep) onStep(0, 0);
+    return { count: 0, fail: [] };
+  }
   const targets = [];
   state.scenes.forEach((s, i) => { if (s.narration.trim() && !s.audio) targets.push(i); });
   let done = 0;
@@ -1100,6 +1119,7 @@ async function prepareVoices(onStep, shouldStop) {
 async function listenScene(i) {
   const s = state.scenes[i];
   if (!s) return;
+  if (state.myVoice) { toast("🎙️ 내 목소리 살리기 모드에서는 AI 성우를 재생하지 않아요"); return; }
   if (!s.narration.trim()) { toast("이 장면에는 대본이 없습니다"); return; }
   try {
     toast("음성을 준비하는 중…");
@@ -1298,11 +1318,12 @@ function updateSummary() {
   const narrated = state.scenes.filter((s) => s.narration.trim()).length;
   const ready = state.scenes.filter((s) => s.audio).length;
   const size = RATIOS[state.ratio];
+  const voiceLabel = state.myVoice ? "🎙️ 내 목소리 (AI 성우 끔)" : (narrated ? `${ready}/${narrated} 준비` : "없음");
   $("#summary").innerHTML = `
     <div class="sum-item"><div class="k">화면</div><div class="v">${size.label}</div></div>
     <div class="sum-item"><div class="k">장면</div><div class="v">${state.scenes.length}개</div></div>
     <div class="sum-item"><div class="k">영상 길이</div><div class="v">${state.scenes.length ? total.toFixed(1) + "초" : "-"}</div></div>
-    <div class="sum-item"><div class="k">음성</div><div class="v">${narrated ? `${ready}/${narrated} 준비` : "없음"}</div></div>`;
+    <div class="sum-item"><div class="k">음성</div><div class="v">${voiceLabel}</div></div>`;
 }
 
 /* ================= 렌더링(재생/녹화) ================= */
@@ -1697,7 +1718,7 @@ function ensurePcmWorklet(ac) {
   if (!ac || !ac.audioWorklet) return Promise.resolve(false);
   if (!pcmWorkletPromise) {
     let url;
-    try { url = new URL("./pcm-tap-worklet.js?v=28", import.meta.url).href; } catch (_) { return Promise.resolve(false); }
+    try { url = new URL("./pcm-tap-worklet.js?v=29", import.meta.url).href; } catch (_) { return Promise.resolve(false); }
     pcmWorkletPromise = ac.audioWorklet.addModule(url).then(() => true).catch((e) => {
       console.warn("PCM worklet 로드 실패", e);
       pcmWorkletPromise = null;
@@ -1956,6 +1977,7 @@ async function runTimeline({ mode, onProgress }) {
       g.setValueAtTime(0.0001, t0);
       g.linearRampToValueAtTime(vol, t0 + 0.7);
       scenes.forEach((s, i) => {
+        if (state.myVoice) return;   // 🎙️ 내 목소리 모드: AI 성우가 없으므로 덕킹하지 않고 12% 그대로 유지
         if (!s.audio || !s.audioDur) return;
         const st = t0 + tl.starts[i] + 0.16;
         g.setValueAtTime(vol, Math.max(t0, st - 0.12));
@@ -1972,8 +1994,8 @@ async function runTimeline({ mode, onProgress }) {
     }
   }
 
-  // 목소리
-  scenes.forEach((s, i) => {
+  // 목소리 (🎙️ 내 목소리 살리기 모드에서는 AI 성우를 재생하지 않습니다)
+  if (!state.myVoice) scenes.forEach((s, i) => {
     if (!s.audio) return;
     const src = ac.createBufferSource();
     src.buffer = s.audio;
@@ -2622,6 +2644,7 @@ function resetProject() {
   $("#bgm-select").value = "upbeat";
   $("#bgm-volume").value = 14;
   $("#bgm-vol-label").textContent = "14%";
+  if (state.myVoice) { state.bgm.volume = MYV_BGM_VOL; syncBgmUI(); }
   syncTransitionUI();
   $$(".preset-btn").forEach((b) => b.classList.remove("is-active"));
   syncVoiceUI();
@@ -2759,6 +2782,9 @@ function filledStatusHtml() {
   const srcTxt = simple.statusSource || "AI";
   const sec = Math.round(estimateTotal());
   const lang = LANG_BY_ID[state.lang] || LANGS[0];
+  if (state.myVoice) {
+    return `🎙️ 내 목소리 살리기 켜짐 — 장면 <b>${state.scenes.length}개</b> · 약 ${sec}초 · AI 성우는 끄고 올린 영상의 원본 소리를 100%로 유지해요<br>이제 아래 <b>🎬 바로 영상 만들기</b>만 누르면 한 번에 완성됩니다.`;
+  }
   return `✅ ${srcTxt}가 장면 <b>${state.scenes.length}개</b>의 대본·자막·목소리를 채웠어요 · ${lang.flag} ${lang.name} · 약 ${sec}초<br>이제 아래 <b>🎬 바로 영상 만들기</b>만 누르면 한 번에 완성됩니다.`;
 }
 
@@ -2779,7 +2805,8 @@ function updateSimpleUI() {
       note.textContent = "영상은 이 기기 안에서 만들어져요. 버튼 한 번만 누르면 대본·자막·목소리 준비부터 녹화까지 한 번에 끝납니다.";
     } else {
       const sec = Math.round(estimateTotal());
-      note.textContent = `장면 ${state.scenes.length}개 · 약 ${sec}초 · ${RATIOS[state.ratio].label} · 만드는 데 약 ${sec}초 걸려요`;
+      const myvTag = state.myVoice ? " · 🎙️ 내 목소리 모드" : "";
+      note.textContent = `장면 ${state.scenes.length}개 · 약 ${sec}초 · ${RATIOS[state.ratio].label} · 만드는 데 약 ${sec}초 걸려요${myvTag}`;
     }
   }
   // 자동 채우기 직후의 2번 안내 문구도 영상 길이가 바뀌면(음성 준비 후 등) 함께 맞춥니다.
@@ -2843,7 +2870,8 @@ async function simpleAddMedia(files) {
           start: 0,
           len: dur > 30 ? 20 : 0,   // 자동 분할을 끄면 30초 초과 영상은 앞 20초만
           autoSplit: true,          // 35초 이상이면 전체에서 4~5구간 하이라이트로 자동 분할
-          volAuto: true,            // 대본이 없으면 100%, 생기면 70%
+          volAuto: !state.myVoice,  // 대본이 없으면 100%, 생기면 70% (🎙️ 내 목소리 모드에서는 항상 100%)
+          vol: state.myVoice ? 1 : undefined,
         });
         added++;
       } else {
@@ -3073,8 +3101,8 @@ function composeFromSimple({ freshText = false } = {}) {
           const need = estimatedSceneDuration(s) + 0.6;
           if (need > s.videoLen) s.videoLen = Math.min(Math.max(0, (Number(md.videoDur) || 0) - s.videoStart), Math.round(need * 100) / 100);
         }
-        s.videoVolAuto = !!md.volAuto;
-        s.videoVol = md.volAuto ? (hasNarr ? 0.7 : 1) : (md.vol != null ? md.vol : 1);
+        s.videoVolAuto = !!md.volAuto && !state.myVoice;
+        s.videoVol = state.myVoice ? 1 : (md.volAuto ? (hasNarr ? 0.7 : 1) : (md.vol != null ? md.vol : 1));
         if (md.videoSrc) s.videoEl = attachVideo(s);
       }
       next.push(s);
@@ -3439,6 +3467,94 @@ function syncBgmUI() {
   $("#bgm-vol-label").textContent = `${Math.round(state.bgm.volume * 100)}%`;
 }
 
+/* ================= 🎙️ 내 목소리 살리기 (원클릭) =================
+   누르면 한 번에: 모든 동영상 클립 원본 소리 100%(이후 새 동영상도 100% 기본)
+   · AI 성우 대본 읽기 OFF · 배경음악 12% → 성헌님 목소리와 겹치지 않게 보호.
+   다시 누르면 기존 기본값(동영상 무음 + AI 성우 ON)으로 깔끔 복귀. 선택은 localStorage에 기억. */
+const MYV_KEY = "avs.myVoice";
+const MYV_BGM_KEY = "avs.myVoiceBgmBefore";
+const MYV_BGM_VOL = 0.12;
+const MYV_GUIDE_TEXT = "🎙️ 내 목소리 살리기 켜짐 — 올린 영상의 원본 소리가 100% 유지돼요!";
+
+function syncMyVoiceUI() {
+  const on = !!state.myVoice;
+  $$(".myvoice-btn").forEach((b) => {
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.textContent = on ? "🤖 AI 성우 모드로 돌아가기" : "🎙️ 내 목소리 살리기";
+    b.title = on
+      ? "누르면 AI 성우 모드(동영상 무음 + AI 성우 ON)로 돌아갑니다"
+      : "내 목소리가 들어간 영상의 원본 소리를 100%로 살립니다";
+  });
+  $$(".myvoice-guide").forEach((el) => {
+    el.hidden = !on;
+    el.textContent = on ? MYV_GUIDE_TEXT : "";
+  });
+  $$(".myvoice-hint").forEach((el) => { el.hidden = on; });
+  document.body.classList.toggle("myvoice-on", on);
+}
+
+/* ON: 모든 동영상 원본 소리 100% · AI 성우 끔 · BGM 12% */
+function applyMyVoiceOn() {
+  state.scenes.forEach((s) => {
+    s.aiVoiceOff = true;
+    if (s.kind === "video") { s.videoVol = 1; s.videoVolAuto = false; }
+  });
+  simple.media.forEach((m) => {
+    if (m.kind === "video") { m.volAuto = false; m.vol = 1; }
+  });
+  state.bgm.volume = MYV_BGM_VOL;
+}
+
+/* OFF(AI 성우 모드 복귀): 동영상 무음 + AI 성우 ON + BGM 원래 음량 */
+function applyMyVoiceOff() {
+  state.scenes.forEach((s) => {
+    s.aiVoiceOff = false;
+    if (s.kind === "video") { s.videoVol = 0; s.videoVolAuto = false; }
+  });
+  simple.media.forEach((m) => {
+    if (m.kind === "video") { m.volAuto = false; m.vol = 0; }
+  });
+  let prev = 0.14;
+  try {
+    const raw = localStorage.getItem(MYV_BGM_KEY);
+    const n = raw == null ? NaN : Number(raw);
+    if (Number.isFinite(n) && n >= 0 && n <= 0.6) prev = n;
+  } catch (_) { /* 무시 */ }
+  state.bgm.volume = prev;
+}
+
+function setMyVoice(on, { silent = false } = {}) {
+  const next = !!on;
+  if (next === !!state.myVoice) { syncMyVoiceUI(); return; }
+  if (next) {
+    try { localStorage.setItem(MYV_BGM_KEY, String(state.bgm.volume)); } catch (_) { /* 무시 */ }
+    state.myVoice = true;
+    applyMyVoiceOn();
+  } else {
+    state.myVoice = false;
+    applyMyVoiceOff();
+  }
+  try { localStorage.setItem(MYV_KEY, next ? "1" : "0"); } catch (_) { /* 무시 */ }
+  syncMyVoiceUI();
+  syncBgmUI();
+  renderSceneList();
+  updateAll();
+  saveProject();
+  if (!silent) {
+    if (next) toast("🎙️ 내 목소리 살리기 켜짐 — 영상 원본 소리 100% · AI 성우 끔 · 배경음악 12%", "ok");
+    else toast("🤖 AI 성우 모드로 돌아왔습니다 — 동영상 무음 · AI 성우 켬", "ok");
+  }
+}
+
+function initMyVoice() {
+  let on = false;
+  try { on = localStorage.getItem(MYV_KEY) === "1"; } catch (_) { /* 무시 */ }
+  state.myVoice = on;
+  if (on) applyMyVoiceOn();
+  syncMyVoiceUI();
+}
+
 let toastTimer = null;
 function toast(msg, kind) {
   const t = $("#toast");
@@ -3470,6 +3586,7 @@ init();
 // 테스트/디버그용 (읽기 전용)
 window.__studio = {
   get state() { return state; },
+  get myVoice() { return !!state.myVoice; },
   get mobile() { return IS_MOBILE; },
   get android() { return IS_ANDROID; },
   detectLang: (cmd) => detectCommandLang(cmd),
