@@ -2,11 +2,13 @@
 //
 //  · 외부 음원 파일·다운로드·유료 API 0건. 브라우저 Web Audio API 로 그 자리에서 합성하는 절차적 루프.
 //  · 분위기 3종:
-//      bright  — 밝고 경쾌한 아케이드/퀴즈 루프 (96 BPM · 칼림바/마림바) · master 0.12
-//      calm    — 부드럽고 집중되는 앰비언트 루프 (72 BPM · 패드 + 드문 벨)    · master 0.08  (읽기 훈련·학습)
-//      mystery — 방탈출·긴장 라이트 미스터리 루프 (80 BPM · 낮은 펄스)        · master 0.08  (방탈출)
+//      bright  — 밝고 경쾌한 아케이드/퀴즈 루프 (96 BPM · 칼림바/마림바) · master 0.36 (2026-12-28 3배 증폭)
+//      calm    — 부드럽고 집중되는 앰비언트 루프 (72 BPM · 패드 + 드문 벨)    · master 0.26  (읽기 훈련·학습)
+//      mystery — 방탈출·긴장 라이트 미스터리 루프 (80 BPM · 낮은 펄스)        · master 0.28  (방탈출)
+//  · master 앞에 가벼운 DynamicsCompressorNode(threshold -14dB · ratio 4 · knee 12 · attack 5ms · release 150ms)
+//    → 폰 스피커에서 확실히 들리도록 3배 올려도 클리핑/찢어짐 없이 체감 음량(RMS)을 끌어올린다
 //  · 자동 덕킹(필수):
-//      TTS / 원어민 MP3 / 효과음 재생 중 → 0.03
+//      TTS / 원어민 MP3 / 효과음 재생 중 → 0.06
 //        · speechSynthesis.speaking 자동 감지 (브라우저 내장 음성)
 //        · HTMLMediaElement.play() 자동 후크 (모든 <audio> · new Audio())
 //        · holdTts()/duck() 명시 호출 (Web Audio 효과음)
@@ -22,10 +24,10 @@
 //  사용(정적 HTML):
 //    <button class="bgm-toggle" type="button">🎵</button>
 //    window.BGM_CONFIG = { storageKey: 'readclick_bgm_v1', defaultMood: 'calm', autoToggle: true };
-//    <script type="module" src="./bgmEngine.js?v=1.1.5"></script>   ← window.BGM_CONFIG 가 있으면 자동 init
+//    <script type="module" src="./bgmEngine.js?v=1.1.6"></script>   ← window.BGM_CONFIG 가 있으면 자동 init
 //  QA 훅: window.__bgm.state() / isOn() / setOn() / toggle() / setMood() / holdTts() / setMicActive()
 
-export const BGM_VOL = { bright: 0.12, calm: 0.08, mystery: 0.08, duck: 0.03, mic: 0 };
+export const BGM_VOL = { bright: 0.36, calm: 0.26, mystery: 0.28, duck: 0.06, mic: 0 };
 export const BGM_FADE = 0.12; // setTargetAtTime 시상수(초) — 0.3초 남짓 부드럽게
 export const BGM_MOODS = ['bright', 'calm', 'mystery'];
 export const BGM_STORAGE_KEY = 'bgm_v1';
@@ -37,6 +39,7 @@ let mood = 'bright';
 let ctx = null;
 let master = null;
 let bus = null;
+let comp = null;
 let started = false;
 let inited = false;
 let schedTimer = 0;
@@ -82,7 +85,7 @@ const BRIGHT = {
     [[0, 72, .85], [1, 69, .8], [2, 67, .75], [3, 69, .8]],
     [[0, 67, .8], [1.5, 71, .8], [2, 74, .85], [3, 79, .8]],
   ],
-  padVol: 0.2, leadVol: 0.42, leadDur: 0.9, bassVol: 0.34, bassBeat2: true, padEvery2: false, pulse: false,
+  padVol: 0.22, leadVol: 0.48, leadDur: 0.9, bassVol: 0.38, bassBeat2: true, padEvery2: false, pulse: false,
 };
 
 // calm — 부드럽고 집중되는 앰비언트 루프 (읽기 훈련·학습) · 8마디 · 72 BPM · 긴 패드 + 성긴 벨
@@ -103,7 +106,7 @@ const CALM = {
     [[0, 69, .5], [2, 72, .5]],
     [[0, 74, .5], [2, 71, .5]],
   ],
-  padVol: 0.22, leadVol: 0.3, leadDur: 1.6, bassVol: 0.2, bassBeat2: false, padEvery2: false, pulse: false,
+  padVol: 0.52, leadVol: 0.66, leadDur: 1.6, bassVol: 0.44, bassBeat2: false, padEvery2: false, pulse: false, // 2026-12-28 실측 RMS ≥ −26 dBFS 맞춤 상향
 };
 
 // mystery — A 단조 라이트 미스터리 루프 (방탈출) · 8마디 · 80 BPM · 낮은 펄스 + 성긴 멜로디
@@ -124,7 +127,7 @@ const MYSTERY = {
     [[0, 74, .7], [1.5, 77, .6], [2.5, 81, .65]],
     [[0, 80, .65], [1.5, 76, .6], [2.5, 71, .55]],
   ],
-  padVol: 0.24, leadVol: 0.36, leadDur: 1.3, bassVol: 0.28, bassBeat2: false, padEvery2: true, pulse: true, pulseFreq: 62, pulseVol: 0.11,
+  padVol: 0.32, leadVol: 0.48, leadDur: 1.3, bassVol: 0.38, bassBeat2: false, padEvery2: true, pulse: true, pulseFreq: 62, pulseVol: 0.16, // 2026-12-28 실측 RMS ≥ −26 dBFS 맞춤 상향
 };
 
 const MOOD_DEFS = { bright: BRIGHT, calm: CALM, mystery: MYSTERY };
@@ -151,7 +154,7 @@ function playMallet(t, freq, vol, dur) {
   o2.frequency.setValueAtTime(freq * 4, t);
   const g2 = a.createGain();
   g2.gain.setValueAtTime(0.0001, t);
-  g2.gain.exponentialRampToValueAtTime(v * 0.14, t + 0.006);
+  g2.gain.exponentialRampToValueAtTime(v * 0.22, t + 0.006);
   g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
   o2.connect(g2); g2.connect(bus);
   o2.start(t); o2.stop(t + 0.2);
@@ -224,18 +227,26 @@ function ensureCtx() {
     master = ctx.createGain();
     master.gain.value = 0;
     master.connect(ctx.destination);
+    // 가벼운 리미터(컴프레서) — master 바로 앞에서 피크를 누르고 평균 음량(RMS)을 올린다
+    comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.knee.value = 12;
+    comp.ratio.value = 4;
+    comp.attack.value = 0.005;
+    comp.release.value = 0.15;
+    comp.connect(master);
     bus = ctx.createGain();
     bus.gain.value = 1;
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = 0.4;
-    bus.connect(lp); lp.connect(master);
+    lp.type = 'lowpass'; lp.frequency.value = 5600; lp.Q.value = 0.4;
+    bus.connect(lp); lp.connect(comp);
     // 은은한 공간감 (짧은 피드백 딜레이)
     const d = ctx.createDelay(0.8); d.delayTime.value = 0.31;
     const fb = ctx.createGain(); fb.gain.value = 0.2;
     const wet = ctx.createGain(); wet.gain.value = 0.16;
-    bus.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(master);
+    bus.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(comp);
   } catch (_) {
-    ctx = null; master = null; bus = null;
+    ctx = null; master = null; bus = null; comp = null;
     return null;
   }
   return ctx;
@@ -340,7 +351,7 @@ function applyGain() {
 
 /* ───────────────────────────── 상황 연동 (TTS·MP3·효과음 덕킹 · 마이크 음소거) ───────────────────────────── */
 
-/** 성우 TTS / 듣기 재생 / 효과음 시작 → 볼륨을 3% 로 부드럽게 낮춘다. 돌려받은 release() 를 재생 종료 때 꼭 호출 */
+/** 성우 TTS / 듣기 재생 / 효과음 시작 → 볼륨을 6% 로 부드럽게 낮춘다. 돌려받은 release() 를 재생 종료 때 꼭 호출 */
 export function holdTts(maxMs = 30000) {
   ttsCount += 1;
   applyGain();
@@ -510,7 +521,13 @@ export function setOn(on) {
   return enabled;
 }
 
-export function toggle() { return setOn(!enabled); }
+export function toggle() {
+  // 첫 제스처가 🎵 토글 버튼일 때: pointerdown/touchstart(onGesture)가 startNow()로 켠 직후
+  // 같은 탭의 click 이 toggle()을 불러 곧바로 꺼 버리던 버그 수리 — 아직 시작 전이거나
+  // AudioContext 가 잠겨(suspended) 있으면 끄지 않고 '켜기(잠금 해제)'만 한다. 두 번째 탭부터 정상 ON/OFF.
+  if (enabled && (!started || !ctx || ctx.state === 'suspended')) return setOn(true);
+  return setOn(!enabled);
+}
 
 export function setMood(next) {
   const m = BGM_MOODS.includes(next) ? next : 'bright';
@@ -567,16 +584,23 @@ export function syncToggle() {
 function bindGestures() {
   if (gestureBound || typeof window === 'undefined' || !window.addEventListener) return;
   gestureBound = true;
-  const onGesture = () => {
+  const onGesture = (ev) => {
+    // 🎵/🔇 토글 버튼 자체를 첫 제스처로 눌렀을 때는 toggle() 이 켜기/끄기를 직접 처리한다
+    // (여기서 startNow()를 불러 켠 뒤 click 의 toggle()이 곧바로 꺼 버리지 않게 한다)
+    try {
+      const t = ev && ev.target;
+      if (t && typeof t.closest === 'function' && t.closest('.bgm-toggle')) return;
+    } catch (_) {}
     if (enabled && !started) startNow();
     else if (enabled && started && ctx && ctx.state === 'suspended') { try { ctx.resume().catch(() => {}); } catch (_) {} }
   };
+  // click·touchend 추가 — iOS/Android 모든 브라우저에서 첫 탭에 확실히 AudioContext.resume()
   try {
-    ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => {
+    ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach((ev) => {
       window.addEventListener(ev, onGesture, { capture: true, passive: true });
     });
   } catch (_) {
-    ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => {
+    ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach((ev) => {
       try { window.addEventListener(ev, onGesture, true); } catch (__) {}
     });
   }
@@ -602,6 +626,7 @@ export function getState() {
     ctxState: ctx ? ctx.state : 'none',
     gainTarget,
     gain: master && ctx ? Number(master.gain.value.toFixed(4)) : 0,
+    compressor: !!comp,
     ttsCount,
     micOn: micBusy(),
     synthSpeaking: synthWasSpeaking,
@@ -657,7 +682,7 @@ export function _shutdownBgm() {
   ttsTimers.clear();
   mediaActive.clear();
   try { if (ctx && ctx.close) ctx.close(); } catch (_) {}
-  ctx = null; master = null; bus = null; started = false; ttsCount = 0; micOn = false; micWrappedCount = 0; inited = false;
+  ctx = null; master = null; bus = null; comp = null; started = false; ttsCount = 0; micOn = false; micWrappedCount = 0; inited = false;
 }
 
 const api = {

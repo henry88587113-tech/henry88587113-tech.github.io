@@ -12,7 +12,12 @@
 - 문장별 MP3 176개 + 핵심 단어 MP3 120개 (단어별 타임스탬프 포함 → 노래방 하이라이트)
 - UI 언어: 한국어 · English · 日本語 · Tiếng Việt · Bahasa Indonesia · العربية (RTL에서도 읽기 본문은 LTR 유지)
 - 3단계 안내 카드(❓로 다시 보기), 속도 0.75x/1.0x/1.25x, 반복 재생, 완료 카드(별 1~3개·정확도·오늘 문장·연속 학습), 마이크 미지원 시 "직접 따라 읽었어요 → 다음" 대체 버튼
-- PWA: manifest + 홈 화면 설치 버튼 + 서비스 워커(`readclick-v1.1.5`) 오프라인 캐시
+- PWA: manifest + 홈 화면 설치 버튼 + 서비스 워커(`readclick-v1.1.6`) 오프라인 캐시
+
+## v1.1.6 (🔊 BGM 3배 증폭 · 첫 탭 토글 버그 수리)
+- **🔊 배경음악 3배 증폭** — `calm` 0.08 → **0.26** (파이프라인 전체) · 덕킹 0.03 → **0.06** · master 앞에 가벼운 `DynamicsCompressorNode`(threshold −14dB·ratio 4·knee 12·attack 5ms·release 150ms) 리미터 추가로 클리핑 없이 체감 음량 개선 · 칼림바 배음 보강(0.14→0.22)·lowpass 4200→5600Hz.
+- **🐛 첫 탭 음소거 버그 수리** — 첫 제스처가 상단 🎵 토글 버튼이면 `pointerdown` 이 켠 직후 같은 탭의 `click` 이 꺼 버리던 문제. 이제 첫 탭은 켜기(잠금 해제)만 하고 두 번째 탭부터 🔇 로 꺼진다. `click`·`touchend` 제스처 추가.
+- 검증: 실측 RMS dBFS(calm 피크 ≥ −14 · RMS ≥ −26 · 클리핑 0) + 라이브 Playwright 첫 탭 유지/두 번째 탭 끄기.
 
 ## v1.1.5 (🎵 읽기 훈련 배경음악(BGM) · ₩0 · 자동 덕킹)
 - **🎵 무료 배경음악** — 외부 MP3·유료 API 0건. `bgmEngine.js` 가 Web Audio API 로 그 자리에서 합성하는 은은한 앰비언트 루프(calm · 72 BPM · 패드 + 드문 벨 · 볼륨 `0.08`). 첫 손가락 제스처에서 `AudioContext.resume()`.

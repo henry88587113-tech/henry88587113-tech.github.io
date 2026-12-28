@@ -15,12 +15,12 @@
 <meta property="og:description" content="듣고 → 따라 말하고 → 틀린 단어만 빨간색으로 다시 잡는 무료 읽기 훈련 앱 (한국어·영어 40지문)">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://henry88587113-tech.github.io/read-click/">
-<meta name="readclick-version" content="1.1.5">
-<link rel="manifest" href="./manifest.json?v=1.1.5">
+<meta name="readclick-version" content="1.1.6">
+<link rel="manifest" href="./manifest.json?v=1.1.6">
 <link rel="icon" href="./icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<!-- v1.1.5 — 버전 쿼리 필수: 구 SW/브라우저 캐시의 옛 styles.css·app.js 와 새 index.html 이 섞이지 않게 함 · 🎵 무료 배경음악(BGM) 탑재 -->
-<link rel="stylesheet" href="./styles.css?v=1.1.5">
+<!-- v1.1.6 — 버전 쿼리 필수: 구 SW/브라우저 캐시의 옛 styles.css·app.js 와 새 index.html 이 섞이지 않게 함 · 🎵 무료 배경음악(BGM) 3배 증폭(calm 0.26) + 첫 탭 토글 버그 수리 -->
+<link rel="stylesheet" href="./styles.css?v=1.1.6">
 </head>
 <body>
 <div id="app">
@@ -282,11 +282,11 @@
 <!-- v1.1.4 — iOS Safari 는 한 번 손가락으로 재생한 <audio> 만 다음 지문에서도 소리를 낸다. 두 엘리먼트를 계속 재사용한다. -->
 <audio id="rcAudio" class="rc-audio" preload="auto" playsinline></audio>
 <audio id="rcWordAudio" class="rc-audio" preload="auto" playsinline></audio>
-<!-- v1.1.5 — 🎵 무료 배경음악(읽기 훈련 중 은은한 앰비언트 · Web Audio 합성 ₩0) + TTS/MP3 덕킹 + 따라 말하기 중 음소거 -->
+<!-- v1.1.6 — 🎵 무료 배경음악 3배 증폭(읽기 훈련 중 은은한 앰비언트 · Web Audio 합성 ₩0 · calm 0.26 · duck 0.06 · 컴프레서) + TTS/MP3 덕킹 + 따라 말하기 중 음소거 -->
 <script>window.BGM_CONFIG = { storageKey: 'readclick_bgm_v1', defaultMood: 'calm', autoToggle: true };</script>
-<script type="module" src="./bgmEngine.js?v=1.1.5"></script>
-<script src="./data.js?v=1.1.5"></script>
-<script src="./cloud.js?v=1.1.5"></script>
-<script src="./app.js?v=1.1.5"></script>
+<script type="module" src="./bgmEngine.js?v=1.1.6"></script>
+<script src="./data.js?v=1.1.6"></script>
+<script src="./cloud.js?v=1.1.6"></script>
+<script src="./app.js?v=1.1.6"></script>
 </body>
 </html>

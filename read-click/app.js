@@ -2353,13 +2353,13 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController || swReloading) return;
         swReloading = true;
-        try { sessionStorage.setItem('readclick_sw_reloaded_v', '1.1.5'); } catch (e) { /* */ }
+        try { sessionStorage.setItem('readclick_sw_reloaded_v', '1.1.6'); } catch (e) { /* */ }
         location.reload();
       });
       let swReg = null;
       const checkSwUpdate = () => { if (swReg && swReg.update) swReg.update().catch(() => {}); };
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=1.1.5', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js?v=1.1.6', { updateViaCache: 'none' })
           .then((reg) => { swReg = reg; checkSwUpdate(); })
           .catch(() => { /* */ });
       });
@@ -2382,7 +2382,7 @@
 
   /* 검증용 훅(테스트·QA 전용, 화면에는 노출되지 않음) */
   window.__readclick = {
-    version: '1.1.5',
+    version: '1.1.6',
     state: state, listen: listen, speak: speak, I18N: I18N,
     resetMediaSession: resetMediaSession,
     lastSpeakEndAt: () => lastSpeakEndAt,
