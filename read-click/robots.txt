@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://henry88587113-tech.github.io/read-click/sitemap.xml

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>읽기클릭 — 레벨별 무료 읽기 훈련</title>
+<meta name="description" content="읽기클릭(ReadClick): 레벨별·단계별 무료 읽기 훈련. 먼저 귀로 듣고, 노래방처럼 움직이는 글자를 보며 따라 말하고, 틀린 단어만 빨간색으로 다시 잡아요. 한국어·영어 40지문, 무료·회원가입 없음.">
+<meta name="theme-color" content="#5b5bd6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="읽기클릭">
+<link rel="canonical" href="https://henry88587113-tech.github.io/read-click/">
+<meta property="og:title" content="읽기클릭 ReadClick — 레벨별 무료 읽기 훈련">
+<meta property="og:description" content="듣고 → 따라 말하고 → 틀린 단어만 빨간색으로 다시 잡는 무료 읽기 훈련 앱 (한국어·영어 40지문)">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://henry88587113-tech.github.io/read-click/">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ─────────── 상단 바 ─────────── -->
+  <header class="topbar">
+    <button id="btnHome" class="brand" type="button" aria-label="읽기클릭 홈">
+      <span class="brand-logo" aria-hidden="true">📖</span>
+      <span class="brand-text">
+        <span class="brand-name">읽기클릭</span>
+        <span class="brand-sub">ReadClick</span>
+      </span>
+    </button>
+
+    <div class="top-actions">
+      <div class="seg target-switch" role="group" aria-label="학습 언어">
+        <button id="tgKo" type="button" data-target="ko">🇰🇷 <span data-i18n="targetKoShort">한국어</span></button>
+        <button id="tgEn" type="button" data-target="en">🇺🇸 <span data-i18n="targetEnShort">영어</span></button>
+      </div>
+      <label class="lang-wrap">
+        <span class="sr-only" data-i18n="uiLang">화면 언어</span>
+        <select id="uiLang" aria-label="화면 언어">
+          <option value="ko">🇰🇷 한국어</option>
+          <option value="en">🇺🇸 English</option>
+          <option value="ja">🇯🇵 日本語</option>
+          <option value="vi">🇻🇳 Tiếng Việt</option>
+          <option value="id">🇮🇩 Bahasa Indonesia</option>
+          <option value="ar">🇸🇦 العربية</option>
+        </select>
+      </label>
+      <button id="btnGuide" class="icon-btn" type="button" aria-label="사용법 보기" title="사용법 보기">❓</button>
+      <button id="btnInstall" class="install-btn" type="button">📲 <span data-i18n="install">홈 화면에 추가</span></button>
+    </div>
+  </header>
+
+  <!-- ─────────── 홈: 레벨 선택 ─────────── -->
+  <main id="viewHome" class="view">
+    <section class="hero">
+      <div class="hero-emoji" aria-hidden="true">📖✨</div>
+      <h1 data-i18n="heroTitle">듣고, 따라 말하고, 읽기가 좋아져요</h1>
+      <p class="hero-sub" data-i18n="heroSub">무료 · 회원가입 없음 · 초등 1학년부터 어르신까지</p>
+      <div class="stats-strip" id="statsStrip">
+        <div class="stat"><span class="stat-ico">📅</span><b id="stToday">0</b><small data-i18n="statToday">오늘 읽은 문장</small></div>
+        <div class="stat"><span class="stat-ico">🔥</span><b id="stStreak">0</b><small data-i18n="statStreak">연속 학습</small></div>
+        <div class="stat"><span class="stat-ico">✅</span><b id="stDone">0</b><small data-i18n="statDone">완료한 지문</small></div>
+      </div>
+      <button id="btnContinue" class="btn primary big" type="button" hidden>▶ <span></span></button>
+    </section>
+
+    <section id="levelList" class="levels" aria-live="polite"></section>
+
+    <footer class="foot">
+      <div class="foot-title" data-i18n="footTitle">함께 쓰면 좋은 무료 학습 앱</div>
+      <div class="foot-links">
+        <a class="site-link mal" href="https://malmoonclick.com/" target="_blank" rel="noopener">🇰🇷 말문클릭 <small>한국어 말하기</small></a>
+        <a class="site-link yg" href="https://younggo.kr/" target="_blank" rel="noopener">🇺🇸 영고 <small>영어 말하기</small></a>
+        <a class="site-link bl" href="https://battlelingo.com/" target="_blank" rel="noopener">⚔️ 배틀링고 <small>한·영 배틀 게임</small></a>
+      </div>
+      <div class="foot-tag" data-i18n="footTag">무료 · 회원가입 없음 · 광고 없음 · 유료 API 0원</div>
+    </footer>
+  </main>
+
+  <!-- ─────────── 읽기 화면 ─────────── -->
+  <main id="viewRead" class="view" hidden>
+    <div class="read-head">
+      <button id="btnBack" class="btn ghost small" type="button">← <span data-i18n="back">목록</span></button>
+      <div class="read-meta">
+        <span id="readLevel" class="badge">Lv.1</span>
+        <h2 id="readTitle"></h2>
+        <div id="readTitleAlt" class="title-alt"></div>
+      </div>
+      <button id="btnMeaning" class="chip" type="button" aria-pressed="false">🌐 <span data-i18n="showMeaning">뜻 보기</span></button>
+    </div>
+
+    <div class="controls">
+      <button id="btnPlay" class="btn primary big" type="button">🎧 <span data-i18n="play">전체 듣기</span></button>
+      <button id="btnSpeak" class="btn accent big" type="button">🎤 <span data-i18n="speak">따라 말하기</span></button>
+      <div class="speed" role="group" aria-label="속도">
+        <span class="speed-label" data-i18n="speed">속도</span>
+        <button type="button" data-rate="0.75">🐢 0.75x</button>
+        <button type="button" data-rate="1" class="on">1.0x</button>
+        <button type="button" data-rate="1.25">🐇 1.25x</button>
+      </div>
+      <button id="btnRepeat" class="chip" type="button" aria-pressed="false">🔁 <span data-i18n="repeat">반복</span></button>
+    </div>
+
+    <div id="readStatus" class="read-status" role="status" aria-live="polite"></div>
+
+    <section class="key-words">
+      <h3>⭐ <span data-i18n="keyWords">핵심 단어</span></h3>
+      <div id="wordChips" class="word-chips"></div>
+    </section>
+
+    <section class="passage" id="passage" dir="ltr" aria-label="읽기 지문"></section>
+
+    <div id="micNotice" class="mic-notice" hidden></div>
+
+    <div id="doneCard" class="done-card" hidden aria-live="polite"></div>
+
+    <div class="read-foot">
+      <button id="btnManual" class="btn ghost big" type="button">✍️ <span data-i18n="manual">직접 따라 읽었어요 → 다음</span></button>
+      <div class="read-sites">
+        <a class="site-link mal" href="https://malmoonclick.com/" target="_blank" rel="noopener">🇰🇷 말문클릭</a>
+        <a class="site-link yg" href="https://younggo.kr/" target="_blank" rel="noopener">🇺🇸 영고</a>
+        <a class="site-link bl" href="https://battlelingo.com/" target="_blank" rel="noopener">⚔️ 배틀링고</a>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ─────────── 3단계 안내 카드 ─────────── -->
+<div id="guideModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+  <div class="modal-card guide-card">
+    <button id="guideSkip" class="modal-x" type="button" aria-label="닫기">✕</button>
+    <div id="guideStep" class="guide-step">1 / 3</div>
+    <div id="guideEmoji" class="guide-emoji">🎧</div>
+    <h2 id="guideTitle" class="guide-title">🎧 먼저 귀로 들어요</h2>
+    <p id="guideDesc" class="guide-desc"></p>
+    <div class="guide-dots" id="guideDots" aria-hidden="true"></div>
+    <div class="guide-actions">
+      <button id="guidePrev" class="btn ghost big" type="button">←</button>
+      <button id="guideNext" class="btn primary big" type="button">다음 →</button>
+    </div>
+    <button id="guideSkipText" class="text-btn" type="button" data-i18n="skip">건너뛰기</button>
+  </div>
+</div>
+
+<!-- ─────────── 설치 안내 ─────────── -->
+<div id="installModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="installTitle">
+  <div class="modal-card">
+    <button class="modal-x" id="installClose" type="button" aria-label="닫기">✕</button>
+    <div class="guide-emoji">📲</div>
+    <h2 id="installTitle" class="guide-title" data-i18n="installTitle">폰 홈 화면에 앱처럼 설치</h2>
+    <div id="installBody" class="install-body"></div>
+    <button id="installOk" class="btn primary big" type="button" data-i18n="ok">확인</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<noscript><div style="padding:24px;text-align:center;font-size:18px">읽기클릭은 JavaScript가 필요합니다. / ReadClick needs JavaScript.</div></noscript>
+
+<script src="./data.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

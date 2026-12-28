@@ -1,0 +1,1243 @@
+/* 읽기클릭 (ReadClick) — 메인 앱
+   무료 100%: 유료 TTS·LLM API 호출 없음. 음성은 미리 만든 MP3(edge-tts) + 브라우저 무료 SpeechRecognition. */
+(function () {
+  'use strict';
+
+  const DATA = window.READCLICK_DATA;
+  const $ = (sel, el) => (el || document).querySelector(sel);
+  const $$ = (sel, el) => Array.from((el || document).querySelectorAll(sel));
+  const HANGUL = /[\uAC00-\uD7A3]/;
+
+  /* ═══════════════ 다국어 UI 문자열 ═══════════════ */
+  const I18N = {
+    ko: {
+      docTitle: '읽기클릭 — 레벨별 무료 읽기 훈련',
+      targetKoShort: '한국어', targetEnShort: '영어', uiLang: '화면 언어',
+      install: '홈 화면에 추가', installTitle: '폰 홈 화면에 앱처럼 설치', ok: '확인',
+      heroTitle: '듣고, 따라 말하고, 읽기가 좋아져요',
+      heroSub: '무료 · 회원가입 없음 · 초등 1학년부터 어르신까지',
+      statToday: '오늘 읽은 문장', statStreak: '연속 학습', statDone: '완료한 지문',
+      footTitle: '함께 쓰면 좋은 무료 학습 앱',
+      footTag: '무료 · 회원가입 없음 · 광고 없음 · 유료 API 0원',
+      back: '목록', showMeaning: '뜻 보기', hideMeaning: '뜻 숨기기',
+      play: '전체 듣기', stop: '멈추기', speak: '따라 말하기', stopSpeak: '그만 듣기',
+      speed: '속도', repeat: '반복', keyWords: '핵심 단어',
+      manual: '직접 따라 읽었어요 → 다음', contTitle: '이어서 읽기',
+      g1t: '🎧 먼저 귀로 들어요', g1d: '문장을 누르거나 [전체 듣기]를 눌러요. 글자가 노래방처럼 움직여요!',
+      g2t: '✨ 움직이는 글자를 보며 따라 말해요', g2d: '글자를 손가락으로 짚으며 소리 내어 따라 읽어요.',
+      g3t: '🎤 틀린 단어만 빨간색으로 다시 잡아요!', g3d: '[따라 말하기]를 누르고 읽으면 맞은 단어는 초록, 틀린 단어는 빨간색! 빨간 단어를 눌러 다시 들어요.',
+      next: '다음 →', start: '시작!', skip: '건너뛰기', guideStep: '{n} / 3', howTo: '사용법 보기',
+      lvNames: ['입문', '초급', '초중급', '중급', '고급'],
+      passCount: '지문 {n}개', progDone: '{d}/{t} 완료',
+      statusListen: '🎧 듣고 있어요… 글자를 눈으로 따라가요',
+      statusSpeak: '🎤 듣고 있어요… 또박또박 읽어 보세요!',
+      micUnsupported: '이 브라우저에서는 마이크를 쓸 수 없어요. 아래 [직접 따라 읽었어요 → 다음] 버튼으로 계속하세요.',
+      micDenied: '마이크 권한이 필요해요. 허락하고 다시 해 보거나, 아래 버튼으로 계속하세요.',
+      micError: '잘 듣지 못했어요. 다시 해 보거나 아래 버튼으로 계속하세요.',
+      micNoSpeech: '소리가 들리지 않았어요. [따라 말하기]를 누르고 읽어 보거나, 아래 버튼으로 계속하세요.',
+      donePerfect: '완벽해요!', doneGreat: '잘했어요!', doneRead: '읽었어요!',
+      doneManual: '✍️ 직접 따라 읽기 완료',
+      scoreLabel: '정확도', saidLabel: '🗣️ 내가 말한 것', missedTitle: '틀린 단어를 눌러 다시 들어 보세요 👇',
+      retry: '다시 말하기', nextPassage: '다음 지문 →', home: '홈으로', allDone: '모든 지문을 완료했어요! 🎉',
+      todayN: '오늘 {n}문장', streakN: '연속 {d}일', completedN: '완료 {d}/{t}',
+      installBodyAndroid: '1. Chrome 오른쪽 위 <b>⋮</b> 메뉴를 눌러요.<br>2. <b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 눌러요.<br>3. <b>추가</b>를 누르면 끝!',
+      installBodyIOS: '1. Safari 아래쪽 <b>공유</b> 버튼(□↑)을 눌러요.<br>2. 아래로 내려 <b>홈 화면에 추가</b>를 눌러요.<br>3. <b>추가</b>를 누르면 끝!',
+      installBodyPC: 'Chrome 주소창 오른쪽 끝의 <b>설치 아이콘</b>을 누르거나, 브라우저 메뉴에서 <b>읽기클릭 설치</b>를 고르세요.',
+      installBodyOther: '브라우저 메뉴에서 <b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 고르세요.',
+      toastWord: '{w} — {m}', noAudio: '소리를 재생할 수 없어요.', listenHint: '단어를 누르면 그 부분부터 들어요',
+    },
+    en: {
+      docTitle: 'ReadClick — Free Level-by-Level Reading Practice',
+      targetKoShort: 'Korean', targetEnShort: 'English', uiLang: 'Screen language',
+      install: 'Add to Home Screen', installTitle: 'Install on your phone like an app', ok: 'OK',
+      heroTitle: 'Listen, repeat, and get better at reading',
+      heroSub: 'Free · No sign-up · For kids and seniors alike',
+      statToday: 'Sentences today', statStreak: 'Day streak', statDone: 'Passages done',
+      footTitle: 'More free learning apps',
+      footTag: 'Free · No sign-up · No ads · ₩0 paid API',
+      back: 'List', showMeaning: 'Show meaning', hideMeaning: 'Hide meaning',
+      play: 'Listen all', stop: 'Stop', speak: 'Speak along', stopSpeak: 'Stop listening',
+      speed: 'Speed', repeat: 'Repeat', keyWords: 'Key words',
+      manual: 'I read it myself → Next', contTitle: 'Continue reading',
+      g1t: '🎧 First, listen with your ears', g1d: 'Tap a sentence or [Listen all]. The words move like karaoke!',
+      g2t: '✨ Follow the moving words and say them aloud', g2d: 'Point at each word and read it out loud.',
+      g3t: '🎤 Catch only the wrong words in red!', g3d: 'Tap [Speak along] and read. Correct words turn green, missed words turn red! Tap a red word to listen again.',
+      next: 'Next →', start: 'Start!', skip: 'Skip', guideStep: 'Step {n} / 3', howTo: 'How to use',
+      lvNames: ['Starter', 'Beginner', 'Pre-Intermediate', 'Intermediate', 'Advanced'],
+      passCount: '{n} passages', progDone: '{d}/{t} done',
+      statusListen: '🎧 Listening… follow the words with your eyes',
+      statusSpeak: '🎤 Listening… read clearly and calmly!',
+      micUnsupported: "This browser can't use the microphone. Use the [I read it myself → Next] button below to continue.",
+      micDenied: 'Microphone permission is needed. Allow it and try again, or use the button below.',
+      micError: "I couldn't hear you well. Try again, or use the button below.",
+      micNoSpeech: "I didn't hear anything. Tap [Speak along] and read aloud, or use the button below.",
+      donePerfect: 'Perfect!', doneGreat: 'Great job!', doneRead: 'You read it!',
+      doneManual: '✍️ Finished reading on your own',
+      scoreLabel: 'Accuracy', saidLabel: '🗣️ What I heard', missedTitle: 'Tap the wrong words to listen again 👇',
+      retry: 'Speak again', nextPassage: 'Next passage →', home: 'Home', allDone: 'You finished every passage! 🎉',
+      todayN: '{n} sentences today', streakN: 'Streak {d} days', completedN: '{d}/{t} done',
+      installBodyAndroid: '1. Tap the <b>⋮</b> menu at the top right of Chrome.<br>2. Tap <b>Add to Home screen</b> (or <b>Install app</b>).<br>3. Tap <b>Add</b> — done!',
+      installBodyIOS: '1. Tap the <b>Share</b> button (□↑) at the bottom of Safari.<br>2. Scroll down and tap <b>Add to Home Screen</b>.<br>3. Tap <b>Add</b> — done!',
+      installBodyPC: 'Click the <b>install icon</b> at the right end of the Chrome address bar, or open the browser menu and choose <b>Install ReadClick</b>.',
+      installBodyOther: 'Open the browser menu and choose <b>Add to Home screen</b> or <b>Install app</b>.',
+      toastWord: '{w} — {m}', noAudio: "Couldn't play the sound.", listenHint: 'Tap a word to listen from there',
+    },
+    ja: {
+      docTitle: '読みクリック — レベル別 無料リーディング練習',
+      targetKoShort: '韓国語', targetEnShort: '英語', uiLang: '表示言語',
+      install: 'ホーム画面に追加', installTitle: 'スマホのホーム画面にアプリとして追加', ok: 'OK',
+      heroTitle: '聞いて、まねして、読むのが上手になる',
+      heroSub: '無料・登録不要・小学生からお年寄りまで',
+      statToday: '今日読んだ文', statStreak: '連続学習', statDone: '完了した文章',
+      footTitle: '一緒に使いたい無料学習アプリ',
+      footTag: '無料・登録不要・広告なし・有料API 0円',
+      back: '一覧', showMeaning: '意味を見る', hideMeaning: '意味を隠す',
+      play: '全部聞く', stop: '止める', speak: 'まねして話す', stopSpeak: '止める',
+      speed: '速さ', repeat: 'くり返し', keyWords: '重要単語',
+      manual: '自分で読めた → 次へ', contTitle: '続きから読む',
+      g1t: '🎧 まず耳で聞こう', g1d: '文をタップするか「全部聞く」を押すと、文字がカラオケのように動きます！',
+      g2t: '✨ 動く文字を見ながら声に出そう', g2d: '文字を指で追いながら声に出して読みましょう。',
+      g3t: '🎤 間違えた単語だけ赤でチェック！', g3d: '「まねして話す」を押して読むと、合った単語は緑、間違えた単語は赤に。赤い単語をタップして聞き直そう。',
+      next: '次へ →', start: 'はじめる！', skip: 'スキップ', guideStep: 'ステップ {n} / 3', howTo: '使い方',
+      lvNames: ['入門', '初級', '初中級', '中級', '上級'],
+      passCount: '{n}文章', progDone: '{d}/{t} 完了',
+      statusListen: '🎧 聞いています… 文字を目で追いましょう',
+      statusSpeak: '🎤 聞いています… はっきり読みましょう！',
+      micUnsupported: 'このブラウザではマイクが使えません。下の［自分で読めた → 次へ］ボタンで進めます。',
+      micDenied: 'マイクの許可が必要です。許可してやり直すか、下のボタンで進めてください。',
+      micError: 'うまく聞き取れませんでした。もう一度試すか、下のボタンで進めてください。',
+      micNoSpeech: '声が聞こえませんでした。「まねして話す」を押して読み上げるか、下のボタンで進めてください。',
+      donePerfect: '完璧！', doneGreat: '上手！', doneRead: '読めました！',
+      doneManual: '✍️ 自分で読む 完了',
+      scoreLabel: '正確さ', saidLabel: '🗣️ 聞き取った言葉', missedTitle: '間違えた単語をタップしてもう一度聞こう 👇',
+      retry: 'もう一度話す', nextPassage: '次の文章 →', home: 'ホーム', allDone: '全部の文章を完了しました！ 🎉',
+      todayN: '今日 {n}文', streakN: '連続 {d}日', completedN: '完了 {d}/{t}',
+      installBodyAndroid: '1. Chrome 右上の <b>⋮</b> をタップ。<br>2. <b>ホーム画面に追加</b>（または<b>アプリをインストール</b>）をタップ。<br>3. <b>追加</b> をタップして完了！',
+      installBodyIOS: '1. Safari 下の<b>共有</b>ボタン（□↑）をタップ。<br>2. 下へスクロールして<b>ホーム画面に追加</b>をタップ。<br>3. <b>追加</b> をタップして完了！',
+      installBodyPC: 'Chrome のアドレスバー右端の<b>インストールアイコン</b>をクリックするか、メニューから<b>読みクリックをインストール</b>を選びます。',
+      installBodyOther: 'ブラウザのメニューから<b>ホーム画面に追加</b>または<b>アプリをインストール</b>を選んでください。',
+      toastWord: '{w} — {m}', noAudio: '音を再生できません。', listenHint: '単語をタップするとそこから聞けます',
+    },
+    vi: {
+      docTitle: 'ReadClick — Luyện đọc miễn phí theo cấp độ',
+      targetKoShort: 'Tiếng Hàn', targetEnShort: 'Tiếng Anh', uiLang: 'Ngôn ngữ hiển thị',
+      install: 'Thêm vào màn hình chính', installTitle: 'Cài vào màn hình chính như ứng dụng', ok: 'OK',
+      heroTitle: 'Nghe, nhại lại và đọc giỏi hơn mỗi ngày',
+      heroSub: 'Miễn phí · Không cần đăng ký · Cho mọi lứa tuổi',
+      statToday: 'Câu hôm nay', statStreak: 'Chuỗi ngày', statDone: 'Bài đã xong',
+      footTitle: 'Ứng dụng học miễn phí nên dùng cùng',
+      footTag: 'Miễn phí · Không đăng ký · Không quảng cáo · 0đ API trả phí',
+      back: 'Danh sách', showMeaning: 'Xem nghĩa', hideMeaning: 'Ẩn nghĩa',
+      play: 'Nghe tất cả', stop: 'Dừng', speak: 'Nói theo', stopSpeak: 'Dừng nghe',
+      speed: 'Tốc độ', repeat: 'Lặp lại', keyWords: 'Từ khóa',
+      manual: 'Tôi đã tự đọc → Tiếp', contTitle: 'Đọc tiếp',
+      g1t: '🎧 Đầu tiên hãy lắng nghe', g1d: 'Chạm vào câu hoặc [Nghe tất cả]. Chữ sẽ chạy như karaoke!',
+      g2t: '✨ Nhìn chữ chạy và đọc to theo', g2d: 'Dùng ngón tay chỉ từng chữ và đọc to lên.',
+      g3t: '🎤 Tìm lại từ sai màu đỏ!', g3d: 'Nhấn [Nói theo] rồi đọc: từ đúng màu xanh, từ sai màu đỏ! Chạm từ đỏ để nghe lại.',
+      next: 'Tiếp →', start: 'Bắt đầu!', skip: 'Bỏ qua', guideStep: 'Bước {n} / 3', howTo: 'Cách dùng',
+      lvNames: ['Nhập môn', 'Sơ cấp', 'Sơ trung cấp', 'Trung cấp', 'Cao cấp'],
+      passCount: '{n} bài', progDone: 'Xong {d}/{t}',
+      statusListen: '🎧 Đang nghe… hãy nhìn theo chữ',
+      statusSpeak: '🎤 Đang nghe… hãy đọc rõ ràng nào!',
+      micUnsupported: 'Trình duyệt này không dùng được micrô. Hãy dùng nút [Tôi đã tự đọc → Tiếp] bên dưới để tiếp tục.',
+      micDenied: 'Cần quyền micrô. Hãy cho phép rồi thử lại, hoặc dùng nút bên dưới.',
+      micError: 'Chưa nghe rõ. Hãy thử lại hoặc dùng nút bên dưới.',
+      micNoSpeech: 'Không nghe thấy giọng nói. Hãy nhấn [Nói theo] và đọc to, hoặc dùng nút bên dưới.',
+      donePerfect: 'Tuyệt vời!', doneGreat: 'Giỏi lắm!', doneRead: 'Đã đọc xong!',
+      doneManual: '✍️ Đã tự hoàn thành bài đọc',
+      scoreLabel: 'Độ chính xác', saidLabel: '🗣️ Những gì đã nghe', missedTitle: 'Chạm từ sai để nghe lại 👇',
+      retry: 'Nói lại', nextPassage: 'Bài tiếp theo →', home: 'Trang chủ', allDone: 'Bạn đã hoàn thành mọi bài! 🎉',
+      todayN: 'Hôm nay {n} câu', streakN: 'Chuỗi {d} ngày', completedN: 'Xong {d}/{t}',
+      installBodyAndroid: '1. Chạm menu <b>⋮</b> ở góc trên bên phải Chrome.<br>2. Chạm <b>Thêm vào màn hình chính</b> (hoặc <b>Cài đặt ứng dụng</b>).<br>3. Chạm <b>Thêm</b> — xong!',
+      installBodyIOS: '1. Chạm nút <b>Chia sẻ</b> (□↑) ở dưới Safari.<br>2. Cuộn xuống và chạm <b>Thêm vào MH chính</b>.<br>3. Chạm <b>Thêm</b> — xong!',
+      installBodyPC: 'Nhấn <b>biểu tượng cài đặt</b> ở cuối thanh địa chỉ Chrome, hoặc mở menu trình duyệt và chọn <b>Cài đặt ReadClick</b>.',
+      installBodyOther: 'Mở menu trình duyệt và chọn <b>Thêm vào màn hình chính</b> hoặc <b>Cài đặt ứng dụng</b>.',
+      toastWord: '{w} — {m}', noAudio: 'Không phát được âm thanh.', listenHint: 'Chạm một từ để nghe từ đó',
+    },
+    id: {
+      docTitle: 'ReadClick — Latihan Membaca Gratis per Level',
+      targetKoShort: 'Korea', targetEnShort: 'Inggris', uiLang: 'Bahasa tampilan',
+      install: 'Tambah ke Layar Utama', installTitle: 'Pasang di layar utama seperti aplikasi', ok: 'OK',
+      heroTitle: 'Dengar, tirukan, dan jadilah makin lancar membaca',
+      heroSub: 'Gratis · Tanpa daftar · Untuk anak hingga lansia',
+      statToday: 'Kalimat hari ini', statStreak: 'Hari beruntun', statDone: 'Bacaan selesai',
+      footTitle: 'Aplikasi belajar gratis lainnya',
+      footTag: 'Gratis · Tanpa daftar · Tanpa iklan · Rp0 API berbayar',
+      back: 'Daftar', showMeaning: 'Lihat arti', hideMeaning: 'Sembunyikan arti',
+      play: 'Dengar semua', stop: 'Berhenti', speak: 'Ucapkan bersama', stopSpeak: 'Berhenti',
+      speed: 'Kecepatan', repeat: 'Ulangi', keyWords: 'Kata kunci',
+      manual: 'Saya sudah baca sendiri → Lanjut', contTitle: 'Lanjutkan membaca',
+      g1t: '🎧 Pertama, dengarkan dulu', g1d: 'Ketuk kalimat atau [Dengar semua]. Kata-katanya bergerak seperti karaoke!',
+      g2t: '✨ Ikuti kata yang bergerak dan ucapkan', g2d: 'Tunjuk tiap kata dan bacalah dengan suara nyaring.',
+      g3t: '🎤 Perbaiki kata yang salah (merah)!', g3d: 'Tekan [Ucapkan bersama] lalu baca: kata benar hijau, kata salah merah! Ketuk kata merah untuk mendengar lagi.',
+      next: 'Lanjut →', start: 'Mulai!', skip: 'Lewati', guideStep: 'Langkah {n} / 3', howTo: 'Cara pakai',
+      lvNames: ['Pemula', 'Dasar', 'Pra-Menengah', 'Menengah', 'Mahir'],
+      passCount: '{n} bacaan', progDone: '{d}/{t} selesai',
+      statusListen: '🎧 Sedang mendengar… ikuti katanya dengan mata',
+      statusSpeak: '🎤 Sedang mendengar… baca dengan jelas ya!',
+      micUnsupported: 'Browser ini tidak bisa memakai mikrofon. Gunakan tombol [Saya sudah baca sendiri → Lanjut] di bawah.',
+      micDenied: 'Izin mikrofon diperlukan. Izinkan lalu coba lagi, atau gunakan tombol di bawah.',
+      micError: 'Suaranya kurang terdengar. Coba lagi atau gunakan tombol di bawah.',
+      micNoSpeech: 'Tidak ada suara yang terdengar. Tekan [Ucapkan bersama] lalu baca nyaring, atau gunakan tombol di bawah.',
+      donePerfect: 'Sempurna!', doneGreat: 'Bagus sekali!', doneRead: 'Sudah dibaca!',
+      doneManual: '✍️ Selesai membaca mandiri',
+      scoreLabel: 'Ketepatan', saidLabel: '🗣️ Yang terdengar', missedTitle: 'Ketuk kata yang salah untuk mendengar lagi 👇',
+      retry: 'Ucapkan lagi', nextPassage: 'Bacaan berikutnya →', home: 'Beranda', allDone: 'Semua bacaan selesai! 🎉',
+      todayN: '{n} kalimat hari ini', streakN: 'Beruntun {d} hari', completedN: '{d}/{t} selesai',
+      installBodyAndroid: '1. Ketuk menu <b>⋮</b> di kanan atas Chrome.<br>2. Ketuk <b>Tambah ke layar utama</b> (atau <b>Instal aplikasi</b>).<br>3. Ketuk <b>Tambah</b> — selesai!',
+      installBodyIOS: '1. Ketuk tombol <b>Bagikan</b> (□↑) di bawah Safari.<br>2. Gulir ke bawah dan ketuk <b>Tambah ke Layar Utama</b>.<br>3. Ketuk <b>Tambah</b> — selesai!',
+      installBodyPC: 'Klik <b>ikon pasang</b> di ujung kanan bilah alamat Chrome, atau buka menu browser dan pilih <b>Instal ReadClick</b>.',
+      installBodyOther: 'Buka menu browser lalu pilih <b>Tambah ke layar utama</b> atau <b>Instal aplikasi</b>.',
+      toastWord: '{w} — {m}', noAudio: 'Suara tidak bisa diputar.', listenHint: 'Ketuk kata untuk mendengar dari kata itu',
+    },
+    ar: {
+      docTitle: 'ريد كليك — تدريب قراءة مجاني حسب المستوى',
+      targetKoShort: 'الكورية', targetEnShort: 'الإنجليزية', uiLang: 'لغة الواجهة',
+      install: 'أضف إلى الشاشة الرئيسية', installTitle: 'تثبيت على الشاشة الرئيسية كتطبيق', ok: 'حسناً',
+      heroTitle: 'استمع وردّد وستتحسن قراءتك',
+      heroSub: 'مجاني · بدون تسجيل · للأطفال وكبار السن',
+      statToday: 'جمل اليوم', statStreak: 'أيام متتالية', statDone: 'نصوص مكتملة',
+      footTitle: 'تطبيقات تعلم مجانية تستحق التجربة',
+      footTag: 'مجاني · بدون تسجيل · بدون إعلانات · 0 API مدفوع',
+      back: 'القائمة', showMeaning: 'إظهار المعنى', hideMeaning: 'إخفاء المعنى',
+      play: 'استمع للكل', stop: 'إيقاف', speak: 'ردّد بصوتك', stopSpeak: 'إيقاف الاستماع',
+      speed: 'السرعة', repeat: 'تكرار', keyWords: 'الكلمات المهمة',
+      manual: 'قرأتُ بنفسي → التالي', contTitle: 'أكمل القراءة',
+      g1t: '🎧 أولاً استمع بأذنك', g1d: 'اضغط على جملة أو [استمع للكل]. الكلمات تتحرك مثل الكاريوكي!',
+      g2t: '✨ تابع الكلمات المتحركة وردّد بصوت عالٍ', g2d: 'أشر إلى كل كلمة واقرأها بصوت مرتفع.',
+      g3t: '🎤 صحّح الكلمات الخاطئة باللون الأحمر!', g3d: 'اضغط [ردّد بصوتك] ثم اقرأ: الكلمات الصحيحة بالأخضر والخاطئة بالأحمر! اضغط الكلمة الحمراء لتسمعها مرة أخرى.',
+      next: 'التالي →', start: 'ابدأ!', skip: 'تخطي', guideStep: 'الخطوة {n} / 3', howTo: 'طريقة الاستخدام',
+      lvNames: ['مبتدئ', 'أساسي', 'ما قبل المتوسط', 'متوسط', 'متقدم'],
+      passCount: '{n} نصوص', progDone: '{d}/{t} مكتمل',
+      statusListen: '🎧 يستمع… تابع الكلمات بعينيك',
+      statusSpeak: '🎤 يستمع… اقرأ بوضوح وهدوء!',
+      micUnsupported: 'هذا المتصفح لا يدعم الميكروفون. استخدم زر [قرأتُ بنفسي → التالي] بالأسفل للمتابعة.',
+      micDenied: 'يلزم السماح بالميكروفون. اسمح به ثم أعد المحاولة، أو استخدم الزر بالأسفل.',
+      micError: 'لم أسمعك جيداً. أعد المحاولة أو استخدم الزر بالأسفل.',
+      micNoSpeech: 'لم أسمع صوتاً. اضغط [ردّد بصوتك] واقرأ بصوت عالٍ، أو استخدم الزر بالأسفل.',
+      donePerfect: 'ممتاز!', doneGreat: 'أحسنت!', doneRead: 'لقد قرأت!',
+      doneManual: '✍️ أكملت القراءة بنفسك',
+      scoreLabel: 'الدقة', saidLabel: '🗣️ ما سمعته', missedTitle: 'اضغط الكلمات الخاطئة لتسمعها مرة أخرى 👇',
+      retry: 'ردّد مرة أخرى', nextPassage: 'النص التالي →', home: 'الرئيسية', allDone: 'أكملت جميع النصوص! 🎉',
+      todayN: '{n} جملة اليوم', streakN: '{d} أيام متتالية', completedN: '{d}/{t} مكتمل',
+      installBodyAndroid: '1. اضغط قائمة <b>⋮</b> أعلى يمين Chrome.<br>2. اضغط <b>إضافة إلى الشاشة الرئيسية</b> (أو <b>تثبيت التطبيق</b>).<br>3. اضغط <b>إضافة</b> — انتهى!',
+      installBodyIOS: '1. اضغط زر <b>المشاركة</b> (□↑) أسفل Safari.<br>2. مرّر للأسفل واضغط <b>إضافة إلى الشاشة الرئيسية</b>.<br>3. اضغط <b>إضافة</b> — انتهى!',
+      installBodyPC: 'انقر <b>أيقونة التثبيت</b> في نهاية شريط عنوان Chrome، أو افتح قائمة المتصفح واختر <b>تثبيت ReadClick</b>.',
+      installBodyOther: 'افتح قائمة المتصفح واختر <b>إضافة إلى الشاشة الرئيسية</b> أو <b>تثبيت التطبيق</b>.',
+      toastWord: '{w} — {m}', noAudio: 'تعذّر تشغيل الصوت.', listenHint: 'اضغط كلمة لتسمع منها',
+    },
+  };
+  const RTL_LANGS = { ar: true };
+
+  function t(key, vars) {
+    const dict = I18N[state.ui] || I18N.ko;
+    let s = dict[key];
+    if (s === undefined) s = I18N.ko[key];
+    if (s === undefined) s = key;
+    if (typeof s !== 'string') return s;
+    if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m));
+    return s;
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  /* ═══════════════ 저장소 ═══════════════ */
+  const LS = { stats: 'readclick_stats_v1', set: 'readclick_settings_v1', guide: 'readclick_guide_done_v1' };
+  function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
+
+  const state = {
+    target: 'ko', ui: 'ko', rate: 1, repeat: false,
+    passage: null, showMeaning: false,
+    flat: [], results: null,
+    guideIdx: 0, guideOpen: false,
+  };
+  let stats = lsGet(LS.stats, { streak: 0, lastDay: '', today: '', todaySentences: 0, total: 0, completed: {} });
+  if (!stats.completed) stats.completed = {};
+  const saved = lsGet(LS.set, {});
+  if (saved.target === 'ko' || saved.target === 'en') state.target = saved.target;
+  if (saved.ui && I18N[saved.ui]) state.ui = saved.ui;
+  else {
+    const nav = (navigator.language || 'ko').slice(0, 2).toLowerCase();
+    if (I18N[nav]) state.ui = nav;
+  }
+  if ([0.75, 1, 1.25].indexOf(saved.rate) >= 0) state.rate = saved.rate;
+  function saveSettings() { lsSet(LS.set, { target: state.target, ui: state.ui, rate: state.rate }); }
+
+  function dayStr(d) {
+    d = d || new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function yesterdayStr() { const d = new Date(); d.setDate(d.getDate() - 1); return dayStr(d); }
+  function curStreak() { return (stats.lastDay === dayStr() || stats.lastDay === yesterdayStr()) ? (stats.streak || 0) : 0; }
+  function todayCount() { return stats.today === dayStr() ? (stats.todaySentences || 0) : 0; }
+  function allPassages() { const out = []; DATA[state.target].levels.forEach((l) => l.ps.forEach((p) => out.push(p))); return out; }
+  function doneCount() { let n = 0; allPassages().forEach((p) => { if (stats.completed[state.target + ':' + p.id]) n++; }); return n; }
+
+  /* ═══════════════ DOM 참조 ═══════════════ */
+  const viewHome = $('#viewHome'), viewRead = $('#viewRead');
+  const levelList = $('#levelList'), passageEl = $('#passage'), doneCard = $('#doneCard');
+  const btnPlay = $('#btnPlay'), btnSpeak = $('#btnSpeak'), btnBack = $('#btnBack'), btnHome = $('#btnHome');
+  const btnMeaning = $('#btnMeaning'), btnRepeat = $('#btnRepeat'), btnManual = $('#btnManual');
+  const readStatus = $('#readStatus'), micNotice = $('#micNotice'), wordChips = $('#wordChips');
+  const readLevel = $('#readLevel'), readTitle = $('#readTitle'), readTitleAlt = $('#readTitleAlt');
+  const guideModal = $('#guideModal'), installModal = $('#installModal'), toastEl = $('#toast');
+
+  /* ═══════════════ 토스트 ═══════════════ */
+  let toastTimer = 0;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  }
+
+  /* ═══════════════ 단어 정규화·정렬(교정 엔진) ═══════════════ */
+  function normWord(s) {
+    return String(s || '').normalize('NFKC').toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{N}']/gu, '');
+  }
+  const CONTRACTIONS = {
+    "i'm": 'i am', "it's": 'it is', "that's": 'that is', "don't": 'do not', "doesn't": 'does not',
+    "can't": 'cannot', "won't": 'will not', "let's": 'let us', "we're": 'we are', "they're": 'they are',
+    "you're": 'you are', "i've": 'i have', "i'll": 'i will', "we'll": 'we will', "there's": 'there is',
+    "isn't": 'is not', "aren't": 'are not', "didn't": 'did not', "wasn't": 'was not', "weren't": 'were not',
+    "haven't": 'have not', "hasn't": 'has not', "couldn't": 'could not', "shouldn't": 'should not',
+    "wouldn't": 'would not', "who's": 'who is', "what's": 'what is',
+  };
+  const NUMWORDS = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 12: 'twelve' };
+  function expandParts(norm) {
+    if (!norm) return [];
+    if (CONTRACTIONS[norm]) return CONTRACTIONS[norm].split(' ');
+    if (/^\d+$/.test(norm) && NUMWORDS[Number(norm)]) return [NUMWORDS[Number(norm)]];
+    return [norm];
+  }
+  function lev(a, b) {
+    const n = a.length, m = b.length;
+    if (!n) return m; if (!m) return n;
+    let prev = new Array(m + 1), cur = new Array(m + 1);
+    for (let j = 0; j <= m; j++) prev[j] = j;
+    for (let i = 1; i <= n; i++) {
+      cur[0] = i;
+      for (let j = 1; j <= m; j++) {
+        const cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1;
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+      }
+      const tmp = prev; prev = cur; cur = tmp;
+    }
+    return prev[m];
+  }
+  function tokenMatch(a, b) {
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    const d = lev(a, b), L = Math.max(a.length, b.length);
+    if (L >= 4 && (1 - d / L) >= 0.74) return 1 - d / L;
+    if (HANGUL.test(a) && HANGUL.test(b) && Math.min(a.length, b.length) >= 2 && d <= 1) return 0.8;
+    return 0;
+  }
+
+  function buildFlat(passage) {
+    const flat = [];
+    passage.se.forEach((s, si) => {
+      s.tok.forEach((tok, wi) => {
+        flat.push({ si, wi, text: tok[0], t: tok[1], norm: normWord(tok[0]), el: null });
+      });
+    });
+    return flat;
+  }
+
+  /** 발음 인식 결과(문자열)를 지문과 정렬해 단어별 일치도(0~1)와 점수(%)를 계산 */
+  function computeResult(transcript) {
+    const flat = state.flat;
+    const nTok = flat.length;
+    const tParts = [];
+    flat.forEach((f, g) => {
+      const ps = expandParts(f.norm);
+      f.parts = ps;
+      ps.forEach((p) => tParts.push({ g: g, part: p }));
+    });
+    const heardWords = String(transcript || '').split(/\s+/).map(normWord).filter(Boolean);
+    const hParts = [];
+    heardWords.forEach((w) => expandParts(w).forEach((p) => hParts.push(p)));
+
+    const n = tParts.length, m = hParts.length, W = m + 1;
+    const dp = new Float64Array((n + 1) * W);
+    const cache = new Map();
+    const matchAt = (i, j) => {
+      const a = tParts[i].part, b = hParts[j];
+      const k = a + '\u0001' + b;
+      let v = cache.get(k);
+      if (v === undefined) { v = tokenMatch(a, b); cache.set(k, v); }
+      return v;
+    };
+    for (let i = 1; i <= n; i++) {
+      for (let j = 1; j <= m; j++) {
+        let best = Math.max(dp[(i - 1) * W + j], dp[i * W + j - 1]);
+        const s = matchAt(i - 1, j - 1);
+        if (s > 0) {
+          const v = dp[(i - 1) * W + j - 1] + s * 100 + 1;
+          if (v > best) best = v;
+        }
+        dp[i * W + j] = best;
+      }
+    }
+    const partScore = new Float64Array(n);
+    let i = n, j = m;
+    while (i > 0 && j > 0) {
+      const cur = dp[i * W + j];
+      const s = matchAt(i - 1, j - 1);
+      if (s > 0 && Math.abs(cur - (dp[(i - 1) * W + j - 1] + s * 100 + 1)) < 1e-6) {
+        partScore[i - 1] = s; i--; j--;
+      } else if (dp[(i - 1) * W + j] >= dp[i * W + j - 1] - 1e-6) {
+        i--;
+      } else {
+        j--;
+      }
+    }
+    const sum = new Array(nTok).fill(0), cnt = new Array(nTok).fill(0);
+    tParts.forEach((tp, k) => { sum[tp.g] += partScore[k]; cnt[tp.g] += 1; });
+    const matched = sum.map((s, g) => (cnt[g] ? s / cnt[g] : 0));
+    let total = 0;
+    matched.forEach((v) => { total += v; });
+    const score = Math.min(100, Math.round((100 * total) / Math.max(1, nTok)));
+    const missed = [];
+    matched.forEach((v, g) => { if (v < 0.5) missed.push(g); });
+    return { matched: matched, score: score, missed: missed, heard: String(transcript || '').trim() };
+  }
+
+  /* ═══════════════ 렌더: 홈 ═══════════════ */
+  const LV_EMOJI = ['🌱', '☕', '🚇', '🌍', '🎓'];
+  function starsHtml(n) {
+    let h = '';
+    for (let i = 1; i <= 3; i++) h += i <= n ? '★' : '<span class="empty">★</span>';
+    return h;
+  }
+  function renderHome() {
+    applyStaticI18n();
+    // 통계
+    $('#stToday').textContent = todayCount();
+    $('#stStreak').textContent = curStreak();
+    $('#stDone').textContent = doneCount();
+    // 이어서 읽기
+    const list = allPassages();
+    let next = null;
+    for (let k = 0; k < list.length; k++) if (!stats.completed[state.target + ':' + list[k].id]) { next = list[k]; break; }
+    const btnCont = $('#btnContinue');
+    if (next) {
+      btnCont.hidden = false;
+      btnCont.querySelector('span').textContent = t('contTitle') + ' · Lv.' + next.lv + ' ' + next.ti;
+      btnCont.onclick = () => openPassage(next);
+    } else {
+      btnCont.hidden = true;
+      btnCont.onclick = null;
+    }
+    // 레벨 카드
+    const levels = DATA[state.target].levels;
+    const names = t('lvNames');
+    levelList.innerHTML = levels.map((lv) => {
+      const doneN = lv.ps.filter((p) => stats.completed[state.target + ':' + p.id]).length;
+      const cards = lv.ps.map((p, idx) => {
+        const rec = stats.completed[state.target + ':' + p.id];
+        const st = rec ? rec.stars : 0;
+        return '<button type="button" class="pass-btn' + (rec ? ' pass-done' : '') + '" data-id="' + esc(p.id) + '">' +
+          '<span class="pass-top"><span class="pass-emoji">' + (rec ? '✅' : LV_EMOJI[lv.lv - 1]) + '</span>' +
+          '<span class="pass-stars" aria-label="' + st + '/3">' + starsHtml(st) + '</span></span>' +
+          '<span class="pass-title">' + (idx + 1) + '. ' + esc(p.ti) + '</span>' +
+          '<span class="pass-alt">' + esc(p.ta) + '</span>' +
+          '</button>';
+      }).join('');
+      return '<div class="level-card lv-' + lv.lv + '">' +
+        '<div class="level-head"><div class="level-title"><span class="lv-badge">Lv.' + lv.lv + '</span>' +
+        '<span class="lv-name">' + esc(names[lv.lv - 1]) + '</span></div>' +
+        '<span class="lv-prog">' + esc(t('progDone', { d: doneN, t: lv.ps.length })) + ' · ' + esc(t('passCount', { n: lv.ps.length })) + '</span></div>' +
+        '<div class="pass-grid">' + cards + '</div></div>';
+    }).join('');
+  }
+
+  $('#levelList').addEventListener('click', (e) => {
+    const b = e.target.closest('.pass-btn');
+    if (!b) return;
+    const p = allPassages().find((x) => x.id === b.getAttribute('data-id'));
+    if (p) openPassage(p);
+  });
+
+  /* ═══════════════ 화면 전환 ═══════════════ */
+  function showView(which) {
+    viewHome.hidden = which !== 'home';
+    viewRead.hidden = which !== 'read';
+    window.scrollTo(0, 0);
+  }
+  function goHome() {
+    stopListen();
+    stopSpeak();
+    hideDoneCard();
+    hideMicNotice();
+    state.passage = null;
+    state.results = null;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* */ }
+    showView('home');
+    renderHome();
+  }
+  function openPassage(p, fromHash) {
+    stopListen(); stopSpeak();
+    state.passage = p;
+    state.results = null;
+    state.showMeaning = false;
+    hideDoneCard(); hideMicNotice();
+    setStatus('');
+    showView('read');
+    renderPassage();
+    try {
+      if (!fromHash) history.replaceState(null, '', '#' + p.id);
+      document.title = p.ti + ' — ' + t('docTitle');
+    } catch (e) { /* */ }
+  }
+
+  /* ═══════════════ 렌더: 지문 화면 ═══════════════ */
+  function renderPassage() {
+    const p = state.passage;
+    if (!p) return;
+    const names = t('lvNames');
+    readLevel.textContent = 'Lv.' + p.lv + ' · ' + names[p.lv - 1];
+    readTitle.textContent = p.ti;
+    readTitleAlt.textContent = p.ta;
+    const oppLang = state.target === 'ko' ? 'en' : 'ko';
+    readTitle.lang = state.target;
+    readTitleAlt.lang = oppLang;
+    passageEl.lang = state.target;
+    document.documentElement.setAttribute('data-target', state.target);
+    updateMeaningBtn();
+    updatePlayBtn(); updateSpeakBtn(); updateRateButtons(); updateRepeatBtn();
+
+    // 핵심 단어
+    wordChips.innerHTML = p.wo.map((w, wi) =>
+      '<button type="button" class="word-chip" data-wi="' + wi + '">' +
+      '<span class="w" lang="' + state.target + '">🔊 ' + esc(w.w) + '</span><span class="m" lang="' + oppLang + '">' + esc(w.m) + '</span></button>'
+    ).join('');
+
+    // 지문 (문장 + 단어 토큰)
+    state.flat = buildFlat(p);
+    let g = 0;
+    passageEl.innerHTML = p.se.map((s, si) => {
+      const toks = s.tok.map((tk, wi) => {
+        const gi = g++;
+        state.flat[gi].el = null;
+        return '<span class="kw" data-g="' + gi + '" data-si="' + si + '" data-wi="' + wi + '" role="button" tabindex="0" aria-label="' + esc(tk[0]) + '">' + esc(tk[0]) + '</span>';
+      }).join(' ');
+      return '<div class="sent" data-si="' + si + '">' +
+        '<button type="button" class="sent-play" data-si="' + si + '" aria-label="▶">▶</button>' +
+        '<div class="sent-text" lang="' + state.target + '" dir="ltr"><span class="sent-num">' + (si + 1) + '</span>' + toks + '</div>' +
+        '<div class="sent-tr" lang="' + oppLang + '"' + (state.showMeaning ? '' : ' hidden') + ' dir="auto">💬 ' + esc(s.tr) + '</div>' +
+        '</div>';
+    }).join('');
+    // el 연결
+    $$('.kw', passageEl).forEach((el) => {
+      const gi = Number(el.getAttribute('data-g'));
+      if (state.flat[gi]) state.flat[gi].el = el;
+    });
+    sentEls = $$('.sent', passageEl);
+  }
+
+  let sentEls = [];
+  function updateMeaningBtn() {
+    const span = btnMeaning.querySelector('span');
+    if (span) span.textContent = state.showMeaning ? t('hideMeaning') : t('showMeaning');
+    btnMeaning.setAttribute('aria-pressed', state.showMeaning ? 'true' : 'false');
+  }
+  btnMeaning.addEventListener('click', () => {
+    state.showMeaning = !state.showMeaning;
+    $$('.sent-tr', passageEl).forEach((el) => { el.hidden = !state.showMeaning; });
+    updateMeaningBtn();
+  });
+
+  function updatePlayBtn() {
+    const span = btnPlay.querySelector('span');
+    if (span) span.textContent = listen.playing ? t('stop') : t('play');
+    btnPlay.classList.toggle('recording', listen.playing);
+  }
+  function updateSpeakBtn() {
+    const span = btnSpeak.querySelector('span');
+    if (span) span.textContent = speak.active ? t('stopSpeak') : t('speak');
+    btnSpeak.classList.toggle('recording', speak.active);
+  }
+  function updateRepeatBtn() { btnRepeat.setAttribute('aria-pressed', state.repeat ? 'true' : 'false'); }
+  function updateRateButtons() {
+    $$('.speed button').forEach((b) => {
+      const r = parseFloat(b.getAttribute('data-rate'));
+      b.classList.toggle('on', Math.abs(r - state.rate) < 0.001);
+    });
+  }
+  function setStatus(text, isSpeak) {
+    readStatus.textContent = text || '';
+    readStatus.classList.toggle('speaking', !!isSpeak);
+  }
+
+  /* ═══════════════ 듣기(노래방 하이라이트 + 자동 스크롤) ═══════════════ */
+  const player = new Audio();
+  player.preload = 'auto';
+  const wordPlayer = new Audio();
+  const listen = { playing: false, si: 0, activeTok: -1, usingSpeech: false };
+  let rafId = 0;
+  let speakUtter = null;
+
+  function clearActiveMarks() {
+    $$('.kw-active', passageEl).forEach((e) => e.classList.remove('kw-active'));
+    $$('.sent-active', passageEl).forEach((e) => e.classList.remove('sent-active'));
+    listen.activeTok = -1;
+  }
+  function setActiveWord(si, idx) {
+    if (listen.activeTok === idx && listen.si === si) return;
+    $$('.kw-active', passageEl).forEach((e) => e.classList.remove('kw-active'));
+    listen.activeTok = idx;
+    const s = state.passage && state.passage.se[si];
+    if (!s) return;
+    let g = 0;
+    for (let a = 0; a < si; a++) g += state.passage.se[a].tok.length;
+    g += idx;
+    const el = state.flat[g] && state.flat[g].el;
+    if (el) el.classList.add('kw-active');
+  }
+  function scrollToSentence(si) {
+    const el = sentEls[si];
+    if (!el) return;
+    try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); }
+  }
+
+  function stopListen(silent) {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    listen.playing = false;
+    listen.usingSpeech = false;
+    try { player.pause(); } catch (e) { /* */ }
+    player.onerror = null; player.onloadedmetadata = null;
+    try { if (speakUtter && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* */ }
+    speakUtter = null;
+    clearActiveMarks();
+    if (!silent) { updatePlayBtn(); if (readStatus.classList.contains('speaking')) setStatus(''); }
+  }
+
+  function playSentence(si, fromMs) {
+    const p = state.passage;
+    if (!p || !p.se[si]) return;
+    fromMs = fromMs || 0;
+    if (speak.active) stopSpeak();
+    stopListen(true);
+    listen.playing = true;
+    listen.si = si;
+    listen.usingSpeech = false;
+    updatePlayBtn();
+    const s = p.se[si];
+    if (sentEls[si]) sentEls[si].classList.add('sent-active');
+    scrollToSentence(si);
+    setStatus(t('statusListen'));
+    listen.activeTok = -1;
+
+    let tickStarted = false;
+    const beginTick = () => {
+      if (tickStarted) return;
+      tickStarted = true;
+      if (!listen.playing || listen.si !== si) return;
+      startTick(si);
+    };
+    player.onerror = () => {
+      if (!listen.playing || listen.si !== si) return;
+      player.onerror = null;
+      listen.usingSpeech = true;
+      speakFallback(si, fromMs);
+    };
+    player.src = s.au;
+    try { player.playbackRate = state.rate; player.defaultPlaybackRate = state.rate; } catch (e) { /* */ }
+    const pr = player.play();
+    if (pr && pr.then) {
+      pr.then(() => {
+        if (!listen.playing || listen.si !== si) return;
+        if (fromMs > 0) {
+          // 재생이 시작된 뒤에 위치를 옮긴다. 일부 브라우저는 첫 seek를 놓치므로 위치가 잡힐 때까지
+          // 돌아가다시 한 번씩 옮겨 준다(최대 약 1초).
+          let tries = 0;
+          const trySeek = () => {
+            if (tickStarted || !listen.playing || listen.si !== si) { tickStarted = true; return; }
+            if (player.currentTime * 1000 >= fromMs - 150 || tries >= 14) {
+              tickStarted = true;
+              startTick(si);
+              return;
+            }
+            tries++;
+            try { player.currentTime = fromMs / 1000; } catch (e) { /* */ }
+            setTimeout(trySeek, 70);
+          };
+          trySeek();
+        } else {
+          beginTick();
+        }
+      }).catch(() => {
+        if (!listen.playing || listen.si !== si) return;
+        player.onerror = null;
+        listen.usingSpeech = true;
+        speakFallback(si, fromMs);
+      });
+    } else {
+      beginTick();
+    }
+  }
+
+  function startTick(si) {
+    if (rafId) cancelAnimationFrame(rafId);
+    const s = state.passage.se[si];
+    let last = -2;
+    const step = () => {
+      if (!listen.playing || listen.si !== si || listen.usingSpeech) return;
+      const ms = player.currentTime * 1000;
+      let idx = 0;
+      for (let k = 0; k < s.tok.length; k++) {
+        if (ms >= s.tok[k][1] - 30) idx = k; else break;
+      }
+      if (idx !== last) { last = idx; setActiveWord(si, idx); }
+      rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+  }
+
+  function onSentenceEnd(si) {
+    if (!listen.playing) return;
+    const p = state.passage;
+    if (!p) return;
+    if (si + 1 < p.se.length) {
+      playSentence(si + 1, 0);
+    } else if (state.repeat) {
+      playSentence(0, 0);
+    } else {
+      stopListen();
+    }
+  }
+  player.addEventListener('ended', () => {
+    if (!listen.playing || listen.usingSpeech) return;
+    onSentenceEnd(listen.si);
+  });
+
+  /* MP3를 못 읽을 때만: 브라우저 무료 음성 합성(speechSynthesis) 폴백 */
+  function speakFallback(si, fromMs) {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      stopListen();
+      setStatus(t('noAudio'));
+      return;
+    }
+    const s = state.passage.se[si];
+    let tokIdx = 0;
+    for (let k = 0; k < s.tok.length; k++) if (fromMs >= s.tok[k][1] - 30) tokIdx = k;
+    const toks = s.tok.slice(tokIdx);
+    const text = toks.map((x) => x[0]).join(' ');
+    const starts = [];
+    let acc = 0;
+    toks.forEach((tk) => { starts.push(acc); acc += tk[0].length + 1; });
+    try { window.speechSynthesis.cancel(); } catch (e) { /* */ }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = state.target === 'ko' ? 'ko-KR' : 'en-US';
+    u.rate = state.rate;
+    u.onboundary = (ev) => {
+      if (!listen.playing || listen.si !== si) return;
+      let k = 0;
+      for (let i = 0; i < starts.length; i++) if (ev.charIndex >= starts[i] - 1) k = i;
+      setActiveWord(si, tokIdx + k);
+    };
+    u.onend = () => { if (listen.playing && listen.si === si) onSentenceEnd(si); };
+    u.onerror = () => { if (listen.playing && listen.si === si) stopListen(); };
+    speakUtter = u;
+    setActiveWord(si, tokIdx);
+    setTimeout(() => {
+      if (!listen.playing || listen.si !== si) return;
+      try { window.speechSynthesis.speak(u); } catch (e) { stopListen(); }
+    }, 20);
+  }
+
+  btnPlay.addEventListener('click', () => {
+    if (!state.passage) return;
+    if (listen.playing) { stopListen(); return; }
+    if (speak.active) stopSpeak();
+    playSentence(0, 0);
+  });
+
+  // 문장·단어 클릭(이벤트 위임)
+  passageEl.addEventListener('click', (e) => {
+    const kw = e.target.closest('.kw');
+    if (kw) {
+      const g = Number(kw.getAttribute('data-g'));
+      const f = state.flat[g];
+      if (!f) return;
+      playSentence(f.si, f.t);
+      return;
+    }
+    const play = e.target.closest('.sent-play');
+    const sent = e.target.closest('.sent');
+    if (play || sent) {
+      const si = Number((play || sent).getAttribute('data-si'));
+      playSentence(si, 0);
+    }
+  });
+  passageEl.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('kw')) {
+      e.preventDefault();
+      const g = Number(e.target.getAttribute('data-g'));
+      const f = state.flat[g];
+      if (f) playSentence(f.si, f.t);
+    }
+  });
+
+  // 핵심 단어
+  wordChips.addEventListener('click', (e) => {
+    const b = e.target.closest('.word-chip');
+    if (!b) return;
+    const w = state.passage.wo[Number(b.getAttribute('data-wi'))];
+    if (!w) return;
+    if (listen.playing) stopListen();
+    if (speak.active) stopSpeak();
+    $$('.word-chip.playing', wordChips).forEach((x) => x.classList.remove('playing'));
+    b.classList.add('playing');
+    setTimeout(() => b.classList.remove('playing'), 1200);
+    toast(t('toastWord', { w: w.w, m: w.m }));
+    wordPlayer.pause();
+    wordPlayer.src = w.au;
+    wordPlayer.playbackRate = 1;
+    wordPlayer.currentTime = 0;
+    wordPlayer.play().catch(() => { /* 자동재생 차단 시 무시 */ });
+  });
+
+  // 속도
+  $$('.speed button').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.rate = parseFloat(b.getAttribute('data-rate')) || 1;
+      saveSettings();
+      updateRateButtons();
+      try { player.playbackRate = state.rate; player.defaultPlaybackRate = state.rate; } catch (e) { /* */ }
+      toast('⏩ ' + state.rate + 'x');
+    });
+  });
+
+  // 반복
+  btnRepeat.addEventListener('click', () => {
+    state.repeat = !state.repeat;
+    updateRepeatBtn();
+  });
+
+  /* ═══════════════ 따라 말하기 (SpeechRecognition) ═══════════════ */
+  const speak = { active: false, rec: null, final: '', interim: '', err: '' };
+  const SRClass = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function clearSpeakMarks() {
+    $$('.kw.ok, .kw.bad', passageEl).forEach((el) => {
+      el.classList.remove('ok'); el.classList.remove('bad'); el.removeAttribute('data-missed');
+    });
+  }
+  function hideMicNotice() { micNotice.hidden = true; micNotice.textContent = ''; btnManual.classList.remove('hot'); }
+  function showMicNotice(kind) {
+    micNotice.textContent = t(kind);
+    micNotice.hidden = false;
+    btnManual.classList.add('hot');
+    setStatus('');
+    try { micNotice.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* */ }
+  }
+  function paintResults(res, final) {
+    state.flat.forEach((f, g) => {
+      if (!f.el) return;
+      const ok = res.matched[g] >= 0.5;
+      f.el.classList.toggle('ok', ok);
+      f.el.classList.toggle('bad', !!final && !ok);
+      if (final && !ok) f.el.setAttribute('data-missed', '1');
+      else f.el.removeAttribute('data-missed');
+    });
+  }
+
+  function startSpeak() {
+    if (!state.passage) return;
+    if (speak.active) { stopSpeak(); return; }
+    stopListen();
+    hideDoneCard();
+    hideMicNotice();
+    clearSpeakMarks();
+    state.results = null;
+    speak.final = ''; speak.interim = ''; speak.err = '';
+    const SR = SRClass();
+    if (!SR) { showMicNotice('micUnsupported'); return; }
+    let rec;
+    try { rec = new SR(); } catch (e) { showMicNotice('micUnsupported'); return; }
+    rec.lang = state.target === 'ko' ? 'ko-KR' : 'en-US';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    speak.rec = rec;
+
+    rec.onresult = (ev) => {
+      let fin = '', int = '';
+      try {
+        for (let i = 0; i < ev.results.length; i++) {
+          const r = ev.results[i];
+          const txt = (r[0] && r[0].transcript) || '';
+          if (r.isFinal) fin += (fin ? ' ' : '') + txt; else int += (int ? ' ' : '') + txt;
+        }
+      } catch (e) { return; }
+      speak.final = fin.trim(); speak.interim = int.trim();
+      const full = (speak.final + ' ' + speak.interim).trim();
+      if (full) {
+        const res = computeResult(full);
+        paintResults(res, false);
+        setStatus('🗣️ ' + full, true);
+      }
+    };
+    rec.onerror = (ev) => {
+      const err = (ev && ev.error) || 'error';
+      speak.err = err;
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        speak.active = false; updateSpeakBtn();
+        showMicNotice('micDenied');
+      }
+    };
+    rec.onend = () => {
+      const wasActive = speak.active;
+      speak.active = false;
+      updateSpeakBtn();
+      if (!wasActive) return; // 권한 거부 등으로 이미 안내함
+      const full = (speak.final + ' ' + speak.interim).trim();
+      if (full) {
+        finishSpeak(full);
+      } else if (speak.err === 'not-allowed' || speak.err === 'service-not-allowed') {
+        showMicNotice('micDenied');
+      } else {
+        showMicNotice('micNoSpeech');
+      }
+    };
+    speak.active = true;
+    updateSpeakBtn();
+    setStatus(t('statusSpeak'), true);
+    try {
+      rec.start();
+    } catch (e) {
+      speak.active = false; updateSpeakBtn();
+      showMicNotice('micError');
+    }
+  }
+
+  function stopSpeak() {
+    if (speak.rec) { try { speak.rec.stop(); } catch (e) { /* */ } }
+    if (!speak.active) return;
+    // onend가 최종 결과를 처리하도록 두되, onend가 안 오는 환경 대비
+    setTimeout(() => {
+      if (speak.active) {
+        speak.active = false; updateSpeakBtn();
+        const full = (speak.final + ' ' + speak.interim).trim();
+        if (full) finishSpeak(full); else showMicNotice('micNoSpeech');
+      }
+    }, 900);
+  }
+
+  function finishSpeak(transcript) {
+    const res = computeResult(transcript);
+    state.results = res;
+    paintResults(res, true);
+    const score = res.score;
+    const stars = score >= 90 ? 3 : score >= 70 ? 2 : 1;
+    recordCompletion(stars, score);
+    setStatus('');
+    showDoneCard({ stars: stars, score: score, manual: false, res: res });
+  }
+
+  btnSpeak.addEventListener('click', startSpeak);
+
+  /* ═══════════════ 완료 기록 · 완료 카드 ═══════════════ */
+  function recordCompletion(stars, score) {
+    const today = dayStr();
+    if (stats.today !== today) { stats.today = today; stats.todaySentences = 0; }
+    if (stats.lastDay !== today) {
+      stats.streak = stats.lastDay === yesterdayStr() ? (stats.streak || 0) + 1 : 1;
+      stats.lastDay = today;
+    }
+    const n = state.passage.se.length;
+    stats.todaySentences = (stats.todaySentences || 0) + n;
+    stats.total = (stats.total || 0) + n;
+    const key = state.target + ':' + state.passage.id;
+    const prev = stats.completed[key];
+    const prevStars = prev ? prev.stars || 0 : 0;
+    const prevScore = prev && typeof prev.score === 'number' ? prev.score : null;
+    stats.completed[key] = {
+      stars: Math.max(stars, prevStars),
+      score: score == null ? prevScore : Math.max(score, prevScore == null ? 0 : prevScore),
+      day: today,
+    };
+    lsSet(LS.stats, stats);
+  }
+
+  function hideDoneCard() { doneCard.hidden = true; doneCard.innerHTML = ''; }
+  function showDoneCard(opt) {
+    const stars = opt.stars, score = opt.score, manual = !!opt.manual, res = opt.res;
+    const title = stars >= 3 ? t('donePerfect') : stars >= 2 ? t('doneGreat') : t('doneRead');
+    const total = allPassages().length;
+    let missedHtml = '';
+    if (res && res.missed && res.missed.length) {
+      const chips = res.missed.map((g) => {
+        const f = state.flat[g];
+        return '<button type="button" class="missed-chip" data-g="' + g + '">🔊 ' + esc(f.text) + '</button>';
+      }).join('');
+      missedHtml = '<div class="missed"><h4>' + esc(t('missedTitle')) + '</h4><div class="missed-chips">' + chips + '</div></div>';
+    }
+    doneCard.innerHTML =
+      '<div class="done-emoji">🎉</div>' +
+      '<div class="done-stars" aria-label="' + stars + '/3">' + starsHtml(stars) + '</div>' +
+      '<h3>' + esc(title) + '</h3>' +
+      (score != null
+        ? '<div class="score-ring" style="--p:' + score + '"><b>' + score + '%</b><small>' + esc(t('scoreLabel')) + '</small></div>' +
+          '<div class="done-said">' + esc(t('saidLabel')) + ': “' + esc(res ? res.heard : '') + '”</div>'
+        : '<div class="done-said">' + esc(t('doneManual')) + '</div>') +
+      '<div class="done-stats">' +
+        '<span>📅 ' + esc(t('todayN', { n: todayCount() })) + '</span>' +
+        '<span>🔥 ' + esc(t('streakN', { d: curStreak() })) + '</span>' +
+        '<span>✅ ' + esc(t('completedN', { d: doneCount(), t: total })) + '</span>' +
+      '</div>' +
+      missedHtml +
+      '<div class="done-actions">' +
+        (!manual ? '<button type="button" class="btn ghost big" data-act="retry">🔁 ' + esc(t('retry')) + '</button>' : '') +
+        '<button type="button" class="btn primary big" data-act="next">' + esc(t('nextPassage')) + '</button>' +
+        '<button type="button" class="btn ghost big" data-act="home">🏠 ' + esc(t('home')) + '</button>' +
+      '</div>' +
+      '<div class="friend-links">' +
+        '<div class="foot-title">' + esc(t('footTitle')) + '</div>' +
+        '<div class="foot-links">' +
+          '<a class="site-link mal" href="https://malmoonclick.com/" target="_blank" rel="noopener">🇰🇷 말문클릭</a>' +
+          '<a class="site-link yg" href="https://younggo.kr/" target="_blank" rel="noopener">🇺🇸 영고</a>' +
+          '<a class="site-link bl" href="https://battlelingo.com/" target="_blank" rel="noopener">⚔️ 배틀링고</a>' +
+        '</div>' +
+      '</div>';
+    doneCard.hidden = false;
+    setTimeout(() => { try { doneCard.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* */ } }, 60);
+  }
+
+  doneCard.addEventListener('click', (e) => {
+    const chip = e.target.closest('.missed-chip');
+    if (chip) {
+      const g = Number(chip.getAttribute('data-g'));
+      const f = state.flat[g];
+      if (f) playSentence(f.si, f.t);
+      return;
+    }
+    const act = e.target.closest('[data-act]');
+    if (!act) return;
+    const a = act.getAttribute('data-act');
+    if (a === 'retry') { hideDoneCard(); clearSpeakMarks(); startSpeak(); }
+    else if (a === 'next') nextPassage();
+    else if (a === 'home') goHome();
+  });
+
+  function nextPassage() {
+    const list = allPassages();
+    const cur = state.passage;
+    const i = list.findIndex((p) => p.id === cur.id);
+    if (i >= 0 && i + 1 < list.length) {
+      openPassage(list[i + 1]);
+    } else {
+      toast(t('allDone'));
+      goHome();
+    }
+  }
+
+  /* 직접 따라 읽었어요 → 다음 (마이크 미지원/거부 환경 폴백) */
+  btnManual.addEventListener('click', () => {
+    if (!state.passage) return;
+    stopListen(); stopSpeak();
+    clearSpeakMarks();
+    state.results = null;
+    recordCompletion(2, null);
+    showDoneCard({ stars: 2, score: null, manual: true, res: null });
+  });
+
+  /* ═══════════════ 상단 바 · 언어 · 가이드 · 설치 ═══════════════ */
+  function refreshTargetButtons() {
+    $('#tgKo').classList.toggle('on', state.target === 'ko');
+    $('#tgEn').classList.toggle('on', state.target === 'en');
+    $('#tgKo').setAttribute('aria-pressed', state.target === 'ko' ? 'true' : 'false');
+    $('#tgEn').setAttribute('aria-pressed', state.target === 'en' ? 'true' : 'false');
+  }
+  $$('.target-switch button').forEach((b) => {
+    b.addEventListener('click', () => {
+      const tg = b.getAttribute('data-target');
+      if (tg === state.target) return;
+      state.target = tg;
+      saveSettings();
+      refreshTargetButtons();
+      stopListen(); stopSpeak();
+      if (state.passage) goHome(); else renderHome();
+    });
+  });
+
+  function applyStaticI18n() {
+    document.documentElement.lang = state.ui;
+    document.documentElement.dir = RTL_LANGS[state.ui] ? 'rtl' : 'ltr';
+    document.title = t('docTitle');
+    $$('[data-i18n]').forEach((el) => { el.textContent = t(el.getAttribute('data-i18n')); });
+    $('#btnGuide').setAttribute('aria-label', t('howTo'));
+    $('#btnGuide').title = t('howTo');
+    $('#btnInstall').title = t('install');
+    $('#btnInstall').setAttribute('aria-label', t('install'));
+    $('#uiLang').value = state.ui;
+    refreshTargetButtons();
+    updatePlayBtn(); updateSpeakBtn(); updateMeaningBtn(); updateRateButtons(); updateRepeatBtn();
+    if (state.guideOpen) renderGuide();
+  }
+  function applyI18n() {
+    applyStaticI18n();
+    if (state.passage && !viewRead.hidden) {
+      // 지문 화면: 제목·버튼·단어칩은 다시 그림 (교정 표시 초기화)
+      state.results = null; hideDoneCard(); hideMicNotice(); setStatus('');
+      renderPassage();
+    } else {
+      renderHome();
+    }
+  }
+  $('#uiLang').addEventListener('change', (e) => {
+    const v = e.target.value;
+    if (!I18N[v]) return;
+    state.ui = v;
+    saveSettings();
+    applyI18n();
+  });
+
+  btnHome.addEventListener('click', () => { if (state.passage) goHome(); else window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  btnBack.addEventListener('click', goHome);
+
+  /* 3단계 안내 카드 */
+  const GUIDE = [
+    { emoji: '🎧', t: 'g1t', d: 'g1d' },
+    { emoji: '✨', t: 'g2t', d: 'g2d' },
+    { emoji: '🎤', t: 'g3t', d: 'g3d' },
+  ];
+  function renderGuide() {
+    const i = state.guideIdx;
+    const step = GUIDE[i];
+    $('#guideStep').textContent = t('guideStep', { n: i + 1 });
+    $('#guideEmoji').textContent = step.emoji;
+    $('#guideTitle').textContent = t(step.t);
+    $('#guideDesc').textContent = t(step.d);
+    $('#guideDots').innerHTML = GUIDE.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('');
+    $('#guidePrev').hidden = i === 0;
+    $('#guideNext').textContent = i === GUIDE.length - 1 ? t('start') : t('next');
+  }
+  function openGuide() {
+    state.guideIdx = 0; state.guideOpen = true;
+    renderGuide();
+    guideModal.hidden = false;
+  }
+  function closeGuide() {
+    state.guideOpen = false;
+    guideModal.hidden = true;
+    try { localStorage.setItem(LS.guide, '1'); } catch (e) { /* */ }
+  }
+  $('#guideNext').addEventListener('click', () => {
+    if (state.guideIdx < GUIDE.length - 1) { state.guideIdx++; renderGuide(); }
+    else closeGuide();
+  });
+  $('#guidePrev').addEventListener('click', () => {
+    if (state.guideIdx > 0) { state.guideIdx--; renderGuide(); }
+  });
+  $('#guideSkip').addEventListener('click', closeGuide);
+  $('#guideSkipText').addEventListener('click', closeGuide);
+  $('#btnGuide').addEventListener('click', openGuide);
+  guideModal.addEventListener('click', (e) => { if (e.target === guideModal) closeGuide(); });
+
+  /* 설치(PWA) */
+  let deferredPrompt = null;
+  const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  function syncInstallBtn() {
+    const b = $('#btnInstall');
+    if (standalone()) { b.hidden = true; return; }
+    b.hidden = false;
+  }
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    syncInstallBtn();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    toast('✅ ' + t('install'));
+  });
+  function installInstructionsHtml() {
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(ua);
+    if (isAndroid) return t('installBodyAndroid');
+    if (isIOS) return t('installBodyIOS');
+    const isPC = /Windows|Macintosh|Linux|CrOS/i.test(ua) && !/Mobile/i.test(ua);
+    return isPC ? t('installBodyPC') : t('installBodyOther');
+  }
+  $('#btnInstall').addEventListener('click', async () => {
+    if (deferredPrompt && deferredPrompt.prompt) {
+      try { deferredPrompt.prompt(); const c = await deferredPrompt.userChoice; if (c && c.outcome === 'accepted') toast('✅ ' + t('install')); } catch (e) { /* */ }
+      deferredPrompt = null;
+      return;
+    }
+    $('#installBody').innerHTML = installInstructionsHtml();
+    $('#installClose').setAttribute('aria-label', t('ok'));
+    $('#installOk').textContent = t('ok');
+    $('#installTitle').textContent = t('installTitle');
+    installModal.hidden = false;
+  });
+  $('#installClose').addEventListener('click', () => { installModal.hidden = true; });
+  $('#installOk').addEventListener('click', () => { installModal.hidden = true; });
+  installModal.addEventListener('click', (e) => { if (e.target === installModal) installModal.hidden = true; });
+
+  /* ═══════════════ 해시 라우팅 · 초기화 ═══════════════ */
+  function openFromHash() {
+    const h = decodeURIComponent((location.hash || '').slice(1));
+    if (!h) return false;
+    const p = allPassages().find((x) => x.id === h);
+    if (p) { openPassage(p, true); return true; }
+    return false;
+  }
+
+  function init() {
+    // PWA 바로가기(?t=ko / ?t=en)
+    try {
+      const tg = new URLSearchParams(location.search).get('t');
+      if (tg === 'ko' || tg === 'en') { state.target = tg; saveSettings(); }
+    } catch (e) { /* */ }
+    applyStaticI18n();
+    // 오늘 날짜 갱신
+    const today = dayStr();
+    if (stats.today !== today) { stats.today = today; stats.todaySentences = 0; lsSet(LS.stats, stats); }
+    syncInstallBtn();
+    if (!openFromHash()) { showView('home'); renderHome(); }
+    let guideDone = false;
+    try { guideDone = localStorage.getItem(LS.guide) === '1'; } catch (e) { /* */ }
+    if (!guideDone) openGuide();
+    // 서비스 워커
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => { /* */ });
+      });
+    }
+  }
+
+  window.addEventListener('hashchange', () => {
+    if (!openFromHash()) { if (state.passage) goHome(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (!guideModal.hidden) closeGuide();
+      else if (!installModal.hidden) installModal.hidden = true;
+    }
+  });
+
+  /* 검증용 훅(테스트·QA 전용, 화면에는 노출되지 않음) */
+  window.__readclick = {
+    state: state, listen: listen, speak: speak, I18N: I18N,
+    getStats: () => stats,
+    openPassageById: (id) => { const p = allPassages().find((x) => x.id === id); if (p) openPassage(p); return !!p; },
+    playSentence: playSentence, stopListen: stopListen, startSpeak: startSpeak, stopSpeak: stopSpeak,
+    manualComplete: () => btnManual.click(),
+    computeResult: computeResult,
+    applyTranscript: (text) => { finishSpeak(text); return state.results; },
+    paintResults: paintResults,
+    goHome: goHome, renderHome: renderHome,
+    getAudio: () => player, getWordAudio: () => wordPlayer,
+    dayStr: dayStr,
+  };
+
+  init();
+})();
