@@ -598,12 +598,12 @@
     } catch (e) { return null; }
   }
 
-  /** 영고 프로젝트의 unified_rewards/{key} (익명 세션 토큰 필요 — github.io 도메인 허용) */
+  /** 영고 프로젝트의 통합 보상 칸 — 영고는 records/UnifiedRewards:{key} (익명 세션 토큰 필요 · github.io 도메인 허용) */
   async function readSygRewardsDoc(key) {
     try {
       const token = await getSygAnonToken();
       if (!token) return null;
-      const full = `${SB}/${REWARDS_COLLECTION}/${key}`;
+      const full = `${SB}/records/UnifiedRewards:${key}`;
       const res = await fetch(`https://firestore.googleapis.com/v1/${SB}:batchGet?key=${SYG.apiKey}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ documents: [full] }),
       });

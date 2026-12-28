@@ -4,7 +4,7 @@
    · 다른 사이트(말문클릭·영고·배틀링고) 요청은 절대 가로채지 않는다.
    · v1.1.0 — 📤 공유 · ⭐ 별점/한 줄 후기 · 👤 한 아이디 통합 로그인/이력 합산 · cloud.js 추가
    · v1.1.1 — 통합 이력이 말문클릭·영고 각자의 프로젝트(unified_rewards)에 쓴 보상 칸도 모두 읽어 합침 */
-const VERSION = 'readclick-v1.1.1';
+const VERSION = 'readclick-v1.1.2';
 const CACHE = 'readclick-shell-' + VERSION;
 const AUDIO_CACHE = 'readclick-audio-v1';
 
