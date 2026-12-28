@@ -3,19 +3,26 @@
    · MP3는 처음 들을 때 캐시에 담아 두어 두 번째부터는 인터넷 없이 재생한다.
    · 다른 사이트(말문클릭·영고·배틀링고) 요청은 절대 가로채지 않는다.
    · v1.1.0 — 📤 공유 · ⭐ 별점/한 줄 후기 · 👤 한 아이디 통합 로그인/이력 합산 · cloud.js 추가
-   · v1.1.1 — 통합 이력이 말문클릭·영고 각자의 프로젝트(unified_rewards)에 쓴 보상 칸도 모두 읽어 합침 */
-const VERSION = 'readclick-v1.1.2';
+   · v1.1.1 — 통합 이력이 말문클릭·영고 각자의 프로젝트(unified_rewards)에 쓴 보상 칸도 모두 읽어 합침
+   · v1.1.3 — 근본 수리: 구 캐시(v1.0 CSS/JS)와 새 HTML 혼용 차단
+       - index.html·CSS·JS 는 전부 network-first (네트워크가 되면 항상 최신본, 오프라인일 때만 캐시)
+       - 버전은 index.html 의 ?v=1.1.3 쿼리 + SW 캐시 이름 readclick-v1.1.3 이중으로 고정
+       - activate 때 readclick-* 구 캐시 전부 삭제 + skipWaiting + clients.claim
+       - 페이지 쪽에서 controllerchange 시 1회 자동 새로고침(구 SW → 새 SW 인계) */
+const VERSION = 'readclick-v1.1.3';
 const CACHE = 'readclick-shell-' + VERSION;
 const AUDIO_CACHE = 'readclick-audio-v1';
+const ASSET_V = '?v=1.1.3';
 
+/* 미리 담아 둘 껍데기 — index.html 이 실제로 요청하는 버전 쿼리 URL 그대로 캐시한다 */
 const SHELL = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
-  './cloud.js',
-  './data.js',
-  './manifest.json',
+  './styles.css' + ASSET_V,
+  './app.js' + ASSET_V,
+  './cloud.js' + ASSET_V,
+  './data.js' + ASSET_V,
+  './manifest.json' + ASSET_V,
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
@@ -56,13 +63,23 @@ self.addEventListener('activate', (event) => {
       await Promise.all(
         keys.map((k) => {
           if (k === CACHE || k === AUDIO_CACHE) return null;
-          if (k.startsWith('readclick-')) return caches.delete(k);
+          if (k.startsWith('readclick-')) return caches.delete(k); // v1.0·v1.1.0~1.1.2 껍데기 캐시 전부 삭제
           return null;
         })
       );
       await self.clients.claim();
+      // 열려 있는 페이지에도 새 버전을 알린다(페이지 쪽 controllerchange 가드와 함께 이중 안전장치)
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      wins.forEach((c) => { try { c.postMessage({ type: 'READCLICK_SW_ACTIVATED', version: VERSION }); } catch (e) { /* */ } });
     })()
   );
+});
+
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (data === 'SKIP_WAITING' || (data && data.type === 'SKIP_WAITING')) {
+    self.skipWaiting();
+  }
 });
 
 function isAudio(url) {
@@ -74,10 +91,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // 외부 사이트는 건드리지 않음
-  if (!url.pathname.includes('/read-click/') && !url.pathname.endsWith('/read-click')) {
-    // 로컬 테스트(루트 서빙)일 때도 동작하도록 scope 안의 요청만 처리
-    if (!self.registration.scope || !req.url.startsWith(self.registration.scope)) return;
-  }
+  // scope 안의 요청만 처리(로컬 테스트 루트 서빙 포함)
+  const scope = self.registration.scope;
+  if (scope && !req.url.startsWith(scope)) return;
 
   // 1) MP3: 캐시 우선 + 처음 들을 때 런타임 캐시
   if (isAudio(url)) {
@@ -98,12 +114,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2) 페이지 이동: 네트워크 우선 → 실패하면 캐시된 index.html
+  // 2) 페이지 이동(HTML): network-first → 실패하면 캐시된 index.html → 오프라인 안내
   if (req.mode === 'navigate') {
     event.respondWith(
       (async () => {
         try {
-          const res = await fetch(req);
+          const res = await fetch(new Request(req.url, { cache: 'no-store', credentials: 'same-origin' }));
           if (res && res.ok) {
             const cache = await caches.open(CACHE);
             cache.put('./index.html', res.clone()).catch(() => {});
@@ -120,18 +136,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3) 나머지 정적 파일: 캐시 우선 + 뒤에서 최신본 갱신(stale-while-revalidate)
+  // 3) 나머지 정적 파일(HTML·CSS·JS·manifest·아이콘 등): network-first
+  //    · 네트워크가 되면 항상 최신본을 받아(조건부 요청 → 바뀐 게 없으면 304 로 빠름) 캐시에 넣고,
+  //    · 오프라인일 때만 캐시를 쓴다. (stale-while-revalidate 였던 v1.1.2 이하의 구/신 혼용을 원천 차단)
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);
-      const hit = await cache.match(req);
-      const network = fetch(req)
-        .then((res) => {
-          if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
+      try {
+        const res = await fetch(req, { cache: 'no-cache' });
+        if (res && res.ok) {
+          cache.put(req, res.clone()).catch(() => {});
           return res;
-        })
-        .catch(() => null);
-      return hit || (await network) || new Response('', { status: 504 });
+        }
+        throw new Error('bad status ' + (res && res.status));
+      } catch (e) {
+        const hit = (await cache.match(req)) || (await cache.match(req, { ignoreSearch: true }));
+        if (hit) return hit;
+        return new Response('', { status: 504, statusText: 'offline' });
+      }
     })()
   );
 });

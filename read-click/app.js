@@ -230,14 +230,14 @@
   /* ═══════════════ v1.1.0 신규 문구 (공유 · 후기 · 한 아이디 통합 이력) — 6개 언어 ═══════════════ */
   const EXTRA_I18N = {
     ko: {
-      shareTitleBtn: '앱 공유하기', shareBtn: '친구에게 공유하기',
+      shareTitleBtn: '앱 공유하기', shareBtn: '친구에게 공유하기', shareBtnShort: '공유', shareHeroBtn: '공유하기',
       shareAppTitle: '읽기클릭 — 레벨별 무료 읽기 훈련',
       shareText: '듣고, 따라 말하고, 틀린 단어만 빨간색으로 다시 잡는 무료 읽기 훈련! 한국어·영어 40지문',
       shareCopied: '✅ 링크가 복사됐어요!', shareCardTitle: '친구에게 읽기클릭을 보내 보세요',
       shareCardDesc: '아래 주소를 복사해 카톡·문자로 보내면 돼요.', shareCopyBtn: '링크 복사', shareClose: '닫기',
       shareFail: '링크를 복사하지 못했어요. 위 주소를 길게 눌러 복사해 주세요.',
       loginBtn: '로그인', myHistoryBtn: '내 이력',
-      heroAccountGuest: '👤 로그인하면 말문클릭·영고 기록도 함께 합쳐져요',
+      heroAccountGuest: '👤 로그인하면 기록이 합쳐져요',
       heroAccountUser: '📊 {name} 님 · 내 통합 이력 보기',
       authSelectTitle: '로그인 / 회원가입', authTitleLogin: '로그인', authTitleSignup: '회원가입',
       authNote: '말문클릭·영고와 같은 이메일·비밀번호로 로그인해요. 비로그인도 읽기는 100% 무료!',
@@ -270,7 +270,7 @@
       histNoData: '아직 기록이 없어요. 지문 하나를 읽으면 여기에 바로 쌓여요.',
     },
     en: {
-      shareTitleBtn: 'Share this app', shareBtn: 'Share with friends',
+      shareTitleBtn: 'Share this app', shareBtn: 'Share with friends', shareBtnShort: 'Share', shareHeroBtn: 'Share',
       shareAppTitle: 'ReadClick — Free level-by-level reading practice',
       shareText: 'Listen, repeat, and catch only the missed words in red — free reading practice with 40 passages in Korean & English!',
       shareCopied: '✅ Link copied!', shareCardTitle: 'Send ReadClick to a friend',
@@ -310,7 +310,7 @@
       histNoData: 'No records yet. Read one passage and it appears here right away.',
     },
     ja: {
-      shareTitleBtn: 'アプリを共有', shareBtn: '友だちに共有する',
+      shareTitleBtn: 'アプリを共有', shareBtn: '友だちに共有する', shareBtnShort: '共有', shareHeroBtn: '共有する',
       shareAppTitle: '読みクリック — レベル別 無料リーディング練習',
       shareText: '聞いて、まねして、間違えた単語だけ赤でチェック — 韓国語・英語 40文章の無料リーディング練習！',
       shareCopied: '✅ リンクをコピーしました！', shareCardTitle: '友だちに読みクリックを送ろう',
@@ -350,7 +350,7 @@
       histNoData: 'まだ記録がありません。文章を1つ読むとすぐここに入ります。',
     },
     vi: {
-      shareTitleBtn: 'Chia sẻ ứng dụng', shareBtn: 'Chia sẻ với bạn bè',
+      shareTitleBtn: 'Chia sẻ ứng dụng', shareBtn: 'Chia sẻ với bạn bè', shareBtnShort: 'Chia sẻ', shareHeroBtn: 'Chia sẻ',
       shareAppTitle: 'ReadClick — Luyện đọc miễn phí theo cấp độ',
       shareText: 'Nghe, nhại lại và chỉ bắt từ sai bằng màu đỏ — luyện đọc miễn phí 40 bài Hàn · Anh!',
       shareCopied: '✅ Đã sao chép liên kết!', shareCardTitle: 'Gửi ReadClick cho bạn bè',
@@ -390,7 +390,7 @@
       histNoData: 'Chưa có dữ liệu. Đọc một bài là sẽ hiện ở đây ngay.',
     },
     id: {
-      shareTitleBtn: 'Bagikan aplikasi', shareBtn: 'Bagikan ke teman',
+      shareTitleBtn: 'Bagikan aplikasi', shareBtn: 'Bagikan ke teman', shareBtnShort: 'Bagikan', shareHeroBtn: 'Bagikan',
       shareAppTitle: 'ReadClick — Latihan Membaca Gratis per Level',
       shareText: 'Dengar, tirukan, dan tangkap hanya kata yang salah dengan warna merah — latihan baca gratis 40 teks Korea · Inggris!',
       shareCopied: '✅ Tautan disalin!', shareCardTitle: 'Kirim ReadClick ke teman',
@@ -430,7 +430,7 @@
       histNoData: 'Belum ada catatan. Baca satu teks, langsung muncul di sini.',
     },
     ar: {
-      shareTitleBtn: 'مشاركة التطبيق', shareBtn: 'شارك مع أصدقائك',
+      shareTitleBtn: 'مشاركة التطبيق', shareBtn: 'شارك مع أصدقائك', shareBtnShort: 'مشاركة', shareHeroBtn: 'شارك',
       shareAppTitle: 'ريد كليك — تدريب قراءة مجاني حسب المستوى',
       shareText: 'استمع وردّد وصحّح الكلمات الخاطئة بالأحمر — تدريب قراءة مجاني 40 نصاً بالكورية والإنجليزية!',
       shareCopied: '✅ تم نسخ الرابط!', shareCardTitle: 'أرسل ريد كليك إلى صديق',
@@ -563,7 +563,7 @@
   const guideModal = $('#guideModal'), installModal = $('#installModal'), toastEl = $('#toast');
   // v1.1.0 — 공유 · 후기 · 한 아이디 통합 이력 UI
   const shareModal = $('#shareModal'), authModal = $('#authModal'), historyModal = $('#historyModal');
-  const btnShareTop = $('#btnShareTop'), btnAuth = $('#btnAuth'), heroAuth = $('#heroAuth'), heroAuthText = $('#heroAuthText');
+  const btnShareTop = $('#btnShareTop'), heroShareBtn = $('#heroShare'), btnAuth = $('#btnAuth'), heroAuth = $('#heroAuth'), heroAuthText = $('#heroAuthText');
   const reviewSection = $('#reviewSection'), reviewStarsEl = $('#reviewStars'), revNick = $('#revNick'), revText = $('#revText');
   const revCount = $('#revCount'), revSubmit = $('#revSubmit'), revMsg = $('#revMsg'), reviewSummary = $('#reviewSummary'), reviewList = $('#reviewList');
   const authTabLogin = $('#authTabLogin'), authTabSignup = $('#authTabSignup'), authForm = $('#authForm'), authNameField = $('#authNameField');
@@ -1394,6 +1394,7 @@
     $('#btnInstall').setAttribute('aria-label', t('install'));
     $('#btnShareTop').title = t('shareTitleBtn');
     $('#btnShareTop').setAttribute('aria-label', t('shareTitleBtn'));
+    if (heroShareBtn) { heroShareBtn.title = t('shareHeroBtn'); heroShareBtn.setAttribute('aria-label', t('shareHeroBtn')); }
     $('#uiLang').value = state.ui;
     refreshTargetButtons();
     updatePlayBtn(); updateSpeakBtn(); updateMeaningBtn(); updateRateButtons(); updateRepeatBtn();
@@ -1623,6 +1624,7 @@
     openShareCard(url);
   }
   btnShareTop.addEventListener('click', doShare);
+  if (heroShareBtn) heroShareBtn.addEventListener('click', doShare);
   $('#shareClose').addEventListener('click', closeShareCard);
   $('#shareOk').addEventListener('click', closeShareCard);
   shareModal.addEventListener('click', (e) => { if (e.target === shareModal) closeShareCard(); });
@@ -2002,11 +2004,27 @@
       window.addEventListener('pagehide', sendLeave);
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sendLeave(); });
     }
-    // 서비스 워커
+    // 서비스 워커 (v1.1.3 — 구/신 캐시 혼용 원천 차단)
+    //   · 버전 쿼리로 등록 + updateViaCache:'none' → 구 SW(v1.0·v1.1.x) 가 있어도 새 sw.js 를 즉시 확인
+    //   · 기존 SW 가 제어하던 폰은 새 SW(readclick-v1.1.3)가 제어를 넘겨받는 순간(controllerchange) 한 번만 새로고침
+    //     → 구 CSS/JS 가 남은 페이지가 새 HTML 과 섞여 깨지는 일이 다시는 없음
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => { /* */ });
+      const hadController = !!navigator.serviceWorker.controller;
+      let swReloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || swReloading) return;
+        swReloading = true;
+        try { sessionStorage.setItem('readclick_sw_reloaded_v', '1.1.3'); } catch (e) { /* */ }
+        location.reload();
       });
+      let swReg = null;
+      const checkSwUpdate = () => { if (swReg && swReg.update) swReg.update().catch(() => {}); };
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js?v=1.1.3', { updateViaCache: 'none' })
+          .then((reg) => { swReg = reg; checkSwUpdate(); })
+          .catch(() => { /* */ });
+      });
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkSwUpdate(); });
     }
   }
 
@@ -2025,6 +2043,7 @@
 
   /* 검증용 훅(테스트·QA 전용, 화면에는 노출되지 않음) */
   window.__readclick = {
+    version: '1.1.3',
     state: state, listen: listen, speak: speak, I18N: I18N,
     getStats: () => stats,
     openPassageById: (id) => { const p = allPassages().find((x) => x.id === id); if (p) openPassage(p); return !!p; },
