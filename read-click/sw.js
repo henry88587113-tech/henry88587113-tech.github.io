@@ -9,11 +9,12 @@
        - 버전은 index.html 의 ?v=1.1.3 쿼리 + SW 캐시 이름 readclick-v1.1.3 이중으로 고정
        - activate 때 readclick-* 구 캐시 전부 삭제 + skipWaiting + clients.claim
        - 페이지 쪽에서 controllerchange 시 1회 자동 새로고침(구 SW → 새 SW 인계)
-   · v1.1.4 — iOS Safari 마이크·다음 지문 수리: 버전 쿼리/캐시 readclick-v1.1.4 로 범프(HTML·CSS·JS 전부 network-first 유지) */
-const VERSION = 'readclick-v1.1.4';
+   · v1.1.4 — iOS Safari 마이크·다음 지문 수리: 버전 쿼리/캐시 readclick-v1.1.4 로 범프(HTML·CSS·JS 전부 network-first 유지)
+   · v1.1.5 — 🎵 읽기 훈련 중 은은한 앰비언트 배경음악(Web Audio 합성 · ₩0 · bgmEngine.js) + 듣기 MP3/TTS 덕킹 + 따라 말하기(마이크) 중 음소거 + 상단 🎵/🔇 토글 */
+const VERSION = 'readclick-v1.1.5';
 const CACHE = 'readclick-shell-' + VERSION;
 const AUDIO_CACHE = 'readclick-audio-v1';
-const ASSET_V = '?v=1.1.4';
+const ASSET_V = '?v=1.1.5';
 
 /* 미리 담아 둘 껍데기 — index.html 이 실제로 요청하는 버전 쿼리 URL 그대로 캐시한다 */
 const SHELL = [
@@ -21,6 +22,7 @@ const SHELL = [
   './index.html',
   './styles.css' + ASSET_V,
   './app.js' + ASSET_V,
+  './bgmEngine.js' + ASSET_V,
   './cloud.js' + ASSET_V,
   './data.js' + ASSET_V,
   './manifest.json' + ASSET_V,

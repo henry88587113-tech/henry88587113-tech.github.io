@@ -75,8 +75,13 @@ a { color: inherit; }
 .topbar .lang-wrap { order: 3; }
 .topbar .share-btn { order: 4; }
 .topbar .auth-btn { order: 5; }
-.topbar #btnGuide { order: 6; }
-.topbar .install-btn { order: 7; }
+.topbar .bgm-toggle { order: 6; }
+.topbar #btnGuide { order: 7; }
+.topbar .install-btn { order: 8; }
+/* v1.1.5 — 🎵 배경음악 ON/OFF 토글 (상단 바 · localStorage readclick_bgm_v1) */
+.bgm-toggle { font-size: 18px; }
+.bgm-toggle.off { opacity: .68; background: #f3f4f8; }
+.bgm-toggle.off:hover { opacity: .9; }
 .seg {
   display: inline-flex; background: #eef0fb; border-radius: 14px; padding: 3px; gap: 2px;
 }
@@ -566,6 +571,7 @@ a { color: inherit; }
   .seg button { padding: 6px 7px; font-size: 13px; }
   .target-switch button { padding: 5px 8px; min-height: 36px; font-size: 13.5px; }
   .icon-btn { width: 38px; height: 38px; min-height: 38px; font-size: 17px; flex: 0 0 auto; }
+  .bgm-toggle { width: 40px; height: 40px; min-height: 40px; font-size: 17px; flex: 0 0 auto; }
   .install-btn { width: 38px; height: 38px; min-height: 38px; padding: 0; font-size: 18px; border-radius: 12px; flex: 0 0 auto; }
   .install-btn span { display: none; }
   /* 2줄: 화면 언어 선택(남는 너비) + 📤 공유 알약 + 👤 로그인 알약 */
@@ -601,6 +607,7 @@ a { color: inherit; }
   .brand-name { font-size: 16px; }
   .target-switch button { padding: 4px 6px; font-size: 12.5px; }
   .icon-btn, .install-btn { width: 34px; height: 34px; min-height: 34px; }
+  .bgm-toggle { width: 36px; height: 36px; min-height: 36px; }
   .share-btn { padding: 0 10px; font-size: 13.5px; }
   .auth-btn { padding: 0 10px; font-size: 13.5px; }
   /* 360px 에서도 히어로 로그인·공유하기 알약 두 개가 나란히 */

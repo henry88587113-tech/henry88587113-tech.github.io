@@ -12,7 +12,13 @@
 - 문장별 MP3 176개 + 핵심 단어 MP3 120개 (단어별 타임스탬프 포함 → 노래방 하이라이트)
 - UI 언어: 한국어 · English · 日本語 · Tiếng Việt · Bahasa Indonesia · العربية (RTL에서도 읽기 본문은 LTR 유지)
 - 3단계 안내 카드(❓로 다시 보기), 속도 0.75x/1.0x/1.25x, 반복 재생, 완료 카드(별 1~3개·정확도·오늘 문장·연속 학습), 마이크 미지원 시 "직접 따라 읽었어요 → 다음" 대체 버튼
-- PWA: manifest + 홈 화면 설치 버튼 + 서비스 워커(`readclick-v1.1.4`) 오프라인 캐시
+- PWA: manifest + 홈 화면 설치 버튼 + 서비스 워커(`readclick-v1.1.5`) 오프라인 캐시
+
+## v1.1.5 (🎵 읽기 훈련 배경음악(BGM) · ₩0 · 자동 덕킹)
+- **🎵 무료 배경음악** — 외부 MP3·유료 API 0건. `bgmEngine.js` 가 Web Audio API 로 그 자리에서 합성하는 은은한 앰비언트 루프(calm · 72 BPM · 패드 + 드문 벨 · 볼륨 `0.08`). 첫 손가락 제스처에서 `AudioContext.resume()`.
+- **자동 덕킹**: 원어민 MP3(전체 듣기·단어 듣기)·브라우저 `speechSynthesis` 재생 중 → `0.03` 으로 부드럽게 낮춤 · 끝나면 복귀. **따라 말하기(마이크·SpeechRecognition) 중 → `0`** (완전 음소거 · 에코/오인식 방지).
+- **상단 🎵 / 🔇 토글** — 두 번째 줄 오른쪽(공유·로그인 옆). 누르면 바로 켜짐/꺼짐이 바뀌고 `localStorage.readclick_bgm_v1` 에 저장 → 다음 방문에도 유지.
+- QA 훅: `window.__bgm.state()` (enabled · started · mood · gainTarget · mediaActive · micOn · storageKey)
 
 ## v1.1.4 (iOS Safari 마이크·다음 지문 수리 + 뜻 토글 + Google/재설정 로그인)
 - **🎤 iPhone Safari 마이크 됐다 안 됐다 수리** — 따라 말하기 인식 세션에 **세대 토큰(gen)** 을 달아, 지문 전환·재시작 뒤 늦게 도착하는 예전 세션의 `onresult`/`onerror`/`onend` 가 새 지문을 덮어쓰지 못하게 차단. 지문 전환·목록·언어 전환 시 진행 중 인식을 `abort()` 로 정리하고 핸들러를 끊는다.
@@ -48,7 +54,7 @@
 - **활동 비콘** — `live_activity`(`site: 'readclick'`, `visit / start / share_click / install_click / review_submit / leave`) + `site_visits/readclick` (기존 5개 사이트와 같은 스키마, QA·헤드리스·localhost 제외).
 
 ## 파일
-- `index.html`, `styles.css`, `app.js`, `cloud.js`(Firebase REST: 로그인·통합 이력·후기·비콘), `data.js`(콘텐츠+단어 타이밍)
+- `index.html`, `styles.css`, `app.js`, `cloud.js`(Firebase REST: 로그인·통합 이력·후기·비콘), `data.js`(콘텐츠+단어 타이밍), `bgmEngine.js`(무료 Web Audio BGM + 자동 덕킹)
 - `audio/ko/*.mp3`, `audio/en/*.mp3`
 - `sw.js`, `manifest.json`, `icons/`, `robots.txt`, `sitemap.xml`
 

@@ -1289,6 +1289,8 @@
   let speakTimers = [];
   let lastSpeakEndAt = 0;
   const SRClass = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+  /* v1.1.5 — 🎵 따라 말하기(마이크) 중에는 배경음악을 0% 로 완전히 끈다(에코·오인식 방지). 끝나면 엔진이 부드럽게 복귀 */
+  const setBgmMic = (on) => { try { if (window.__bgm && window.__bgm.setMicActive) window.__bgm.setMicActive(!!on); } catch (e) { /* */ } };
 
   function speakLater(fn, ms) {
     const id = setTimeout(() => {
@@ -1333,6 +1335,7 @@
   }
 
   function abortRecognition(rec) {
+    setBgmMic(false);
     if (!rec) return;
     try { rec.onresult = null; rec.onerror = null; rec.onend = null; } catch (e) { /* */ }
     try { rec.abort(); } catch (e) { try { rec.stop(); } catch (e2) { /* */ } }
@@ -1401,11 +1404,13 @@
       if (err === 'not-allowed' || err === 'service-not-allowed') {
         lastSpeakEndAt = Date.now();
         speak.pending = false; speak.active = false; speak.rec = null;
+        setBgmMic(false);
         updateSpeakBtn();
         showMicNotice('micDenied');
       }
     };
     rec.onend = () => {
+      setBgmMic(false);
       if (!cur()) return;                    // 지문 전환·재시작으로 이미 버린 세션의 늦은 onend 는 무시
       lastSpeakEndAt = Date.now();
       const full = (speak.final + ' ' + speak.interim).trim();
@@ -1437,7 +1442,9 @@
     setStatus(t('statusSpeak'), true);
     try {
       rec.start();
+      if (cur()) setBgmMic(true);
     } catch (e) {
+      setBgmMic(false);
       // iOS: 이전 세션이 아직 정리 중이면 여기서 throw → 잠깐 뒤 다시 시작
       if (cur() && speak.attempts < 2) {
         speak.attempts += 1;
@@ -1473,6 +1480,7 @@
     speak.gen += 1;
     clearSpeakTimers();
     if (rec) abortRecognition(rec);
+    setBgmMic(false);
     speak.rec = null;
     speak.active = false; speak.pending = false; speak.stopRequested = false;
     updateSpeakBtn();
@@ -2345,13 +2353,13 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController || swReloading) return;
         swReloading = true;
-        try { sessionStorage.setItem('readclick_sw_reloaded_v', '1.1.4'); } catch (e) { /* */ }
+        try { sessionStorage.setItem('readclick_sw_reloaded_v', '1.1.5'); } catch (e) { /* */ }
         location.reload();
       });
       let swReg = null;
       const checkSwUpdate = () => { if (swReg && swReg.update) swReg.update().catch(() => {}); };
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=1.1.4', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js?v=1.1.5', { updateViaCache: 'none' })
           .then((reg) => { swReg = reg; checkSwUpdate(); })
           .catch(() => { /* */ });
       });
@@ -2374,7 +2382,7 @@
 
   /* 검증용 훅(테스트·QA 전용, 화면에는 노출되지 않음) */
   window.__readclick = {
-    version: '1.1.4',
+    version: '1.1.5',
     state: state, listen: listen, speak: speak, I18N: I18N,
     resetMediaSession: resetMediaSession,
     lastSpeakEndAt: () => lastSpeakEndAt,

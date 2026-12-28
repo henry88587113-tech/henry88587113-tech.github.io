@@ -15,12 +15,12 @@
 <meta property="og:description" content="듣고 → 따라 말하고 → 틀린 단어만 빨간색으로 다시 잡는 무료 읽기 훈련 앱 (한국어·영어 40지문)">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://henry88587113-tech.github.io/read-click/">
-<meta name="readclick-version" content="1.1.4">
-<link rel="manifest" href="./manifest.json?v=1.1.4">
+<meta name="readclick-version" content="1.1.5">
+<link rel="manifest" href="./manifest.json?v=1.1.5">
 <link rel="icon" href="./icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<!-- v1.1.4 — 버전 쿼리 필수: 구 SW/브라우저 캐시의 옛 styles.css·app.js 와 새 index.html 이 섞이지 않게 함 -->
-<link rel="stylesheet" href="./styles.css?v=1.1.4">
+<!-- v1.1.5 — 버전 쿼리 필수: 구 SW/브라우저 캐시의 옛 styles.css·app.js 와 새 index.html 이 섞이지 않게 함 · 🎵 무료 배경음악(BGM) 탑재 -->
+<link rel="stylesheet" href="./styles.css?v=1.1.5">
 </head>
 <body>
 <div id="app">
@@ -60,6 +60,7 @@
         <svg class="ic-share" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="10.6" x2="15.4" y2="6.4"/><line x1="8.6" y1="13.4" x2="15.4" y2="17.6"/></svg>
         <span class="share-label" data-i18n="shareBtnShort">공유</span>
       </button>
+      <button id="btnBgm" class="icon-btn bgm-toggle" type="button" data-testid="bgm-toggle" aria-label="배경음악 끄기" title="배경음악 끄기" aria-pressed="true">🎵</button>
       <button id="btnAuth" class="auth-btn" type="button" aria-label="로그인" title="로그인">👤 <span class="auth-label" data-i18n="loginBtn">로그인</span></button>
     </div>
   </header>
@@ -281,8 +282,11 @@
 <!-- v1.1.4 — iOS Safari 는 한 번 손가락으로 재생한 <audio> 만 다음 지문에서도 소리를 낸다. 두 엘리먼트를 계속 재사용한다. -->
 <audio id="rcAudio" class="rc-audio" preload="auto" playsinline></audio>
 <audio id="rcWordAudio" class="rc-audio" preload="auto" playsinline></audio>
-<script src="./data.js?v=1.1.4"></script>
-<script src="./cloud.js?v=1.1.4"></script>
-<script src="./app.js?v=1.1.4"></script>
+<!-- v1.1.5 — 🎵 무료 배경음악(읽기 훈련 중 은은한 앰비언트 · Web Audio 합성 ₩0) + TTS/MP3 덕킹 + 따라 말하기 중 음소거 -->
+<script>window.BGM_CONFIG = { storageKey: 'readclick_bgm_v1', defaultMood: 'calm', autoToggle: true };</script>
+<script type="module" src="./bgmEngine.js?v=1.1.5"></script>
+<script src="./data.js?v=1.1.5"></script>
+<script src="./cloud.js?v=1.1.5"></script>
+<script src="./app.js?v=1.1.5"></script>
 </body>
 </html>
