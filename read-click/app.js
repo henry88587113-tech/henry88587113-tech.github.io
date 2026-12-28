@@ -2110,7 +2110,15 @@
       if (!CLOUD || !CLOUD.signInWithGoogle) return;
       authGoogle.disabled = true;
       showAuthMsg('');
-      const res = await CLOUD.signInWithGoogle();
+      let settled = false;
+      const pending = CLOUD.signInWithGoogle().then((r) => { settled = true; return r; });
+      // 팝업을 닫고 돌아오면 창이 focus 된다 — SDK 가 닫힘을 늦게(또는 못) 감지해도 버튼이 잠긴 채 남지 않게
+      const onFocus = () => {
+        setTimeout(() => { if (!settled && authGoogle.disabled) authGoogle.disabled = false; }, 700);
+      };
+      window.addEventListener('focus', onFocus);
+      const res = await pending;
+      window.removeEventListener('focus', onFocus);
       authGoogle.disabled = false;
       if (!res.ok) {
         if (res.code === 'GOOGLE_CANCELLED' || res.code === 'GOOGLE_REDIRECT') return;
