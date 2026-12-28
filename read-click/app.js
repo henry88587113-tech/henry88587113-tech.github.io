@@ -227,7 +227,253 @@
       toastWord: '{w} — {m}', noAudio: 'تعذّر تشغيل الصوت.', listenHint: 'اضغط كلمة لتسمع منها',
     },
   };
+  /* ═══════════════ v1.1.0 신규 문구 (공유 · 후기 · 한 아이디 통합 이력) — 6개 언어 ═══════════════ */
+  const EXTRA_I18N = {
+    ko: {
+      shareTitleBtn: '앱 공유하기', shareBtn: '친구에게 공유하기',
+      shareAppTitle: '읽기클릭 — 레벨별 무료 읽기 훈련',
+      shareText: '듣고, 따라 말하고, 틀린 단어만 빨간색으로 다시 잡는 무료 읽기 훈련! 한국어·영어 40지문',
+      shareCopied: '✅ 링크가 복사됐어요!', shareCardTitle: '친구에게 읽기클릭을 보내 보세요',
+      shareCardDesc: '아래 주소를 복사해 카톡·문자로 보내면 돼요.', shareCopyBtn: '링크 복사', shareClose: '닫기',
+      shareFail: '링크를 복사하지 못했어요. 위 주소를 길게 눌러 복사해 주세요.',
+      loginBtn: '로그인', myHistoryBtn: '내 이력',
+      heroAccountGuest: '👤 로그인하면 말문클릭·영고 기록도 함께 합쳐져요',
+      heroAccountUser: '📊 {name} 님 · 내 통합 이력 보기',
+      authSelectTitle: '로그인 / 회원가입', authTitleLogin: '로그인', authTitleSignup: '회원가입',
+      authNote: '말문클릭·영고와 같은 이메일·비밀번호로 로그인해요. 비로그인도 읽기는 100% 무료!',
+      authName: '이름 (선택)', authEmail: '이메일', authPassword: '비밀번호 (6자 이상)',
+      authLoginSubmit: '로그인', authSignupSubmit: '가입하고 시작하기', authGuestTrial: '비로그인으로 계속하기',
+      authErrInvalidEmail: '이메일 형식을 확인해 주세요.', authErrWeak: '비밀번호는 6자 이상이어야 해요.',
+      authErrWrong: '이메일 또는 비밀번호가 맞지 않아요.', authErrExists: '이미 가입된 이메일이에요. 로그인해 주세요.',
+      authErrNetwork: '인터넷 연결을 확인하고 다시 시도해 주세요.', authErrGeneral: '잠시 후 다시 시도해 주세요.',
+      authBusy: '확인 중…', authWelcome: '✅ {name} 님, 로그인됐어요! 기록이 합쳐져요.',
+      authLogout: '로그아웃', authLoggedOut: '로그아웃했어요.',
+      reviewTitle: '⭐ 읽기클릭은 어땠나요?', reviewSub: '별을 누르고 한 줄만 남겨 주세요. (10초)',
+      reviewNick: '닉네임 (선택)', reviewPh: '한 줄 후기를 남겨 주세요 (최대 200자)',
+      reviewSubmit: '후기 남기기', reviewSending: '보내는 중…', reviewThanks: '🙏 후기 감사합니다!',
+      reviewNeedStar: '별점을 먼저 눌러 주세요.', reviewTooShort: '한 줄만이라도 써 주세요.',
+      reviewTooLong: '200자까지만 써 주세요.', reviewNoUrl: '주소(링크)는 쓸 수 없어요.',
+      reviewFail: '저장하지 못했어요. 잠시 후 다시 시도해 주세요.', reviewListTitle: '다른 사람들의 한 줄 후기',
+      reviewAvg: '평균 ★ {avg} · {n}개', reviewEmpty: '아직 후기가 없어요. 첫 번째 후기를 남겨 보세요!',
+      reviewDelete: '삭제', reviewDeleted: '후기를 지웠어요.', reviewMine: '내 후기', writeReview: '한 줄 후기 남기기',
+      reviewStarsAria: '별점 {n}점',
+      histTitle: '📊 내 통합 학습 이력', histSub: '말문클릭 · 영고 · 읽기클릭 · 배틀링고',
+      histLoading: '불러오는 중…', histSentences: '읽은 문장', histPassages: '완료한 지문',
+      histStars: '모은 별', histXp: '총 XP', histStreak: '연속 학습', histDayUnit: '{n}일',
+      histAllTotal: '모든 앱 합계', histReadclick: '📖 읽기클릭', histMalmun: '👆 말문클릭', histYounggo: '🎓 영고', histOthers: '기타 앱',
+      histSessionsTotal: '통합 이력 {n}판', histSessionLine: '{n}판 · 마지막 {d}',
+      histNoOther: '말문클릭·영고에서 #/학습 보상을 열면 그 앱의 별·XP 도 여기 합쳐져요.',
+      histRefresh: '새로고침', histError: '이력을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
+      histNote: '이메일 원문 대신 안전한 해시 키로 playon-academy 통합 기록에 저장해요.',
+      histSiteRead: '문장 {s} · 지문 {p} · ★ {st} · ⚡ {xp}', histSiteReward: '★ {st} · ⚡ {xp} · 🔥 {stk}일',
+      histProviderMalmun: '말문클릭 계정', histProviderYounggo: '영고 계정',
+      histNoData: '아직 기록이 없어요. 지문 하나를 읽으면 여기에 바로 쌓여요.',
+    },
+    en: {
+      shareTitleBtn: 'Share this app', shareBtn: 'Share with friends',
+      shareAppTitle: 'ReadClick — Free level-by-level reading practice',
+      shareText: 'Listen, repeat, and catch only the missed words in red — free reading practice with 40 passages in Korean & English!',
+      shareCopied: '✅ Link copied!', shareCardTitle: 'Send ReadClick to a friend',
+      shareCardDesc: 'Copy the address below and send it in a message.', shareCopyBtn: 'Copy link', shareClose: 'Close',
+      shareFail: "Couldn't copy the link. Long-press the address above.",
+      loginBtn: 'Log in', myHistoryBtn: 'My history',
+      heroAccountGuest: '👤 Log in to combine your Malmun Click & YoungGo records too',
+      heroAccountUser: '📊 {name} · View my combined history',
+      authSelectTitle: 'Log in / Sign up', authTitleLogin: 'Log in', authTitleSignup: 'Sign up',
+      authNote: 'Use the same email & password as Malmun Click or YoungGo. Reading stays 100% free without logging in!',
+      authName: 'Name (optional)', authEmail: 'Email', authPassword: 'Password (6+ characters)',
+      authLoginSubmit: 'Log in', authSignupSubmit: 'Sign up & start', authGuestTrial: 'Continue without logging in',
+      authErrInvalidEmail: 'Please check your email address.', authErrWeak: 'Password must be at least 6 characters.',
+      authErrWrong: 'Email or password is incorrect.', authErrExists: 'This email is already registered. Please log in.',
+      authErrNetwork: 'Check your internet connection and try again.', authErrGeneral: 'Please try again in a moment.',
+      authBusy: 'Checking…', authWelcome: '✅ Welcome, {name}! Your records are combined.',
+      authLogout: 'Log out', authLoggedOut: 'Logged out.',
+      reviewTitle: '⭐ How was ReadClick?', reviewSub: 'Tap the stars and leave one line. (10 seconds)',
+      reviewNick: 'Nickname (optional)', reviewPh: 'Leave a one-line review (max 200 characters)',
+      reviewSubmit: 'Post review', reviewSending: 'Sending…', reviewThanks: '🙏 Thank you for your review!',
+      reviewNeedStar: 'Please tap the stars first.', reviewTooShort: 'Please write at least one line.',
+      reviewTooLong: 'Please keep it under 200 characters.', reviewNoUrl: 'Links are not allowed.',
+      reviewFail: "Couldn't save. Please try again in a moment.", reviewListTitle: 'One-line reviews from others',
+      reviewAvg: 'Avg ★ {avg} · {n}', reviewEmpty: 'No reviews yet. Be the first!',
+      reviewDelete: 'Delete', reviewDeleted: 'Review deleted.', reviewMine: 'Mine', writeReview: 'Leave a one-line review',
+      reviewStarsAria: '{n} stars',
+      histTitle: '📊 My combined learning history', histSub: 'Malmun Click · YoungGo · ReadClick · BattleLingo',
+      histLoading: 'Loading…', histSentences: 'Sentences read', histPassages: 'Passages done',
+      histStars: 'Stars earned', histXp: 'Total XP', histStreak: 'Day streak', histDayUnit: '{n} days',
+      histAllTotal: 'All apps total', histReadclick: '📖 ReadClick', histMalmun: '👆 Malmun Click', histYounggo: '🎓 YoungGo', histOthers: 'Other apps',
+      histSessionsTotal: '{n} unified sessions', histSessionLine: '{n} plays · last {d}',
+      histNoOther: 'Open Rewards (#/rewards) in Malmun Click or YoungGo to include their stars & XP here too.',
+      histRefresh: 'Refresh', histError: "Couldn't load history. Please try again in a moment.",
+      histNote: 'Stored in the playon-academy unified record under a secure hash key instead of your raw email.',
+      histSiteRead: '{s} sentences · {p} passages · ★ {st} · ⚡ {xp}', histSiteReward: '★ {st} · ⚡ {xp} · 🔥 {stk} days',
+      histProviderMalmun: 'Malmun Click account', histProviderYounggo: 'YoungGo account',
+      histNoData: 'No records yet. Read one passage and it appears here right away.',
+    },
+    ja: {
+      shareTitleBtn: 'アプリを共有', shareBtn: '友だちに共有する',
+      shareAppTitle: '読みクリック — レベル別 無料リーディング練習',
+      shareText: '聞いて、まねして、間違えた単語だけ赤でチェック — 韓国語・英語 40文章の無料リーディング練習！',
+      shareCopied: '✅ リンクをコピーしました！', shareCardTitle: '友だちに読みクリックを送ろう',
+      shareCardDesc: '下のアドレスをコピーしてメッセージで送れます。', shareCopyBtn: 'リンクをコピー', shareClose: '閉じる',
+      shareFail: 'リンクをコピーできませんでした。上のアドレスを長押ししてコピーしてください。',
+      loginBtn: 'ログイン', myHistoryBtn: 'マイ履歴',
+      heroAccountGuest: '👤 ログインするとマルムンクリック・ヨンゴの記録も合算されます',
+      heroAccountUser: '📊 {name} さん · 統合履歴を見る',
+      authSelectTitle: 'ログイン / 新規登録', authTitleLogin: 'ログイン', authTitleSignup: '新規登録',
+      authNote: 'マルムンクリック・ヨンゴと同じメール・パスワードでログインできます。ログインなしでも読む練習は100%無料！',
+      authName: '名前（任意）', authEmail: 'メール', authPassword: 'パスワード（6文字以上）',
+      authLoginSubmit: 'ログイン', authSignupSubmit: '登録して始める', authGuestTrial: 'ログインせずに続ける',
+      authErrInvalidEmail: 'メールアドレスを確認してください。', authErrWeak: 'パスワードは6文字以上にしてください。',
+      authErrWrong: 'メールまたはパスワードが違います。', authErrExists: 'すでに登録済みのメールです。ログインしてください。',
+      authErrNetwork: 'インターネット接続を確認してもう一度お試しください。', authErrGeneral: 'しばらくしてからもう一度お試しください。',
+      authBusy: '確認中…', authWelcome: '✅ {name} さん、ログインしました！記録が合算されます。',
+      authLogout: 'ログアウト', authLoggedOut: 'ログアウトしました。',
+      reviewTitle: '⭐ 読みクリックはどうでしたか？', reviewSub: '星を押して、ひとことだけ残してください。（10秒）',
+      reviewNick: 'ニックネーム（任意）', reviewPh: 'ひとことレビュー（最大200字）',
+      reviewSubmit: 'レビューを送る', reviewSending: '送信中…', reviewThanks: '🙏 レビューありがとうございます！',
+      reviewNeedStar: 'まず星を押してください。', reviewTooShort: 'ひとことだけでも書いてください。',
+      reviewTooLong: '200字以内にしてください。', reviewNoUrl: 'URL（リンク）は書けません。',
+      reviewFail: '保存できませんでした。しばらくしてからお試しください。', reviewListTitle: 'みんなのひとことレビュー',
+      reviewAvg: '平均 ★ {avg} · {n}件', reviewEmpty: 'まだレビューがありません。最初の一人に！',
+      reviewDelete: '削除', reviewDeleted: 'レビューを削除しました。', reviewMine: '自分の', writeReview: 'ひとことレビューを残す',
+      reviewStarsAria: '星 {n}個',
+      histTitle: '📊 統合学習履歴', histSub: 'マルムンクリック · ヨンゴ · 読みクリック · バトルリンゴ',
+      histLoading: '読み込み中…', histSentences: '読んだ文', histPassages: '完了した文章',
+      histStars: '集めた星', histXp: '合計XP', histStreak: '連続学習', histDayUnit: '{n}日',
+      histAllTotal: '全アプリ合計', histReadclick: '📖 読みクリック', histMalmun: '👆 マルムンクリック', histYounggo: '🎓 ヨンゴ', histOthers: 'その他',
+      histSessionsTotal: '統合履歴 {n}回', histSessionLine: '{n}回 · 最後 {d}',
+      histNoOther: 'マルムンクリック・ヨンゴで #/学習報酬 を開くと、そのアプリの星・XPもここに合算されます。',
+      histRefresh: '更新', histError: '履歴を読み込めませんでした。しばらくしてからお試しください。',
+      histNote: 'メール原文の代わりに安全なハッシュキーで playon-academy 統合記録に保存します。',
+      histSiteRead: '文 {s} · 文章 {p} · ★ {st} · ⚡ {xp}', histSiteReward: '★ {st} · ⚡ {xp} · 🔥 {stk}日',
+      histProviderMalmun: 'マルムンクリックのアカウント', histProviderYounggo: 'ヨンゴのアカウント',
+      histNoData: 'まだ記録がありません。文章を1つ読むとすぐここに入ります。',
+    },
+    vi: {
+      shareTitleBtn: 'Chia sẻ ứng dụng', shareBtn: 'Chia sẻ với bạn bè',
+      shareAppTitle: 'ReadClick — Luyện đọc miễn phí theo cấp độ',
+      shareText: 'Nghe, nhại lại và chỉ bắt từ sai bằng màu đỏ — luyện đọc miễn phí 40 bài Hàn · Anh!',
+      shareCopied: '✅ Đã sao chép liên kết!', shareCardTitle: 'Gửi ReadClick cho bạn bè',
+      shareCardDesc: 'Sao chép địa chỉ bên dưới và gửi qua tin nhắn nhé.', shareCopyBtn: 'Sao chép liên kết', shareClose: 'Đóng',
+      shareFail: 'Không sao chép được liên kết. Nhấn giữ địa chỉ ở trên để sao chép.',
+      loginBtn: 'Đăng nhập', myHistoryBtn: 'Lịch sử của tôi',
+      heroAccountGuest: '👤 Đăng nhập để gộp cả lịch sử Malmun Click & YoungGo',
+      heroAccountUser: '📊 {name} · Xem lịch sử tổng hợp',
+      authSelectTitle: 'Đăng nhập / Đăng ký', authTitleLogin: 'Đăng nhập', authTitleSignup: 'Đăng ký',
+      authNote: 'Dùng cùng email & mật khẩu với Malmun Click hoặc YoungGo. Đọc không cần đăng nhập vẫn 100% miễn phí!',
+      authName: 'Tên (không bắt buộc)', authEmail: 'Email', authPassword: 'Mật khẩu (từ 6 ký tự)',
+      authLoginSubmit: 'Đăng nhập', authSignupSubmit: 'Đăng ký & bắt đầu', authGuestTrial: 'Tiếp tục không đăng nhập',
+      authErrInvalidEmail: 'Vui lòng kiểm tra địa chỉ email.', authErrWeak: 'Mật khẩu phải từ 6 ký tự trở lên.',
+      authErrWrong: 'Email hoặc mật khẩu không đúng.', authErrExists: 'Email này đã được đăng ký. Vui lòng đăng nhập.',
+      authErrNetwork: 'Kiểm tra kết nối mạng và thử lại.', authErrGeneral: 'Vui lòng thử lại sau giây lát.',
+      authBusy: 'Đang kiểm tra…', authWelcome: '✅ Chào {name}! Lịch sử của bạn đã được gộp.',
+      authLogout: 'Đăng xuất', authLoggedOut: 'Đã đăng xuất.',
+      reviewTitle: '⭐ Bạn thấy ReadClick thế nào?', reviewSub: 'Chạm vào sao và để lại một dòng. (10 giây)',
+      reviewNick: 'Biệt danh (không bắt buộc)', reviewPh: 'Để lại đánh giá một dòng (tối đa 200 ký tự)',
+      reviewSubmit: 'Gửi đánh giá', reviewSending: 'Đang gửi…', reviewThanks: '🙏 Cảm ơn bạn đã đánh giá!',
+      reviewNeedStar: 'Hãy chạm vào số sao trước.', reviewTooShort: 'Hãy viết ít nhất một dòng.',
+      reviewTooLong: 'Tối đa 200 ký tự thôi nhé.', reviewNoUrl: 'Không được dán đường link.',
+      reviewFail: 'Không lưu được. Vui lòng thử lại sau.', reviewListTitle: 'Đánh giá một dòng của mọi người',
+      reviewAvg: 'TB ★ {avg} · {n}', reviewEmpty: 'Chưa có đánh giá nào. Hãy là người đầu tiên!',
+      reviewDelete: 'Xóa', reviewDeleted: 'Đã xóa đánh giá.', reviewMine: 'Của tôi', writeReview: 'Viết đánh giá một dòng',
+      reviewStarsAria: '{n} sao',
+      histTitle: '📊 Lịch sử học tập tổng hợp', histSub: 'Malmun Click · YoungGo · ReadClick · BattleLingo',
+      histLoading: 'Đang tải…', histSentences: 'Câu đã đọc', histPassages: 'Bài đã xong',
+      histStars: 'Sao đã gom', histXp: 'Tổng XP', histStreak: 'Chuỗi ngày', histDayUnit: '{n} ngày',
+      histAllTotal: 'Tổng tất cả ứng dụng', histReadclick: '📖 ReadClick', histMalmun: '👆 Malmun Click', histYounggo: '🎓 YoungGo', histOthers: 'Ứng dụng khác',
+      histSessionsTotal: '{n} lượt tổng hợp', histSessionLine: '{n} lượt · cuối {d}',
+      histNoOther: 'Mở #/rewards (Phần thưởng) trong Malmun Click hoặc YoungGo để gộp cả sao & XP của ứng dụng đó vào đây.',
+      histRefresh: 'Tải lại', histError: 'Không tải được lịch sử. Vui lòng thử lại sau.',
+      histNote: 'Lưu trong bản ghi tổng hợp playon-academy bằng khóa băm an toàn thay vì email gốc.',
+      histSiteRead: '{s} câu · {p} bài · ★ {st} · ⚡ {xp}', histSiteReward: '★ {st} · ⚡ {xp} · 🔥 {stk} ngày',
+      histProviderMalmun: 'Tài khoản Malmun Click', histProviderYounggo: 'Tài khoản YoungGo',
+      histNoData: 'Chưa có dữ liệu. Đọc một bài là sẽ hiện ở đây ngay.',
+    },
+    id: {
+      shareTitleBtn: 'Bagikan aplikasi', shareBtn: 'Bagikan ke teman',
+      shareAppTitle: 'ReadClick — Latihan Membaca Gratis per Level',
+      shareText: 'Dengar, tirukan, dan tangkap hanya kata yang salah dengan warna merah — latihan baca gratis 40 teks Korea · Inggris!',
+      shareCopied: '✅ Tautan disalin!', shareCardTitle: 'Kirim ReadClick ke teman',
+      shareCardDesc: 'Salin alamat di bawah dan kirim lewat pesan.', shareCopyBtn: 'Salin tautan', shareClose: 'Tutup',
+      shareFail: 'Tautan tidak bisa disalin. Tekan lama alamat di atas untuk menyalin.',
+      loginBtn: 'Masuk', myHistoryBtn: 'Riwayat saya',
+      heroAccountGuest: '👤 Masuk untuk menggabungkan riwayat Malmun Click & YoungGo',
+      heroAccountUser: '📊 {name} · Lihat riwayat gabungan saya',
+      authSelectTitle: 'Masuk / Daftar', authTitleLogin: 'Masuk', authTitleSignup: 'Daftar',
+      authNote: 'Gunakan email & kata sandi yang sama dengan Malmun Click atau YoungGo. Belajar tanpa masuk tetap 100% gratis!',
+      authName: 'Nama (opsional)', authEmail: 'Email', authPassword: 'Kata sandi (6+ karakter)',
+      authLoginSubmit: 'Masuk', authSignupSubmit: 'Daftar & mulai', authGuestTrial: 'Lanjut tanpa masuk',
+      authErrInvalidEmail: 'Periksa alamat email Anda.', authErrWeak: 'Kata sandi minimal 6 karakter.',
+      authErrWrong: 'Email atau kata sandi salah.', authErrExists: 'Email ini sudah terdaftar. Silakan masuk.',
+      authErrNetwork: 'Periksa koneksi internet lalu coba lagi.', authErrGeneral: 'Coba lagi sebentar lagi.',
+      authBusy: 'Memeriksa…', authWelcome: '✅ Selamat datang, {name}! Riwayat Anda digabungkan.',
+      authLogout: 'Keluar', authLoggedOut: 'Sudah keluar.',
+      reviewTitle: '⭐ Bagaimana ReadClick?', reviewSub: 'Ketuk bintang dan tinggalkan satu baris. (10 detik)',
+      reviewNick: 'Nama panggilan (opsional)', reviewPh: 'Tulis ulasan satu baris (maks 200 karakter)',
+      reviewSubmit: 'Kirim ulasan', reviewSending: 'Mengirim…', reviewThanks: '🙏 Terima kasih atas ulasannya!',
+      reviewNeedStar: 'Ketuk bintang dulu ya.', reviewTooShort: 'Tulis minimal satu baris.',
+      reviewTooLong: 'Maksimal 200 karakter.', reviewNoUrl: 'Tautan tidak boleh ditulis.',
+      reviewFail: 'Gagal menyimpan. Coba lagi sebentar lagi.', reviewListTitle: 'Ulasan satu baris dari orang lain',
+      reviewAvg: 'Rata-rata ★ {avg} · {n}', reviewEmpty: 'Belum ada ulasan. Jadilah yang pertama!',
+      reviewDelete: 'Hapus', reviewDeleted: 'Ulasan dihapus.', reviewMine: 'Saya', writeReview: 'Tulis ulasan satu baris',
+      reviewStarsAria: '{n} bintang',
+      histTitle: '📊 Riwayat belajar gabungan', histSub: 'Malmun Click · YoungGo · ReadClick · BattleLingo',
+      histLoading: 'Memuat…', histSentences: 'Kalimat dibaca', histPassages: 'Teks selesai',
+      histStars: 'Bintang terkumpul', histXp: 'Total XP', histStreak: 'Hari beruntun', histDayUnit: '{n} hari',
+      histAllTotal: 'Total semua aplikasi', histReadclick: '📖 ReadClick', histMalmun: '👆 Malmun Click', histYounggo: '🎓 YoungGo', histOthers: 'Aplikasi lain',
+      histSessionsTotal: '{n} sesi gabungan', histSessionLine: '{n} sesi · terakhir {d}',
+      histNoOther: 'Buka #/rewards di Malmun Click atau YoungGo agar bintang & XP aplikasi itu juga ikut di sini.',
+      histRefresh: 'Muat ulang', histError: 'Riwayat gagal dimuat. Coba lagi sebentar lagi.',
+      histNote: 'Disimpan di catatan gabungan playon-academy dengan kunci hash aman, bukan email asli.',
+      histSiteRead: '{s} kalimat · {p} teks · ★ {st} · ⚡ {xp}', histSiteReward: '★ {st} · ⚡ {xp} · 🔥 {stk} hari',
+      histProviderMalmun: 'Akun Malmun Click', histProviderYounggo: 'Akun YoungGo',
+      histNoData: 'Belum ada catatan. Baca satu teks, langsung muncul di sini.',
+    },
+    ar: {
+      shareTitleBtn: 'مشاركة التطبيق', shareBtn: 'شارك مع أصدقائك',
+      shareAppTitle: 'ريد كليك — تدريب قراءة مجاني حسب المستوى',
+      shareText: 'استمع وردّد وصحّح الكلمات الخاطئة بالأحمر — تدريب قراءة مجاني 40 نصاً بالكورية والإنجليزية!',
+      shareCopied: '✅ تم نسخ الرابط!', shareCardTitle: 'أرسل ريد كليك إلى صديق',
+      shareCardDesc: 'انسخ العنوان أدناه وأرسله في رسالة.', shareCopyBtn: 'نسخ الرابط', shareClose: 'إغلاق',
+      shareFail: 'تعذّر نسخ الرابط. اضغط مطولاً على العنوان أعلاه.',
+      loginBtn: 'تسجيل الدخول', myHistoryBtn: 'سجلي',
+      heroAccountGuest: '👤 سجّل الدخول لتُجمع معك أيضاً نتائج مالمون كليك ويونغو',
+      heroAccountUser: '📊 {name} · عرض سجلي المجمّع',
+      authSelectTitle: 'تسجيل الدخول / إنشاء حساب', authTitleLogin: 'تسجيل الدخول', authTitleSignup: 'إنشاء حساب',
+      authNote: 'استخدم نفس البريد وكلمة المرور في مالمون كليك أو يونغو. القراءة مجانية 100% بدون تسجيل!',
+      authName: 'الاسم (اختياري)', authEmail: 'البريد الإلكتروني', authPassword: 'كلمة المرور (6 أحرف على الأقل)',
+      authLoginSubmit: 'تسجيل الدخول', authSignupSubmit: 'إنشاء الحساب والبدء', authGuestTrial: 'المتابعة بدون تسجيل',
+      authErrInvalidEmail: 'تحقق من صيغة البريد الإلكتروني.', authErrWeak: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.',
+      authErrWrong: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.', authErrExists: 'هذا البريد مسجّل بالفعل. سجّل الدخول.',
+      authErrNetwork: 'تحقق من اتصال الإنترنت وحاول مرة أخرى.', authErrGeneral: 'حاول مرة أخرى بعد قليل.',
+      authBusy: 'جارٍ التحقق…', authWelcome: '✅ أهلاً {name}! تم تجميع نتائجك.',
+      authLogout: 'تسجيل الخروج', authLoggedOut: 'تم تسجيل الخروج.',
+      reviewTitle: '⭐ كيف كانت تجربتك مع ريد كليك؟', reviewSub: 'اضغط على النجوم واكتب سطراً واحداً. (10 ثوانٍ)',
+      reviewNick: 'الاسم المستعار (اختياري)', reviewPh: 'اكتب تقييماً من سطر واحد (حتى 200 حرف)',
+      reviewSubmit: 'إرسال التقييم', reviewSending: 'جارٍ الإرسال…', reviewThanks: '🙏 شكراً على تقييمك!',
+      reviewNeedStar: 'اضغط على النجوم أولاً.', reviewTooShort: 'اكتب سطراً واحداً على الأقل.',
+      reviewTooLong: 'حتى 200 حرف فقط.', reviewNoUrl: 'لا يُسمح بالروابط.',
+      reviewFail: 'تعذّر الحفظ. حاول مرة أخرى بعد قليل.', reviewListTitle: 'تقييمات من سطر واحد من الآخرين',
+      reviewAvg: 'المتوسط ★ {avg} · {n}', reviewEmpty: 'لا توجد تقييمات بعد. كن أول المقيّمين!',
+      reviewDelete: 'حذف', reviewDeleted: 'تم حذف التقييم.', reviewMine: 'تقييمي', writeReview: 'اكتب تقييماً من سطر واحد',
+      reviewStarsAria: '{n} نجوم',
+      histTitle: '📊 سجل تعلمي المجمّع', histSub: 'مالمون كليك · يونغو · ريد كليك · باتل لينغو',
+      histLoading: 'جارٍ التحميل…', histSentences: 'الجمل المقروءة', histPassages: 'النصوص المكتملة',
+      histStars: 'النجوم المجمّعة', histXp: 'إجمالي XP', histStreak: 'أيام متتالية', histDayUnit: '{n} يوم',
+      histAllTotal: 'مجموع كل التطبيقات', histReadclick: '📖 ريد كليك', histMalmun: '👆 مالمون كليك', histYounggo: '🎓 يونغو', histOthers: 'تطبيقات أخرى',
+      histSessionsTotal: '{n} جلسة مجمّعة', histSessionLine: '{n} جلسة · آخرها {d}',
+      histNoOther: 'افتح #/rewards (المكافآت) في مالمون كليك أو يونغو لتُجمع نجوم وXP تلك التطبيقات هنا أيضاً.',
+      histRefresh: 'تحديث', histError: 'تعذّر تحميل السجل. حاول مرة أخرى بعد قليل.',
+      histNote: 'يُحفظ في سجل playon-academy المجمّع بمفتاح تجزئة آمن بدلاً من بريدك الأصلي.',
+      histSiteRead: '{s} جملة · {p} نص · ★ {st} · ⚡ {xp}', histSiteReward: '★ {st} · ⚡ {xp} · 🔥 {stk} يوم',
+      histProviderMalmun: 'حساب مالمون كليك', histProviderYounggo: 'حساب يونغو',
+      histNoData: 'لا توجد سجلات بعد. اقرأ نصاً واحداً وسيظهر هنا فوراً.',
+    },
+  };
+  Object.keys(EXTRA_I18N).forEach((l) => { if (I18N[l]) Object.assign(I18N[l], EXTRA_I18N[l]); });
+
   const RTL_LANGS = { ar: true };
+  const CLOUD = window.ReadClickCloud || null;
 
   function t(key, vars) {
     const dict = I18N[state.ui] || I18N.ko;
@@ -243,7 +489,7 @@
   }
 
   /* ═══════════════ 저장소 ═══════════════ */
-  const LS = { stats: 'readclick_stats_v1', set: 'readclick_settings_v1', guide: 'readclick_guide_done_v1' };
+  const LS = { stats: 'readclick_stats_v1', set: 'readclick_settings_v1', guide: 'readclick_guide_done_v1', nick: 'readclick_nick_v1', myRev: 'readclick_my_reviews_v1' };
   function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
 
@@ -252,9 +498,40 @@
     passage: null, showMeaning: false,
     flat: [], results: null,
     guideIdx: 0, guideOpen: false,
+    authMode: 'login',
+    reviewStars: 0, reviews: [],
   };
-  let stats = lsGet(LS.stats, { streak: 0, lastDay: '', today: '', todaySentences: 0, total: 0, completed: {} });
-  if (!stats.completed) stats.completed = {};
+  let stats = migrateStats(lsGet(LS.stats, null));
+
+  /* v1.1.0 — 통합 이력용 통계 필드 마이그레이션(별·XP·일별 기록·최고 연속)
+     기존 completed{key:{stars,score,day}} 만 있어도 별·XP·일별 기록을 복원한다(문장 수는 기존 total 유지). */
+  function migrateStats(raw) {
+    const s = raw && typeof raw === 'object' ? raw : {};
+    if (!s.completed || typeof s.completed !== 'object') s.completed = {};
+    if (!s.days || typeof s.days !== 'object') s.days = {};
+    if (typeof s.total !== 'number' || !isFinite(s.total)) s.total = 0;
+    if (typeof s.streak !== 'number' || !isFinite(s.streak)) s.streak = 0;
+    if (typeof s.bestStreak !== 'number' || !isFinite(s.bestStreak)) s.bestStreak = s.streak || 0;
+    if (!s.lastDay) s.lastDay = '';
+    if (!s.today) s.today = '';
+    if (typeof s.todaySentences !== 'number' || !isFinite(s.todaySentences)) s.todaySentences = 0;
+    // 별 합계 = 완료한 지문별 최고 별의 합
+    let starsSum = 0;
+    Object.keys(s.completed).forEach((k) => {
+      const rec = s.completed[k];
+      if (!rec || typeof rec !== 'object') { delete s.completed[k]; return; }
+      const st = Math.max(0, Math.min(3, Number(rec.stars) || 0));
+      rec.stars = st;
+      starsSum += st;
+      if (rec.day && !s.days[rec.day]) {
+        // 예전 기록: 문장 수가 없어 별만으로 XP(별×5) 복원
+        s.days[rec.day] = { sent: 0, pass: 1, stars: st, xp: st * 5 };
+      }
+    });
+    if (typeof s.stars !== 'number' || s.stars !== starsSum) s.stars = starsSum;
+    if (typeof s.xp !== 'number' || !isFinite(s.xp) || s.xp < 0) s.xp = s.total * 2 + s.stars * 5;
+    return s;
+  }
   const saved = lsGet(LS.set, {});
   if (saved.target === 'ko' || saved.target === 'en') state.target = saved.target;
   if (saved.ui && I18N[saved.ui]) state.ui = saved.ui;
@@ -284,6 +561,14 @@
   const readStatus = $('#readStatus'), micNotice = $('#micNotice'), wordChips = $('#wordChips');
   const readLevel = $('#readLevel'), readTitle = $('#readTitle'), readTitleAlt = $('#readTitleAlt');
   const guideModal = $('#guideModal'), installModal = $('#installModal'), toastEl = $('#toast');
+  // v1.1.0 — 공유 · 후기 · 한 아이디 통합 이력 UI
+  const shareModal = $('#shareModal'), authModal = $('#authModal'), historyModal = $('#historyModal');
+  const btnShareTop = $('#btnShareTop'), btnAuth = $('#btnAuth'), heroAuth = $('#heroAuth'), heroAuthText = $('#heroAuthText');
+  const reviewSection = $('#reviewSection'), reviewStarsEl = $('#reviewStars'), revNick = $('#revNick'), revText = $('#revText');
+  const revCount = $('#revCount'), revSubmit = $('#revSubmit'), revMsg = $('#revMsg'), reviewSummary = $('#reviewSummary'), reviewList = $('#reviewList');
+  const authTabLogin = $('#authTabLogin'), authTabSignup = $('#authTabSignup'), authForm = $('#authForm'), authNameField = $('#authNameField');
+  const authName = $('#authName'), authEmail = $('#authEmail'), authPassword = $('#authPassword'), authMsg = $('#authMsg'), authSubmit = $('#authSubmit'), authSubmitText = $('#authSubmitText'), authGuest = $('#authGuest');
+  const histAccount = $('#histAccount'), histBody = $('#histBody'), histRefresh = $('#histRefresh'), histLogout = $('#histLogout');
 
   /* ═══════════════ 토스트 ═══════════════ */
   let toastTimer = 0;
@@ -488,6 +773,7 @@
     setStatus('');
     showView('read');
     renderPassage();
+    cloudTrack('start');
     try {
       if (!fromHash) history.replaceState(null, '', '#' + p.id);
       document.title = p.ti + ' — ' + t('docTitle');
@@ -950,6 +1236,7 @@
       stats.streak = stats.lastDay === yesterdayStr() ? (stats.streak || 0) + 1 : 1;
       stats.lastDay = today;
     }
+    if (stats.streak > (stats.bestStreak || 0)) stats.bestStreak = stats.streak;
     const n = state.passage.se.length;
     stats.todaySentences = (stats.todaySentences || 0) + n;
     stats.total = (stats.total || 0) + n;
@@ -957,12 +1244,35 @@
     const prev = stats.completed[key];
     const prevStars = prev ? prev.stars || 0 : 0;
     const prevScore = prev && typeof prev.score === 'number' ? prev.score : null;
+    const nextStars = Math.max(stars, prevStars);
+    const deltaStars = Math.max(0, nextStars - prevStars);
+    const isNew = !prev;
+    const deltaXp = n * 2 + deltaStars * 5; // XP = 문장×2 + 새로 얻은 별×5
     stats.completed[key] = {
-      stars: Math.max(stars, prevStars),
+      stars: nextStars,
       score: score == null ? prevScore : Math.max(score, prevScore == null ? 0 : prevScore),
       day: today,
     };
+    stats.stars = (stats.stars || 0) + deltaStars;
+    stats.xp = (stats.xp || 0) + deltaXp;
+    if (!stats.days || typeof stats.days !== 'object') stats.days = {};
+    const row = stats.days[today] || (stats.days[today] = { sent: 0, pass: 0, stars: 0, xp: 0 });
+    row.sent = (row.sent || 0) + n;
+    if (isNew) row.pass = (row.pass || 0) + 1;
+    row.stars = (row.stars || 0) + deltaStars;
+    row.xp = (row.xp || 0) + deltaXp;
+    // 일별 기록은 최근 90일만 보관
+    const dayKeys = Object.keys(stats.days).sort();
+    if (dayKeys.length > 90) dayKeys.slice(0, dayKeys.length - 90).forEach((k) => delete stats.days[k]);
     lsSet(LS.stats, stats);
+    // 한 아이디 로그인 상태면 통합 보상·통합 이력으로 바로 합산
+    if (CLOUD && CLOUD.getSession()) {
+      scheduleCloudSync({
+        id: 'readclick:' + key, site: 'readclick', game: 'reading',
+        at: new Date().toISOString(), d: today, min: 2,
+        score: score == null ? 80 : score, total: n, acc: score == null ? 80 : score,
+      });
+    }
   }
 
   function hideDoneCard() { doneCard.hidden = true; doneCard.innerHTML = ''; }
@@ -997,6 +1307,10 @@
         '<button type="button" class="btn primary big" data-act="next">' + esc(t('nextPassage')) + '</button>' +
         '<button type="button" class="btn ghost big" data-act="home">🏠 ' + esc(t('home')) + '</button>' +
       '</div>' +
+      '<div class="done-more">' +
+        '<button type="button" class="btn ghost big" data-act="share">📤 ' + esc(t('shareBtn')) + '</button>' +
+        '<button type="button" class="btn ghost big" data-act="review">⭐ ' + esc(t('writeReview')) + '</button>' +
+      '</div>' +
       '<div class="friend-links">' +
         '<div class="foot-title">' + esc(t('footTitle')) + '</div>' +
         '<div class="foot-links">' +
@@ -1023,6 +1337,8 @@
     if (a === 'retry') { hideDoneCard(); clearSpeakMarks(); startSpeak(); }
     else if (a === 'next') nextPassage();
     else if (a === 'home') goHome();
+    else if (a === 'share') doShare();
+    else if (a === 'review') { goHome(); focusReviewForm(); }
   });
 
   function nextPassage() {
@@ -1071,14 +1387,21 @@
     document.documentElement.dir = RTL_LANGS[state.ui] ? 'rtl' : 'ltr';
     document.title = t('docTitle');
     $$('[data-i18n]').forEach((el) => { el.textContent = t(el.getAttribute('data-i18n')); });
+    $$('[data-i18n-placeholder]').forEach((el) => { el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder'))); });
     $('#btnGuide').setAttribute('aria-label', t('howTo'));
     $('#btnGuide').title = t('howTo');
     $('#btnInstall').title = t('install');
     $('#btnInstall').setAttribute('aria-label', t('install'));
+    $('#btnShareTop').title = t('shareTitleBtn');
+    $('#btnShareTop').setAttribute('aria-label', t('shareTitleBtn'));
     $('#uiLang').value = state.ui;
     refreshTargetButtons();
     updatePlayBtn(); updateSpeakBtn(); updateMeaningBtn(); updateRateButtons(); updateRepeatBtn();
     if (state.guideOpen) renderGuide();
+    refreshAuthUi();
+    renderReviewStars();
+    renderReviews();
+    if (!historyModal.hidden && state.histData) renderHistory();
   }
   function applyI18n() {
     applyStaticI18n();
@@ -1167,6 +1490,7 @@
     return isPC ? t('installBodyPC') : t('installBodyOther');
   }
   $('#btnInstall').addEventListener('click', async () => {
+    cloudTrack('install_click');
     if (deferredPrompt && deferredPrompt.prompt) {
       try { deferredPrompt.prompt(); const c = await deferredPrompt.userChoice; if (c && c.outcome === 'accepted') toast('✅ ' + t('install')); } catch (e) { /* */ }
       deferredPrompt = null;
@@ -1181,6 +1505,465 @@
   $('#installClose').addEventListener('click', () => { installModal.hidden = true; });
   $('#installOk').addEventListener('click', () => { installModal.hidden = true; });
   installModal.addEventListener('click', (e) => { if (e.target === installModal) installModal.hidden = true; });
+
+  /* ══════════════════════════════════════════════════════════════════════
+     v1.1.0 신규 — 📤 공유 · ⭐ 후기 · 👤 한 아이디 로그인 · 📊 통합 이력
+     ══════════════════════════════════════════════════════════════════════ */
+  const APP_URL = 'https://henry88587113-tech.github.io/read-click/';
+  let cloudSyncTimer = 0;
+  let cloudPendingSess = null;
+
+  function cloudTrack(event) { try { if (CLOUD && CLOUD.track) CLOUD.track(event).catch(() => {}); } catch (e) { /* */ } }
+
+  function findPassage(tg, pid) {
+    const d = DATA[tg]; if (!d) return null;
+    for (let i = 0; i < d.levels.length; i += 1) {
+      const ps = d.levels[i].ps || [];
+      for (let j = 0; j < ps.length; j += 1) if (ps[j].id === pid) return ps[j];
+    }
+    return null;
+  }
+
+  /** 통합 보상 · 통합 이력에 올릴 이 기기의 읽기클릭 요약 */
+  function summaryFromStats() {
+    const days = {};
+    const src = stats.days || {};
+    Object.keys(src).sort().slice(-90).forEach((d) => {
+      const r = src[d] || {};
+      days[d] = { sent: Number(r.sent) || 0, pass: Number(r.pass) || 0, stars: Number(r.stars) || 0, xp: Number(r.xp) || 0 };
+    });
+    return {
+      sentences: stats.total || 0,
+      passages: Object.keys(stats.completed || {}).length,
+      stars: stats.stars || 0,
+      xp: stats.xp || 0,
+      streak: curStreak(),
+      bestStreak: stats.bestStreak || stats.streak || 0,
+      lastDay: stats.lastDay || '',
+      days,
+    };
+  }
+
+  /** 완료 직후 통합 보상·통합 이력에 반영 (약간 묶어서 보냄 · 실패해도 앱 흐름은 그대로) */
+  function scheduleCloudSync(sess) {
+    if (!CLOUD || !CLOUD.getSession()) return;
+    if (sess) cloudPendingSess = sess;
+    clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = setTimeout(async () => {
+      const s = cloudPendingSess; cloudPendingSess = null;
+      try {
+        if (s) await CLOUD.pushSession(s);
+        await CLOUD.syncReadclick(summaryFromStats());
+        if (!historyModal.hidden && !state.histBusy) loadHistory(); else state.histDirty = true;
+      } catch (e) { /* 무시 */ }
+    }, 450);
+  }
+
+  /** 로그인 직후 — 이 기기(localStorage)의 읽기클릭 기록을 계정으로 합치기(같은 id 는 한 번만 = 중복 합산 0) */
+  async function seedLocalToCloud() {
+    if (!CLOUD || !CLOUD.getSession()) return { ok: false };
+    let added = 0;
+    try {
+      const keys = Object.keys(stats.completed || {});
+      for (let i = 0; i < keys.length; i += 1) {
+        const key = keys[i];
+        const rec = stats.completed[key] || {};
+        const cut = key.indexOf(':');
+        const tg = cut > 0 ? key.slice(0, cut) : '';
+        const pid = cut > 0 ? key.slice(cut + 1) : key;
+        const p = findPassage(tg, pid);
+        const n = p && p.se ? p.se.length : 1;
+        const score = typeof rec.score === 'number' ? rec.score : 80;
+        const d = rec.day || dayStr();
+        const r = await CLOUD.pushSession({ id: 'readclick:' + key, site: 'readclick', game: 'reading', at: d + 'T12:00:00+09:00', d: d, min: 2, score: score, total: n, acc: score });
+        if (r && r.added) added += 1;
+      }
+      await CLOUD.syncReadclick(summaryFromStats());
+      return { ok: true, added };
+    } catch (e) { return { ok: false }; }
+  }
+
+  /* ─────────── 📤 앱 공유하기 (네이티브 공유 우선 → 링크 복사 + 토스트 + 공유 카드) ─────────── */
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; }
+    } catch (e) { /* 권한 거부 → 폴백 */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return !!ok;
+    } catch (e) { return false; }
+  }
+  function openShareCard(url) {
+    const u = url || APP_URL;
+    const text = t('shareText');
+    const title = t('shareAppTitle');
+    $('#shareLink').value = u;
+    $('#shareWa').href = 'https://wa.me/?text=' + encodeURIComponent(text + ' ' + u);
+    $('#shareTg').href = 'https://t.me/share/url?url=' + encodeURIComponent(u) + '&text=' + encodeURIComponent(text);
+    $('#shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(u);
+    $('#shareMail').href = 'mailto:?subject=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(text + '\n' + u);
+    shareModal.hidden = false;
+  }
+  function closeShareCard() { shareModal.hidden = true; }
+  async function doShare() {
+    cloudTrack('share_click');
+    const url = APP_URL;
+    const data = { title: t('shareAppTitle'), text: t('shareText'), url: url };
+    if (typeof navigator.share === 'function') {
+      try { await navigator.share(data); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; /* 사용자가 취소 */ }
+    }
+    const ok = await copyText(url);
+    toast(ok ? t('shareCopied') : t('shareFail'));
+    openShareCard(url);
+  }
+  btnShareTop.addEventListener('click', doShare);
+  $('#shareClose').addEventListener('click', closeShareCard);
+  $('#shareOk').addEventListener('click', closeShareCard);
+  shareModal.addEventListener('click', (e) => { if (e.target === shareModal) closeShareCard(); });
+  $('#shareCopyBtn').addEventListener('click', async () => {
+    const ok = await copyText($('#shareLink').value || APP_URL);
+    toast(ok ? t('shareCopied') : t('shareFail'));
+  });
+
+  /* ─────────── ⭐ 별점 · 한 줄 후기 (playon-academy readclick_reviews) ─────────── */
+  function renderReviewStars() {
+    $$('.rev-star', reviewStarsEl).forEach((b) => {
+      const n = Number(b.getAttribute('data-star'));
+      const on = n <= state.reviewStars;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', n === state.reviewStars ? 'true' : 'false');
+      b.setAttribute('aria-label', t('reviewStarsAria', { n: n }));
+    });
+  }
+  function setReviewMsg(text, kind) {
+    revMsg.textContent = text || '';
+    revMsg.className = 'rev-msg' + (kind ? ' ' + kind : '');
+  }
+  function renderReviews() {
+    const list = state.reviews || [];
+    const myIds = lsGet(LS.myRev, []);
+    if (!list.length) {
+      reviewSummary.innerHTML = '';
+      reviewList.innerHTML = '<div class="review-empty">' + esc(t('reviewEmpty')) + '</div>';
+      return;
+    }
+    const sum = list.reduce((a, r) => a + (Number(r.rating) || 0), 0);
+    const avg = (Math.round((sum / list.length) * 10) / 10).toFixed(1);
+    reviewSummary.innerHTML =
+      '<span class="rev-list-title">' + esc(t('reviewListTitle')) + '</span>' +
+      '<span class="rev-avg">' + esc(t('reviewAvg', { avg: avg, n: list.length })) + '</span>';
+    reviewList.innerHTML = list.slice(0, 30).map((r) => {
+      const mine = myIds.indexOf(r.id) >= 0;
+      const date = String(r.created_at || r.day || '').slice(0, 10).replace(/-/g, '.');
+      const stars = Math.max(1, Math.min(5, Number(r.rating) || 5));
+      return '<div class="review-item' + (mine ? ' mine' : '') + '" data-rev-id="' + esc(r.id) + '">' +
+        '<div class="review-item-top">' +
+          '<span class="review-item-stars" aria-label="' + stars + '/5">' + '★'.repeat(stars) + '<span class="empty">' + '★'.repeat(5 - stars) + '</span></span>' +
+          '<b class="review-nick">' + esc(r.nick || '익명') + '</b>' +
+          (mine ? '<span class="review-mine">' + esc(t('reviewMine')) + '</span>' : '') +
+          '<span class="review-date">' + esc(date) + '</span>' +
+          (mine ? '<button type="button" class="review-del" data-del="' + esc(r.id) + '">' + esc(t('reviewDelete')) + '</button>' : '') +
+        '</div>' +
+        '<p class="review-text">' + esc(r.text) + '</p>' +
+      '</div>';
+    }).join('');
+  }
+  async function loadReviews() {
+    if (!CLOUD || !CLOUD.fetchReviews) return;
+    const res = await CLOUD.fetchReviews(60);
+    if (res && res.ok) { state.reviews = res.reviews || []; renderReviews(); }
+  }
+  reviewStarsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('.rev-star'); if (!b) return;
+    state.reviewStars = Number(b.getAttribute('data-star')) || 0;
+    renderReviewStars();
+    setReviewMsg('', '');
+  });
+  revText.addEventListener('input', () => { revCount.textContent = revText.value.length + ' / 200'; });
+  revSubmit.addEventListener('click', async () => {
+    if (!CLOUD) return;
+    const payload = { rating: state.reviewStars, nick: revNick.value, text: revText.value, lang: state.ui };
+    const v = CLOUD.validateReview(payload);
+    if (!v.ok) {
+      const map = { NEED_RATING: 'reviewNeedStar', TOO_SHORT: 'reviewTooShort', TOO_LONG: 'reviewTooLong', NO_URL: 'reviewNoUrl' };
+      setReviewMsg(t(map[v.code] || 'reviewFail'), 'err');
+      return;
+    }
+    revSubmit.disabled = true;
+    const oldLabel = revSubmit.innerHTML;
+    revSubmit.textContent = t('reviewSending');
+    setReviewMsg('', '');
+    const res = await CLOUD.submitReview(payload);
+    revSubmit.disabled = false;
+    revSubmit.innerHTML = oldLabel;
+    if (!res.ok) { setReviewMsg(t('reviewFail'), 'err'); return; }
+    try {
+      const my = lsGet(LS.myRev, []);
+      if (Array.isArray(my)) { my.push(res.id); lsSet(LS.myRev, my.slice(-50)); }
+    } catch (e) { /* */ }
+    if (revNick.value.trim()) lsSet(LS.nick, revNick.value.trim().slice(0, 20));
+    state.reviews = [res.review].concat((state.reviews || []).filter((r) => r.id !== res.id));
+    state.reviewStars = 0;
+    renderReviewStars();
+    revText.value = '';
+    revCount.textContent = '0 / 200';
+    setReviewMsg(t('reviewThanks'), 'ok');
+    toast(t('reviewThanks'));
+    renderReviews();
+    cloudTrack('review_submit');
+  });
+  reviewList.addEventListener('click', async (e) => {
+    const del = e.target.closest('[data-del]');
+    if (!del || !CLOUD) return;
+    const id = del.getAttribute('data-del');
+    del.disabled = true;
+    const res = await CLOUD.deleteReview(id);
+    if (!res.ok) { del.disabled = false; return; }
+    state.reviews = (state.reviews || []).filter((r) => r.id !== id);
+    const my = lsGet(LS.myRev, []);
+    if (Array.isArray(my)) lsSet(LS.myRev, my.filter((x) => x !== id));
+    renderReviews();
+    toast(t('reviewDeleted'));
+  });
+  function focusReviewForm() {
+    try {
+      reviewSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      reviewSection.classList.add('flash');
+      setTimeout(() => reviewSection.classList.remove('flash'), 1600);
+      setTimeout(() => { try { revText.focus({ preventScroll: true }); } catch (e) { /* */ } }, 420);
+    } catch (e) { /* */ }
+  }
+
+  /* ─────────── 👤 로그인 / 회원가입 (말문클릭·영고와 같은 한 아이디) ─────────── */
+  function setAuthMode(mode) {
+    state.authMode = mode === 'signup' ? 'signup' : 'login';
+    const login = state.authMode === 'login';
+    authTabLogin.classList.toggle('on', login);
+    authTabSignup.classList.toggle('on', !login);
+    authTabLogin.setAttribute('aria-selected', login ? 'true' : 'false');
+    authTabSignup.setAttribute('aria-selected', !login ? 'true' : 'false');
+    const titleEl = $('#authTitle');
+    if (titleEl) titleEl.textContent = t(login ? 'authTitleLogin' : 'authTitleSignup');
+    authNameField.hidden = login;
+    authSubmitText.textContent = t(login ? 'authLoginSubmit' : 'authSignupSubmit');
+    authPassword.setAttribute('autocomplete', login ? 'current-password' : 'new-password');
+    authMsg.textContent = '';
+    authMsg.className = 'auth-msg';
+  }
+  function openAuthModal(mode) {
+    setAuthMode(mode || 'login');
+    authModal.hidden = false;
+    setTimeout(() => { try { authEmail.focus(); } catch (e) { /* */ } }, 80);
+  }
+  function closeAuthModal() { authModal.hidden = true; }
+  function authErrText(code) {
+    if (code === 'INVALID_EMAIL') return t('authErrInvalidEmail');
+    if (code === 'WEAK_PASSWORD') return t('authErrWeak');
+    if (code === 'EMAIL_EXISTS') return t('authErrExists');
+    if (code === 'INVALID_LOGIN_CREDENTIALS' || code === 'EMAIL_NOT_FOUND' || code === 'USER_DISABLED') return t('authErrWrong');
+    if (code === 'NETWORK' || code === 'TIMEOUT') return t('authErrNetwork');
+    if (code === 'TOO_MANY_ATTEMPTS_TRY_LATER') return t('authErrGeneral');
+    return t('authErrGeneral');
+  }
+  authTabLogin.addEventListener('click', () => setAuthMode('login'));
+  authTabSignup.addEventListener('click', () => setAuthMode('signup'));
+  $('#authClose').addEventListener('click', closeAuthModal);
+  authGuest.addEventListener('click', closeAuthModal);
+  authModal.addEventListener('click', (e) => { if (e.target === authModal) closeAuthModal(); });
+  authForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!CLOUD) return;
+    const email = authEmail.value.trim();
+    const pw = authPassword.value;
+    const name = authName.value.trim();
+    authSubmit.disabled = true;
+    authSubmitText.textContent = t('authBusy');
+    authMsg.textContent = ''; authMsg.className = 'auth-msg';
+    const res = state.authMode === 'signup' ? await CLOUD.signUpEmail(email, pw, name) : await CLOUD.signInEmail(email, pw);
+    authSubmit.disabled = false;
+    setAuthMode(state.authMode);
+    if (!res.ok) {
+      authMsg.textContent = authErrText(res.code);
+      authMsg.className = 'auth-msg err';
+      return;
+    }
+    closeAuthModal();
+    authPassword.value = '';
+    refreshAuthUi();
+    const s = res.session || {};
+    toast(t('authWelcome', { name: s.name || String(s.email || '').split('@')[0] }));
+    await seedLocalToCloud();
+    state.histDirty = true;
+    if (!historyModal.hidden) loadHistory();
+  });
+
+  function refreshAuthUi() {
+    const s = CLOUD && CLOUD.getSession ? CLOUD.getSession() : null;
+    const logged = !!(s && s.email);
+    btnAuth.classList.toggle('on', logged);
+    btnAuth.innerHTML = (logged ? '📊' : '👤') + ' <span class="auth-label">' + esc(logged ? t('myHistoryBtn') : t('loginBtn')) + '</span>';
+    btnAuth.setAttribute('aria-label', logged ? t('myHistoryBtn') : t('loginBtn'));
+    btnAuth.title = logged ? t('myHistoryBtn') : t('loginBtn');
+    heroAuthText.textContent = logged ? t('heroAccountUser', { name: s.name || String(s.email || '').split('@')[0] }) : t('heroAccountGuest');
+    if (logged && !revNick.value) {
+      const nick = s.name || String(s.email || '').split('@')[0];
+      revNick.value = String(nick).slice(0, 20);
+    }
+  }
+  btnAuth.addEventListener('click', () => {
+    const s = CLOUD && CLOUD.getSession ? CLOUD.getSession() : null;
+    if (s && s.email) openHistoryModal(); else openAuthModal('login');
+  });
+  heroAuth.addEventListener('click', () => {
+    const s = CLOUD && CLOUD.getSession ? CLOUD.getSession() : null;
+    if (s && s.email) openHistoryModal(); else openAuthModal('login');
+  });
+
+  /* ─────────── 📊 내 통합 학습 이력 (말문클릭 · 영고 · 읽기클릭 · 배틀링고 합계) ─────────── */
+  function closeHistoryModal() { historyModal.hidden = true; }
+  function siteLabel(site) {
+    if (site === 'readclick') return t('histReadclick');
+    if (site === 'malmun') return t('histMalmun');
+    if (site === 'younggo') return t('histYounggo');
+    if (site === 'battlelingo') return '⚔️ BattleLingo';
+    if (site === 'playon3d') return '🎮 PLAY ON 3D';
+    if (site === 'animalhunter') return '🐾 Animal Hunter';
+    return site;
+  }
+  function dayKeysOf(site) { return site && site.days && typeof site.days === 'object' ? Object.keys(site.days) : []; }
+  function dateKeyToUtc(key) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || '')); return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : NaN; }
+  function kstDayShift(key, n) {
+    const ms = dateKeyToUtc(key); if (!isFinite(ms)) return '';
+    const d = new Date(ms + n * 86400000);
+    const p = (x) => (x < 10 ? '0' : '') + x;
+    return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate());
+  }
+  function unionStreak(daySet) {
+    const today = CLOUD ? CLOUD.kstDay() : dayStr();
+    const yest = kstDayShift(today, -1);
+    let cur = daySet.has(today) ? today : (daySet.has(yest) ? yest : '');
+    if (!cur) return 0;
+    let n = 0;
+    while (cur && daySet.has(cur)) { n += 1; cur = kstDayShift(cur, -1); }
+    return n;
+  }
+  async function openHistoryModal() {
+    const s = CLOUD && CLOUD.getSession ? CLOUD.getSession() : null;
+    if (!s || !s.email) { openAuthModal('login'); return; }
+    state.histDirty = false;
+    state.histData = null;
+    historyModal.hidden = false;
+    await loadHistory();
+  }
+  async function loadHistory() {
+    const s = CLOUD && CLOUD.getSession ? CLOUD.getSession() : null;
+    if (!s || !s.email) return;
+    const prov = s.provider === 'younggo' ? t('histProviderYounggo') : t('histProviderMalmun');
+    histAccount.innerHTML = '<b>' + esc(s.name || String(s.email).split('@')[0]) + '</b> <span>' + esc(s.email) + '</span> <em>' + esc(prov) + '</em>';
+    state.histBusy = true;
+    histBody.innerHTML = '<div class="hist-loading">' + esc(t('histLoading')) + '</div>';
+    let res = null;
+    try {
+      await CLOUD.syncReadclick(summaryFromStats()); // 이 기기 기록을 먼저 합쳐 두고
+      res = await CLOUD.readUnified();
+    } catch (e) { res = { ok: false }; }
+    state.histBusy = false;
+    if (!res || !res.ok) {
+      histBody.innerHTML = '<div class="hist-error">' + esc(t('histError')) + '</div>';
+      return;
+    }
+    state.histData = res;
+    state.histDirty = false;
+    renderHistory();
+  }
+  function renderHistory() {
+    const res = state.histData;
+    if (!res) return;
+    const sites = (res.rewards && res.rewards.sites) || {};
+    const localS = summaryFromStats();
+    const cloudRc = sites.readclick || {};
+    const rc = {
+      sentences: Math.max(Number(cloudRc.sentences) || 0, localS.sentences || 0),
+      passages: Math.max(Number(cloudRc.passages) || 0, localS.passages || 0),
+      stars: Math.max(Number(cloudRc.stars) || 0, localS.stars || 0),
+      xp: Math.max(Number(cloudRc.xp) || 0, localS.xp || 0),
+      streak: Math.max(Number(cloudRc.streak) || 0, localS.streak || 0),
+      lastDay: '',
+      days: Object.assign({}, localS.days || {}, cloudRc.days || {}),
+    };
+    const otherKeys = Object.keys(sites).filter((k) => k !== 'readclick' && sites[k] && typeof sites[k] === 'object');
+    const sessions = (res.history && Array.isArray(res.history.sessions)) ? res.history.sessions : [];
+    const sessBySite = {};
+    sessions.forEach((x) => { if (!x || !x.site) return; sessBySite[x.site] = (sessBySite[x.site] || 0) + 1; });
+
+    // 모든 앱 연속 학습(일별 기록 합집합) + 별·XP 합계
+    const daySet = new Set();
+    Object.keys(rc.days || {}).forEach((d) => daySet.add(d));
+    let starsTotal = rc.stars || 0;
+    let xpTotal = rc.xp || 0;
+    otherKeys.forEach((k) => {
+      const s = sites[k];
+      dayKeysOf(s).forEach((d) => daySet.add(d));
+      starsTotal += Number(s.stars) || 0;
+      xpTotal += Number(s.xp) || 0;
+    });
+    const streakAll = unionStreak(daySet) || rc.streak || 0;
+    const hasAny = (rc.sentences > 0) || otherKeys.length > 0 || sessions.length > 0;
+
+    if (!hasAny) {
+      histBody.innerHTML = '<div class="hist-empty">' + esc(t('histNoData')) + '</div>';
+      return;
+    }
+
+    const tile = (label, value) => '<div class="hist-tile"><small>' + esc(label) + '</small><b>' + esc(value) + '</b></div>';
+    let html = '<div class="hist-tiles">' +
+      tile(t('histSentences'), String(rc.sentences || 0)) +
+      tile(t('histStars'), '★ ' + (starsTotal || 0)) +
+      tile(t('histXp'), '⚡ ' + (xpTotal || 0)) +
+      tile(t('histStreak'), '🔥 ' + t('histDayUnit', { n: streakAll || 0 })) +
+      '</div>';
+
+    // 앱별 합계
+    let apps = '<div class="hist-apps">';
+    apps += '<div class="hist-app"><span class="hist-app-name">' + esc(t('histReadclick')) + '</span><span class="hist-app-val">' +
+      esc(t('histSiteRead', { s: rc.sentences || 0, p: rc.passages || 0, st: rc.stars || 0, xp: rc.xp || 0 })) + '</span></div>';
+    otherKeys.forEach((k) => {
+      const s = sites[k];
+      const pl = (sessBySite[k] || 0) > 0 ? ' · ' + esc(t('histSessionsTotal', { n: sessBySite[k] })) : '';
+      const detail = (k === 'malmun' || k === 'younggo')
+        ? t('histSiteReward', { st: Number(s.stars) || 0, xp: Number(s.xp) || 0, stk: Number(s.streak) || 0 })
+        : t('histSiteReward', { st: Number(s.stars) || 0, xp: Number(s.xp) || 0, stk: Number(s.streak) || 0 });
+      apps += '<div class="hist-app"><span class="hist-app-name">' + esc(siteLabel(k)) + '</span><span class="hist-app-val">' + esc(detail) + pl + '</span></div>';
+    });
+    apps += '</div>';
+    html += apps;
+
+    // 통합 이력(판 수) — student_history
+    if (sessions.length) {
+      const parts = Object.keys(sessBySite).sort((a, b) => sessBySite[b] - sessBySite[a]).map((k) => siteLabel(k) + ' ' + sessBySite[k]);
+      html += '<div class="hist-sessions"><b>🗂️ ' + esc(t('histSessionsTotal', { n: sessions.length })) + '</b><span>' + parts.map(esc).join(' · ') + '</span></div>';
+    }
+    if (otherKeys.indexOf('malmun') < 0 || otherKeys.indexOf('younggo') < 0) {
+      html += '<p class="hist-hint">💡 ' + esc(t('histNoOther')) + '</p>';
+    }
+    histBody.innerHTML = html;
+  }
+  $('#histClose').addEventListener('click', closeHistoryModal);
+  historyModal.addEventListener('click', (e) => { if (e.target === historyModal) closeHistoryModal(); });
+  histRefresh.addEventListener('click', () => { loadHistory(); });
+  histLogout.addEventListener('click', () => {
+    if (CLOUD) CLOUD.signOut();
+    state.histData = null;
+    closeHistoryModal();
+    refreshAuthUi();
+    toast(t('authLoggedOut'));
+  });
 
   /* ═══════════════ 해시 라우팅 · 초기화 ═══════════════ */
   function openFromHash() {
@@ -1206,6 +1989,19 @@
     let guideDone = false;
     try { guideDone = localStorage.getItem(LS.guide) === '1'; } catch (e) { /* */ }
     if (!guideDone) openGuide();
+    // v1.1.0 — 로그인 상태 · 후기 목록 · 비콘(방문/입장 기록)
+    refreshAuthUi();
+    try { const savedNick = lsGet(LS.nick, ''); if (savedNick && !revNick.value) revNick.value = String(savedNick).slice(0, 20); } catch (e) { /* */ }
+    renderReviewStars();
+    renderReviews();
+    loadReviews();
+    if (CLOUD) {
+      setTimeout(() => { try { CLOUD.countSiteVisit(); CLOUD.track('visit'); } catch (e) { /* */ } }, 1600);
+      let leaveSent = false;
+      const sendLeave = () => { if (!leaveSent) { leaveSent = true; cloudTrack('leave'); } };
+      window.addEventListener('pagehide', sendLeave);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sendLeave(); });
+    }
     // 서비스 워커
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       window.addEventListener('load', () => {
@@ -1219,7 +2015,10 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!guideModal.hidden) closeGuide();
+      if (!authModal.hidden) closeAuthModal();
+      else if (!historyModal.hidden) closeHistoryModal();
+      else if (!shareModal.hidden) closeShareCard();
+      else if (!guideModal.hidden) closeGuide();
       else if (!installModal.hidden) installModal.hidden = true;
     }
   });
@@ -1237,6 +2036,13 @@
     goHome: goHome, renderHome: renderHome,
     getAudio: () => player, getWordAudio: () => wordPlayer,
     dayStr: dayStr,
+    // v1.1.0 — 공유 · 후기 · 한 아이디 통합 이력
+    cloud: CLOUD, share: doShare, copyText: copyText,
+    openAuthModal: openAuthModal, openHistoryModal: openHistoryModal, loadHistory: loadHistory,
+    getSession: () => (CLOUD ? CLOUD.getSession() : null),
+    getSummary: summaryFromStats, seedLocalToCloud: seedLocalToCloud,
+    fetchReviews: loadReviews, getReviews: () => state.reviews,
+    renderHistoryNow: renderHistory,
   };
 
   init();

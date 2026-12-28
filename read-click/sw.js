@@ -1,8 +1,9 @@
 /* 읽기클릭(ReadClick) 서비스 워커 — 오프라인에서도 읽기 훈련
-   · 껍데기(HTML·CSS·JS·data.js·아이콘)를 미리 캐시하고
+   · 껍데기(HTML·CSS·JS·data.js·cloud.js·아이콘)를 미리 캐시하고
    · MP3는 처음 들을 때 캐시에 담아 두어 두 번째부터는 인터넷 없이 재생한다.
-   · 다른 사이트(말문클릭·영고·배틀링고) 요청은 절대 가로채지 않는다. */
-const VERSION = 'readclick-v1.0.0';
+   · 다른 사이트(말문클릭·영고·배틀링고) 요청은 절대 가로채지 않는다.
+   · v1.1.0 — 📤 공유 · ⭐ 별점/한 줄 후기 · 👤 한 아이디 통합 로그인/이력 합산 · cloud.js 추가 */
+const VERSION = 'readclick-v1.1.0';
 const CACHE = 'readclick-shell-' + VERSION;
 const AUDIO_CACHE = 'readclick-audio-v1';
 
@@ -11,6 +12,7 @@ const SHELL = [
   './index.html',
   './styles.css',
   './app.js',
+  './cloud.js',
   './data.js',
   './manifest.json',
   './icons/icon-192.png',
