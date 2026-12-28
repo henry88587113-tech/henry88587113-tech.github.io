@@ -35,6 +35,7 @@
   const DONE_KEY = 'bmn_act_done_v1';
   const COUNT_KEY = 'bmn_act_count_v1';
   const FROM_KEY = 'readclick_from_v1';
+  const SYG_TOKEN_KEY = 'bmn_syg_anon_token_v1';
   const EXCLUDE_KEY = 'bmn_exclude_visit';
   const AUTH_KEY = 'readclick_auth_v1';
   const MAX_EVENTS_PER_SESSION = 20;
@@ -573,7 +574,59 @@
     let history = docToObj(docs[1]);
     // 안전장치: 응답 순서가 어긋난 경우 필드 모양으로 바로잡는다.
     if ((!rewards || !('sites' in rewards)) && (history && 'sites' in history)) { const t = rewards; rewards = history; history = t; }
+    // 말문클릭(korean-click-flow) · 영고(speak-young-go-live)는 자기 프로젝트 `unified_rewards/{key}` 에 보상 칸을 쓴다
+    // (각 사이트 도메인에서만 쓸 수 있는 무료 API 키 도메인 제한 때문에) — 여기서 모두 읽어 합친다.
+    const extra = await Promise.all([readKcfRewardsDoc(key), readSygRewardsDoc(key)]);
+    const sites = Object.assign({}, (rewards && rewards.sites) || {});
+    if (extra[0] && (extra[0].stars !== undefined || extra[0].xp !== undefined)) sites.malmun = Object.assign({}, sites.malmun || {}, extra[0], { site: 'malmun' });
+    if (extra[1] && (extra[1].stars !== undefined || extra[1].xp !== undefined)) sites.younggo = Object.assign({}, sites.younggo || {}, extra[1], { site: 'younggo' });
+    rewards = Object.assign({}, rewards || {}, { sites });
     return { ok: true, key, rewards, history };
+  }
+
+  /** 말문클릭 프로젝트의 unified_rewards/{key} (읽기 공개) */
+  async function readKcfRewardsDoc(key) {
+    try {
+      const full = `${KB}/${REWARDS_COLLECTION}/${key}`;
+      const res = await fetch(`https://firestore.googleapis.com/v1/${KB}:batchGet?key=${KCF.apiKey}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ documents: [full] }),
+      });
+      if (!res.ok) return null;
+      const arr = await res.json().catch(() => null);
+      const hit = Array.isArray(arr) ? arr.find((r) => r && r.found && r.found.name === full) : null;
+      return hit ? docToObj(hit.found) : null;
+    } catch (e) { return null; }
+  }
+
+  /** 영고 프로젝트의 unified_rewards/{key} (익명 세션 토큰 필요 — github.io 도메인 허용) */
+  async function readSygRewardsDoc(key) {
+    try {
+      const token = await getSygAnonToken();
+      if (!token) return null;
+      const full = `${SB}/${REWARDS_COLLECTION}/${key}`;
+      const res = await fetch(`https://firestore.googleapis.com/v1/${SB}:batchGet?key=${SYG.apiKey}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ documents: [full] }),
+      });
+      if (!res.ok) return null;
+      const arr = await res.json().catch(() => null);
+      const hit = Array.isArray(arr) ? arr.find((r) => r && r.found && r.found.name === full) : null;
+      return hit ? docToObj(hit.found) : null;
+    } catch (e) { return null; }
+  }
+
+  /** 영고 speak-young-go-live 익명 세션 토큰 (세션 동안 재사용) */
+  async function getSygAnonToken() {
+    try {
+      const saved = jsonGet(ssGet(SYG_TOKEN_KEY), null);
+      if (saved && saved.token && Date.now() < saved.exp) return saved.token;
+    } catch (e) { /* 무시 */ }
+    try {
+      const anon = await authCall(SYG, 'accounts:signUp', { returnSecureToken: true });
+      if (!anon.ok || !anon.json || !anon.json.idToken) return '';
+      const token = anon.json.idToken;
+      ssSet(SYG_TOKEN_KEY, JSON.stringify({ token, exp: Date.now() + 50 * 60 * 1000 }));
+      return token;
+    } catch (e) { return ''; }
   }
 
   /* ───────────────────────── ③ 후기 (readclick_reviews) ───────────────────────── */
