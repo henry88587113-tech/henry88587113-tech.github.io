@@ -617,6 +617,64 @@ html[dir="rtl"] .passage .sent-tr { direction: rtl; text-align: right; }
 html[dir="rtl"] .brand-text { align-items: flex-start; }
 html[dir="rtl"] .brand { direction: ltr; }
 
+/* ═════════ v1.1.4 — iOS Safari 마이크·다음 지문 수리 + 뜻 토글 배지 + 로그인(Google·재설정) ═════════ */
+.rc-audio { position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; pointer-events: none; }
+
+/* 읽기 화면 머리: [← 목록] · 제목 / (폰) 토글은 [← 목록] 오른쪽 · (PC) 오른쪽 끝 — 전체 듣기 버튼과 겹치지 않는다 */
+.read-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 8px 10px; margin-bottom: 10px; }
+.read-head #btnBack { grid-column: 1; grid-row: 1; }
+.read-head .read-meta { grid-column: 2; grid-row: 1; }
+.read-head #btnMeaning { grid-column: 3; grid-row: 1; justify-self: end; }
+
+/* 뜻 보기 토글 배지 — 지금 상태(보임/숨김)와 누르면 할 일(끄기/켜기)이 한눈에 보이게 */
+.chip.meaning-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 8px 14px; border-radius: 999px;
+  border: 2px solid #cfd5e6; background: #f1f3f8; color: #4b5570;
+  font-size: 15px; font-weight: 900; white-space: nowrap; line-height: 1.2;
+  box-shadow: none; cursor: pointer;
+}
+.chip.meaning-toggle::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #9aa3bd; flex: 0 0 auto; }
+.chip.meaning-toggle[aria-pressed="true"], .chip.meaning-toggle.on {
+  background: #d8f8e1; border-color: #16a34a; color: #14532d;
+  box-shadow: 0 3px 10px rgba(22, 163, 74, 0.22);
+}
+.chip.meaning-toggle[aria-pressed="true"]::before, .chip.meaning-toggle.on::before { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2); }
+.chip.meaning-toggle:active { transform: scale(0.97); }
+
+/* 따라 말하기 안내 + [🔁 다시 말하기] 버튼 */
+.mic-notice { display: flex; flex-direction: column; gap: 10px; }
+.mic-row { display: flex; align-items: flex-start; gap: 8px; }
+.mic-ico { font-size: 22px; line-height: 1.25; flex: 0 0 auto; }
+.mic-txt { flex: 1 1 auto; }
+.mic-acts { display: flex; }
+.mic-retry { width: 100%; min-height: 52px; font-size: 18px; padding: 10px 16px; }
+
+/* 로그인 모달: 비밀번호 재설정 · 또는 · Google 로그인 */
+.auth-forgot { margin-top: -4px; color: var(--brand-dark); font-weight: 800; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.auth-forgot[hidden] { display: none !important; }
+.auth-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-weight: 800; font-size: 13px; margin: 2px 0; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1 1 0; height: 2px; background: var(--line); border-radius: 2px; }
+.btn.google-btn { background: #fff; color: #1f2937; border: 2px solid #d5d9ea; box-shadow: var(--shadow-sm); font-weight: 900; }
+.btn.google-btn:hover { border-color: #4285f4; background: #f8fbff; }
+.google-btn .g-badge {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
+  background: conic-gradient(from -45deg, #ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0);
+  color: #fff; font-weight: 900; font-size: 16px; line-height: 1; flex: 0 0 auto;
+}
+.google-btn.pulse { animation: googlePulse 1.1s ease-in-out 2; }
+@keyframes googlePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(66, 133, 244, 0); } 50% { box-shadow: 0 0 0 8px rgba(66, 133, 244, 0.25); } }
+
+@media (max-width: 640px) {
+  .read-head { grid-template-columns: auto minmax(0, 1fr); }
+  .read-head #btnMeaning { grid-column: 2; grid-row: 1; justify-self: end; }
+  .read-head .read-meta { grid-column: 1 / -1; grid-row: 2; }
+  .chip.meaning-toggle { font-size: 14px; padding: 7px 12px; min-height: 42px; }
+}
+@media (min-width: 641px) {
+  .mic-retry { width: auto; min-width: 240px; align-self: flex-start; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

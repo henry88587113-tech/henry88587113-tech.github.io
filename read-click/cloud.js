@@ -4,6 +4,7 @@
  *    · 회원가입은 korean-click-flow Firebase Auth 에 계정을 만들고 users/{uid} 문서도 함께 만든다(말문클릭과 같은 계정).
  *    · 말문클릭 계정이 없고 영고(speak-young-go-live) records(User)에 같은 이메일 계정이 있으면
  *      그 비밀번호(PBKDF2 해시)를 브라우저에서 확인해 영고 계정으로도 로그인할 수 있다.
+ *    · 2026-12-28 v1.1.4 — 영고 Google 가입 계정(비밀번호 없음)을 위해 [Google로 로그인] 추가 · 가입 방식 조회(lookupAccount) · 비밀번호 재설정 메일(sendPasswordReset)
  *    · 비밀번호는 절대 저장하지 않는다. 저장소에는 { email, name, provider } 만 남긴다.
  * ② 통합 이력·보상 — playon-academy Firestore
  *    · student_history/{emailKey}   : 배틀링고·영고·말문클릭과 같은 통합 이력 문서 (session = 읽은 지문 1개)
@@ -381,7 +382,8 @@
   }
 
   /** 영고(speak-young-go-live records → User) 이메일 계정 확인 — PBKDF2 해시를 브라우저에서 검증한다 */
-  async function verifyYounggoAccount(email, password) {
+  /** 영고(speak-young-go-live records → User)에서 같은 이메일의 회원 기록을 찾는다 (읽기 전용 · 공개 읽기) */
+  async function findYounggoUserRecord(email) {
     try {
       const anon = await authCall(SYG, 'accounts:signUp', { returnSecureToken: true });
       if (!anon.ok || !anon.json.idToken) return null;
@@ -392,14 +394,13 @@
           structuredQuery: {
             from: [{ collectionId: 'records' }],
             where: { fieldFilter: { field: { fieldPath: '__entity' }, op: 'EQUAL', value: { stringValue: 'User' } } },
-            limit: 200,
+            limit: 300,
           },
         }),
       });
       if (!res.ok) return null;
       const rows = await res.json().catch(() => null);
       if (!Array.isArray(rows)) return null;
-      let hit = null;
       for (const row of rows) {
         const f = row && row.document && row.document.fields;
         if (!f) continue;
@@ -408,10 +409,17 @@
           const obj = {};
           for (const k of Object.keys(f)) obj[k] = fromFs(f[k]);
           obj.__id = (row.document.name || '').split('/').pop();
-          hit = obj;
-          break;
+          return obj;
         }
       }
+      return null;
+    } catch (e) { return null; }
+  }
+
+  /** 영고 PBKDF2 이메일·비밀번호 확인 — 맞으면 { id, name }, 아니면 null */
+  async function verifyYounggoAccount(email, password) {
+    try {
+      const hit = await findYounggoUserRecord(email);
       if (!hit || !hit.password_hash || !hit.password_salt) return null;
       const algo = String(hit.password_algo || '');
       const m = /^pbkdf2-sha256-(\d+)$/.exec(algo);
@@ -428,7 +436,25 @@
   }
 
   /**
+   * 이 이메일이 영고에서 어떤 방식으로 가입했는지 읽기 전용으로 확인 (비밀번호 값은 절대 읽어 오지 않는다)
+   *   → { found, kind: 'google' | 'password' | 'nopass' | 'none', name }
+   */
+  async function lookupAccount(email) {
+    const e = normEmail(email);
+    if (!validEmail(e)) return { found: false, kind: 'invalid', name: '' };
+    const rec = await findYounggoUserRecord(e);
+    if (!rec) return { found: false, kind: 'none', name: '' };
+    const name = String(rec.full_name || '').slice(0, 40);
+    const hasPw = !!(rec.password_hash && rec.password_salt && /^pbkdf2-sha256-\d+$/.test(String(rec.password_algo || '')));
+    if (hasPw) return { found: true, kind: 'password', name };
+    const ch = String(rec.signup_channel || '').toLowerCase();
+    if (ch.indexOf('google') >= 0) return { found: true, kind: 'google', name };
+    return { found: true, kind: 'nopass', name };
+  }
+
+  /**
    * 로그인 — ① 말문클릭 Firebase Auth 계정 → ② 없으면 영고 이메일 계정(PBKDF2 검증)
+   * 실패하면 ③ 영고 가입 방식 확인 → Google 가입 계정이면 USE_GOOGLE 로 정확히 안내
    */
   async function signInEmail(email, password) {
     const e = normEmail(email);
@@ -446,12 +472,102 @@
       if (yg) {
         return { ok: true, session: setSession({ email: e, name: yg.name || e.split('@')[0], provider: 'younggo', uid: yg.id, at: new Date().toISOString() }) };
       }
-      return { ok: false, code: 'INVALID_LOGIN_CREDENTIALS' };
+      const who = await lookupAccount(e);
+      if (who.kind === 'google') return { ok: false, code: 'USE_GOOGLE' };
+      if (who.kind === 'password') return { ok: false, code: 'INVALID_LOGIN_CREDENTIALS' };
+      return { ok: false, code: 'CHECK_CREDENTIALS' };
     }
     return { ok: false, code: out.code };
   }
 
-  function signOut() { safeRemove(AUTH_KEY); }
+  /** 비밀번호 재설정 메일 — 말문클릭 Firebase Auth 계정에만 보낼 수 있다 (영고 Google 계정은 안내만) */
+  async function sendPasswordReset(email) {
+    const e = normEmail(email);
+    if (!validEmail(e)) return { ok: false, hint: 'invalid' };
+    const who = await lookupAccount(e);
+    if (who.kind === 'google') return { ok: false, hint: 'google' };
+    if (who.kind === 'password') return { ok: false, hint: 'younggo-pw' };
+    const out = await authCall(KCF, 'accounts:sendOobCode', {
+      requestType: 'PASSWORD_RESET', email: e, continueUrl: 'https://henry88587113-tech.github.io/read-click/',
+    });
+    if (out.ok) return { ok: true, hint: 'sent' };
+    if (out.code === 'EMAIL_NOT_FOUND') return { ok: false, hint: 'no-account' };
+    if (out.code === 'INVALID_EMAIL') return { ok: false, hint: 'invalid' };
+    return { ok: false, hint: 'fail' };
+  }
+
+  /* ─────────── Google 로그인 (영고와 같은 speak-young-go-live Firebase Auth · 필요할 때만 SDK 를 불러온다) ─────────── */
+  const GOOGLE_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const GOOGLE_REDIRECT_KEY = 'readclick_google_redirect_v1';
+  let googleAuthPromise = null;
+  async function loadGoogleAuth() {
+    if (googleAuthPromise) return googleAuthPromise;
+    googleAuthPromise = (async () => {
+      const appMod = await import(GOOGLE_SDK + 'firebase-app.js');
+      const authMod = await import(GOOGLE_SDK + 'firebase-auth.js');
+      const cfg = { apiKey: SYG.apiKey, authDomain: SYG.projectId + '.firebaseapp.com', projectId: SYG.projectId };
+      let app = null;
+      try { app = appMod.getApps().find((a) => a.name === 'readclick-google') || null; } catch (e) { app = null; }
+      if (!app) app = appMod.initializeApp(cfg, 'readclick-google');
+      return { authMod, auth: authMod.getAuth(app) };
+    })().catch((e) => { googleAuthPromise = null; throw e; });
+    return googleAuthPromise;
+  }
+  function finishGoogleUser(fbUser) {
+    const email = normEmail(fbUser && fbUser.email);
+    if (!validEmail(email)) return { ok: false, code: 'GOOGLE_FAILED' };
+    const name = String((fbUser && (fbUser.displayName || '')) || email.split('@')[0]).trim().slice(0, 40);
+    return {
+      ok: true,
+      session: setSession({ email, name, provider: 'younggo', via: 'google', uid: (fbUser && fbUser.uid) || '', at: new Date().toISOString() }),
+    };
+  }
+  /** Google 로그인 — 팝업 우선, 팝업이 막히면 리디렉트 폴백(아래 completeGoogleRedirect 가 이어받는다) */
+  async function signInWithGoogle() {
+    let mod;
+    try { mod = await loadGoogleAuth(); } catch (e) { return { ok: false, code: 'GOOGLE_UNAVAILABLE' }; }
+    const authMod = mod.authMod, auth = mod.auth;
+    let provider;
+    try {
+      provider = new authMod.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const result = await authMod.signInWithPopup(auth, provider);
+      return finishGoogleUser(result && result.user);
+    } catch (e) {
+      const code = String((e && e.code) || '');
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'auth/user-cancelled') {
+        return { ok: false, code: 'GOOGLE_CANCELLED' };
+      }
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/web-storage-unsupported') {
+        try {
+          ssSet(GOOGLE_REDIRECT_KEY, '1');
+          await authMod.signInWithRedirect(auth, provider || new authMod.GoogleAuthProvider());
+          return { ok: false, code: 'GOOGLE_REDIRECT' };
+        } catch (e2) { ssRemove(GOOGLE_REDIRECT_KEY); return { ok: false, code: 'GOOGLE_UNAVAILABLE' }; }
+      }
+      if (code === 'auth/unauthorized-domain' || code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found') {
+        return { ok: false, code: 'GOOGLE_UNAVAILABLE' };
+      }
+      return { ok: false, code: 'GOOGLE_FAILED' };
+    }
+  }
+  /** 리디렉트로 돌아왔을 때 Google 로그인 결과를 이어받는다 */
+  async function completeGoogleRedirect() {
+    if (ssGet(GOOGLE_REDIRECT_KEY) !== '1') return { ok: false, skipped: 'no-pending' };
+    ssRemove(GOOGLE_REDIRECT_KEY);
+    try {
+      const mod = await loadGoogleAuth();
+      const res = await mod.authMod.getRedirectResult(mod.auth);
+      if (res && res.user) return finishGoogleUser(res.user);
+    } catch (e) { /* */ }
+    return { ok: false, code: 'GOOGLE_CANCELLED' };
+  }
+  function hasPendingGoogleRedirect() { return ssGet(GOOGLE_REDIRECT_KEY) === '1'; }
+
+  function signOut() {
+    safeRemove(AUTH_KEY);
+    try { googleAuthPromise && googleAuthPromise.then((m) => { try { m.authMod.signOut(m.auth); } catch (e) { /* */ } }).catch(() => {}); } catch (e) { /* */ }
+  }
 
   /* ───────────────────────── ② 통합 이력 · 통합 보상 ───────────────────────── */
   function emptySiteSummary() {
@@ -851,9 +967,10 @@
 
   window.ReadClickCloud = {
     SITE, SITE_LABEL,
-    emailKey, kstDay, getSid,
+    emailKey, kstDay, getSid, validEmail,
     // auth
     getSession, signUpEmail, signInEmail, signOut,
+    lookupAccount, sendPasswordReset, signInWithGoogle, completeGoogleRedirect, hasPendingGoogleRedirect,
     // unified history & rewards
     syncReadclick, pushSession, readUnified,
     // reviews

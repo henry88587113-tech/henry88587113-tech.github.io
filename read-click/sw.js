@@ -8,11 +8,12 @@
        - index.html·CSS·JS 는 전부 network-first (네트워크가 되면 항상 최신본, 오프라인일 때만 캐시)
        - 버전은 index.html 의 ?v=1.1.3 쿼리 + SW 캐시 이름 readclick-v1.1.3 이중으로 고정
        - activate 때 readclick-* 구 캐시 전부 삭제 + skipWaiting + clients.claim
-       - 페이지 쪽에서 controllerchange 시 1회 자동 새로고침(구 SW → 새 SW 인계) */
-const VERSION = 'readclick-v1.1.3';
+       - 페이지 쪽에서 controllerchange 시 1회 자동 새로고침(구 SW → 새 SW 인계)
+   · v1.1.4 — iOS Safari 마이크·다음 지문 수리: 버전 쿼리/캐시 readclick-v1.1.4 로 범프(HTML·CSS·JS 전부 network-first 유지) */
+const VERSION = 'readclick-v1.1.4';
 const CACHE = 'readclick-shell-' + VERSION;
 const AUDIO_CACHE = 'readclick-audio-v1';
-const ASSET_V = '?v=1.1.3';
+const ASSET_V = '?v=1.1.4';
 
 /* 미리 담아 둘 껍데기 — index.html 이 실제로 요청하는 버전 쿼리 URL 그대로 캐시한다 */
 const SHELL = [

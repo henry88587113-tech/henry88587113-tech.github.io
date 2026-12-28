@@ -240,12 +240,27 @@
       heroAccountGuest: '👤 로그인하면 기록이 합쳐져요',
       heroAccountUser: '📊 {name} 님 · 내 통합 이력 보기',
       authSelectTitle: '로그인 / 회원가입', authTitleLogin: '로그인', authTitleSignup: '회원가입',
-      authNote: '말문클릭·영고와 같은 이메일·비밀번호로 로그인해요. 비로그인도 읽기는 100% 무료!',
+      authNote: '말문클릭·영고와 같은 계정으로 로그인해요. 영고에서 Google로 가입했다면 [Google로 로그인]을 누르세요. 비로그인도 읽기는 100% 무료!',
       authName: '이름 (선택)', authEmail: '이메일', authPassword: '비밀번호 (6자 이상)',
       authLoginSubmit: '로그인', authSignupSubmit: '가입하고 시작하기', authGuestTrial: '비로그인으로 계속하기',
       authErrInvalidEmail: '이메일 형식을 확인해 주세요.', authErrWeak: '비밀번호는 6자 이상이어야 해요.',
       authErrWrong: '이메일 또는 비밀번호가 맞지 않아요.', authErrExists: '이미 가입된 이메일이에요. 로그인해 주세요.',
       authErrNetwork: '인터넷 연결을 확인하고 다시 시도해 주세요.', authErrGeneral: '잠시 후 다시 시도해 주세요.',
+      authOr: '또는', authGoogle: 'Google로 로그인',
+      authGoogleUnavailable: '지금은 Google 로그인을 열 수 없어요. 잠시 후 다시 시도하거나 이메일로 가입해 주세요.',
+      authGoogleFailed: 'Google 로그인을 끝내지 못했어요. 다시 시도해 주세요.',
+      authForgot: '🔑 비밀번호 재설정 메일 받기', authForgotNeedEmail: '이메일을 먼저 입력하고 눌러 주세요.',
+      authForgotSent: '✅ 재설정 메일을 보냈어요. 받은편지함(스팸함 포함)을 확인해 주세요. 메일이 안 오면 이 이메일로 가입한 계정이 없을 수 있어요.',
+      authForgotGoogle: '이 이메일은 영고에서 Google 로그인으로 가입한 계정이에요. 아래 [Google로 로그인]을 눌러 주세요.',
+      authForgotYounggoPw: '영고에서 이메일·비밀번호로 가입한 계정이에요. 비밀번호가 생각나지 않으면 Google로 로그인하거나 영고에서 확인해 주세요.',
+      authForgotNoAccount: '재설정할 계정을 찾지 못했어요. [회원가입]으로 새로 만들거나 [Google로 로그인]을 눌러 보세요.',
+      authForgotFail: '지금은 메일을 보낼 수 없어요. 잠시 후 다시 시도해 주세요.',
+      authErrUseGoogle: '이 이메일은 영고에서 Google로 가입한 계정이에요. 아래 [Google로 로그인]을 눌러 주세요.',
+      authErrCheck: '이메일 또는 비밀번호가 맞지 않아요. 비밀번호를 잊었다면 [🔑 비밀번호 재설정 메일 받기]를, 영고에서 Google로 가입했다면 [Google로 로그인]을 눌러 보세요.',
+      histProviderGoogle: '영고 Google 계정',
+      meaningOff: '🙈 해석 숨김 · 켜기', meaningOn: '📖 해석 보임 · 끄기',
+      micRetryBtn: '다시 말하기', micPreparing: '🎤 마이크 준비 중…', micRestarting: '🎤 다시 듣고 있어요… 또박또박 읽어 보세요!',
+      micNoSpeech: '아직 소리가 들리지 않았어요. [🔁 다시 말하기]를 누르고 문장을 또박또박 읽어 보세요. 계속 안 되면 아래 [✍️ 직접 따라 읽었어요 → 다음]을 눌러도 돼요.',
       authBusy: '확인 중…', authWelcome: '✅ {name} 님, 로그인됐어요! 기록이 합쳐져요.',
       authLogout: '로그아웃', authLoggedOut: '로그아웃했어요.',
       reviewTitle: '⭐ 읽기클릭은 어땠나요?', reviewSub: '별을 누르고 한 줄만 남겨 주세요. (10초)',
@@ -280,12 +295,27 @@
       heroAccountGuest: '👤 Log in to combine your Malmun Click & YoungGo records too',
       heroAccountUser: '📊 {name} · View my combined history',
       authSelectTitle: 'Log in / Sign up', authTitleLogin: 'Log in', authTitleSignup: 'Sign up',
-      authNote: 'Use the same email & password as Malmun Click or YoungGo. Reading stays 100% free without logging in!',
+      authNote: 'Use the same account as Malmun Click or YoungGo. Joined YoungGo with Google? Tap [Sign in with Google]. Reading stays 100% free without logging in!',
       authName: 'Name (optional)', authEmail: 'Email', authPassword: 'Password (6+ characters)',
       authLoginSubmit: 'Log in', authSignupSubmit: 'Sign up & start', authGuestTrial: 'Continue without logging in',
       authErrInvalidEmail: 'Please check your email address.', authErrWeak: 'Password must be at least 6 characters.',
       authErrWrong: 'Email or password is incorrect.', authErrExists: 'This email is already registered. Please log in.',
       authErrNetwork: 'Check your internet connection and try again.', authErrGeneral: 'Please try again in a moment.',
+      authOr: 'or', authGoogle: 'Sign in with Google',
+      authGoogleUnavailable: "Google sign-in can't open right now. Try again shortly or sign up with email.",
+      authGoogleFailed: "Couldn't finish Google sign-in. Please try again.",
+      authForgot: '🔑 Send password reset email', authForgotNeedEmail: 'Please type your email first.',
+      authForgotSent: "✅ Reset email sent. Check your inbox (and spam). If nothing arrives, this email may not have an account.",
+      authForgotGoogle: 'This email joined YoungGo with Google. Tap [Sign in with Google] below.',
+      authForgotYounggoPw: 'This is a YoungGo email & password account. If you forgot the password, use Google sign-in or check YoungGo.',
+      authForgotNoAccount: "Couldn't find an account to reset. Sign up or try [Sign in with Google].",
+      authForgotFail: "Couldn't send the email right now. Please try again in a moment.",
+      authErrUseGoogle: 'This email joined YoungGo with Google. Tap [Sign in with Google] below.',
+      authErrCheck: 'Email or password is incorrect. If you forgot it, tap [🔑 Send password reset email]; if you joined YoungGo with Google, tap [Sign in with Google].',
+      histProviderGoogle: 'YoungGo Google account',
+      meaningOff: '🙈 Translation OFF · Tap to show', meaningOn: '📖 Translation ON · Tap to hide',
+      micRetryBtn: 'Try again', micPreparing: '🎤 Getting the mic ready…', micRestarting: '🎤 Listening again… read aloud clearly!',
+      micNoSpeech: "I still didn't hear you. Tap [🔁 Try again] and read the sentence aloud. You can also tap [✍️ I read it myself → Next] below.",
       authBusy: 'Checking…', authWelcome: '✅ Welcome, {name}! Your records are combined.',
       authLogout: 'Log out', authLoggedOut: 'Logged out.',
       reviewTitle: '⭐ How was ReadClick?', reviewSub: 'Tap the stars and leave one line. (10 seconds)',
@@ -320,12 +350,27 @@
       heroAccountGuest: '👤 ログインするとマルムンクリック・ヨンゴの記録も合算されます',
       heroAccountUser: '📊 {name} さん · 統合履歴を見る',
       authSelectTitle: 'ログイン / 新規登録', authTitleLogin: 'ログイン', authTitleSignup: '新規登録',
-      authNote: 'マルムンクリック・ヨンゴと同じメール・パスワードでログインできます。ログインなしでも読む練習は100%無料！',
+      authNote: 'マルムンクリック・ヨンゴと同じアカウントでログインできます。ヨンゴで Google 登録した方は [Googleでログイン] を押してください。ログインなしでも読む練習は100%無料！',
       authName: '名前（任意）', authEmail: 'メール', authPassword: 'パスワード（6文字以上）',
       authLoginSubmit: 'ログイン', authSignupSubmit: '登録して始める', authGuestTrial: 'ログインせずに続ける',
       authErrInvalidEmail: 'メールアドレスを確認してください。', authErrWeak: 'パスワードは6文字以上にしてください。',
       authErrWrong: 'メールまたはパスワードが違います。', authErrExists: 'すでに登録済みのメールです。ログインしてください。',
       authErrNetwork: 'インターネット接続を確認してもう一度お試しください。', authErrGeneral: 'しばらくしてからもう一度お試しください。',
+      authOr: 'または', authGoogle: 'Googleでログイン',
+      authGoogleUnavailable: '今は Google ログインを開けません。しばらくしてから、またはメール登録をご利用ください。',
+      authGoogleFailed: 'Google ログインを完了できませんでした。もう一度お試しください。',
+      authForgot: '🔑 パスワード再設定メールを送る', authForgotNeedEmail: '先にメールアドレスを入力してください。',
+      authForgotSent: '✅ 再設定メールを送りました。受信箱（迷惑メール含む）を確認してください。届かない場合、このメールのアカウントがない可能性があります。',
+      authForgotGoogle: 'このメールはヨンゴで Google ログイン登録したアカウントです。下の [Googleでログイン] を押してください。',
+      authForgotYounggoPw: 'ヨンゴのメール・パスワード登録アカウントです。パスワードを忘れた場合は Google ログインを使うかヨンゴで確認してください。',
+      authForgotNoAccount: '再設定できるアカウントが見つかりませんでした。新規登録するか [Googleでログイン] をお試しください。',
+      authForgotFail: '今はメールを送れません。しばらくしてからもう一度お試しください。',
+      authErrUseGoogle: 'このメールはヨンゴで Google 登録したアカウントです。下の [Googleでログイン] を押してください。',
+      authErrCheck: 'メールまたはパスワードが違います。忘れた場合は [🔑 パスワード再設定メール] を、ヨンゴで Google 登録した方は [Googleでログイン] をお試しください。',
+      histProviderGoogle: 'ヨンゴ Google アカウント',
+      meaningOff: '🙈 訳は非表示 · 表示する', meaningOn: '📖 訳を表示中 · 隠す',
+      micRetryBtn: 'もう一度話す', micPreparing: '🎤 マイクを準備中…', micRestarting: '🎤 もう一度聞いています… はっきり読みましょう！',
+      micNoSpeech: 'まだ声が聞こえませんでした。[🔁 もう一度話す]を押して、ゆっくり読み上げてください。続かないときは下の [✍️ 自分で読めた → 次へ] でも進めます。',
       authBusy: '確認中…', authWelcome: '✅ {name} さん、ログインしました！記録が合算されます。',
       authLogout: 'ログアウト', authLoggedOut: 'ログアウトしました。',
       reviewTitle: '⭐ 読みクリックはどうでしたか？', reviewSub: '星を押して、ひとことだけ残してください。（10秒）',
@@ -360,12 +405,27 @@
       heroAccountGuest: '👤 Đăng nhập để gộp cả lịch sử Malmun Click & YoungGo',
       heroAccountUser: '📊 {name} · Xem lịch sử tổng hợp',
       authSelectTitle: 'Đăng nhập / Đăng ký', authTitleLogin: 'Đăng nhập', authTitleSignup: 'Đăng ký',
-      authNote: 'Dùng cùng email & mật khẩu với Malmun Click hoặc YoungGo. Đọc không cần đăng nhập vẫn 100% miễn phí!',
+      authNote: 'Dùng cùng tài khoản với Malmun Click hoặc YoungGo. Đăng ký YoungGo bằng Google? Hãy nhấn [Đăng nhập bằng Google]. Đọc không cần đăng nhập vẫn 100% miễn phí!',
       authName: 'Tên (không bắt buộc)', authEmail: 'Email', authPassword: 'Mật khẩu (từ 6 ký tự)',
       authLoginSubmit: 'Đăng nhập', authSignupSubmit: 'Đăng ký & bắt đầu', authGuestTrial: 'Tiếp tục không đăng nhập',
       authErrInvalidEmail: 'Vui lòng kiểm tra địa chỉ email.', authErrWeak: 'Mật khẩu phải từ 6 ký tự trở lên.',
       authErrWrong: 'Email hoặc mật khẩu không đúng.', authErrExists: 'Email này đã được đăng ký. Vui lòng đăng nhập.',
       authErrNetwork: 'Kiểm tra kết nối mạng và thử lại.', authErrGeneral: 'Vui lòng thử lại sau giây lát.',
+      authOr: 'hoặc', authGoogle: 'Đăng nhập bằng Google',
+      authGoogleUnavailable: 'Hiện không mở được đăng nhập Google. Hãy thử lại sau hoặc đăng ký bằng email.',
+      authGoogleFailed: 'Chưa hoàn tất đăng nhập Google. Vui lòng thử lại.',
+      authForgot: '🔑 Gửi email đặt lại mật khẩu', authForgotNeedEmail: 'Hãy nhập email trước rồi nhấn nhé.',
+      authForgotSent: '✅ Đã gửi email đặt lại. Hãy kiểm tra hộp thư (cả thư rác). Nếu không thấy, có thể email này chưa có tài khoản.',
+      authForgotGoogle: 'Email này đăng ký YoungGo bằng Google. Hãy nhấn [Đăng nhập bằng Google] bên dưới.',
+      authForgotYounggoPw: 'Đây là tài khoản YoungGo đăng ký bằng email & mật khẩu. Nếu quên mật khẩu, hãy dùng đăng nhập Google hoặc kiểm tra trên YoungGo.',
+      authForgotNoAccount: 'Không tìm thấy tài khoản để đặt lại. Hãy đăng ký mới hoặc thử [Đăng nhập bằng Google].',
+      authForgotFail: 'Hiện chưa gửi được email. Vui lòng thử lại sau.',
+      authErrUseGoogle: 'Email này đăng ký YoungGo bằng Google. Hãy nhấn [Đăng nhập bằng Google] bên dưới.',
+      authErrCheck: 'Email hoặc mật khẩu không đúng. Quên mật khẩu? Nhấn [🔑 Gửi email đặt lại mật khẩu]; đăng ký YoungGo bằng Google? Nhấn [Đăng nhập bằng Google].',
+      histProviderGoogle: 'Tài khoản Google của YoungGo',
+      meaningOff: '🙈 Bản dịch ĐANG ẨN · Bật', meaningOn: '📖 Bản dịch ĐANG HIỆN · Tắt',
+      micRetryBtn: 'Nói lại', micPreparing: '🎤 Đang chuẩn bị micrô…', micRestarting: '🎤 Đang nghe lại… hãy đọc rõ ràng nhé!',
+      micNoSpeech: 'Vẫn chưa nghe được giọng nói. Hãy nhấn [🔁 Nói lại] và đọc to câu nhé. Nếu vẫn không được, nhấn [✍️ Tôi đã tự đọc → Tiếp] bên dưới.',
       authBusy: 'Đang kiểm tra…', authWelcome: '✅ Chào {name}! Lịch sử của bạn đã được gộp.',
       authLogout: 'Đăng xuất', authLoggedOut: 'Đã đăng xuất.',
       reviewTitle: '⭐ Bạn thấy ReadClick thế nào?', reviewSub: 'Chạm vào sao và để lại một dòng. (10 giây)',
@@ -400,12 +460,27 @@
       heroAccountGuest: '👤 Masuk untuk menggabungkan riwayat Malmun Click & YoungGo',
       heroAccountUser: '📊 {name} · Lihat riwayat gabungan saya',
       authSelectTitle: 'Masuk / Daftar', authTitleLogin: 'Masuk', authTitleSignup: 'Daftar',
-      authNote: 'Gunakan email & kata sandi yang sama dengan Malmun Click atau YoungGo. Belajar tanpa masuk tetap 100% gratis!',
+      authNote: 'Gunakan akun yang sama dengan Malmun Click atau YoungGo. Daftar YoungGo lewat Google? Ketuk [Masuk dengan Google]. Belajar tanpa masuk tetap 100% gratis!',
       authName: 'Nama (opsional)', authEmail: 'Email', authPassword: 'Kata sandi (6+ karakter)',
       authLoginSubmit: 'Masuk', authSignupSubmit: 'Daftar & mulai', authGuestTrial: 'Lanjut tanpa masuk',
       authErrInvalidEmail: 'Periksa alamat email Anda.', authErrWeak: 'Kata sandi minimal 6 karakter.',
       authErrWrong: 'Email atau kata sandi salah.', authErrExists: 'Email ini sudah terdaftar. Silakan masuk.',
       authErrNetwork: 'Periksa koneksi internet lalu coba lagi.', authErrGeneral: 'Coba lagi sebentar lagi.',
+      authOr: 'atau', authGoogle: 'Masuk dengan Google',
+      authGoogleUnavailable: 'Masuk dengan Google belum bisa dibuka. Coba lagi nanti atau daftar dengan email.',
+      authGoogleFailed: 'Masuk dengan Google belum selesai. Silakan coba lagi.',
+      authForgot: '🔑 Kirim email atur ulang kata sandi', authForgotNeedEmail: 'Isi email dulu lalu ketuk lagi ya.',
+      authForgotSent: '✅ Email atur ulang sudah dikirim. Cek kotak masuk (termasuk spam). Kalau tidak ada, mungkin email ini belum punya akun.',
+      authForgotGoogle: 'Email ini mendaftar YoungGo lewat Google. Ketuk [Masuk dengan Google] di bawah.',
+      authForgotYounggoPw: 'Ini akun YoungGo dengan email & kata sandi. Jika lupa kata sandi, coba masuk dengan Google atau cek di YoungGo.',
+      authForgotNoAccount: 'Tidak menemukan akun untuk diatur ulang. Silakan daftar baru atau coba [Masuk dengan Google].',
+      authForgotFail: 'Belum bisa mengirim email sekarang. Coba lagi sebentar lagi.',
+      authErrUseGoogle: 'Email ini mendaftar YoungGo lewat Google. Ketuk [Masuk dengan Google] di bawah.',
+      authErrCheck: 'Email atau kata sandi salah. Lupa sandi? Ketuk [🔑 Kirim email atur ulang]; daftar YoungGo lewat Google? Ketuk [Masuk dengan Google].',
+      histProviderGoogle: 'Akun Google YoungGo',
+      meaningOff: '🙈 Terjemahan NONAKTIF · Tampilkan', meaningOn: '📖 Terjemahan AKTIF · Sembunyikan',
+      micRetryBtn: 'Coba lagi', micPreparing: '🎤 Menyiapkan mikrofon…', micRestarting: '🎤 Mendengarkan lagi… baca dengan jelas!',
+      micNoSpeech: 'Belum terdengar suara. Ketuk [🔁 Coba lagi] lalu baca kalimatnya dengan jelas. Masih tidak bisa? Ketuk [✍️ Saya sudah baca sendiri → Lanjut] di bawah.',
       authBusy: 'Memeriksa…', authWelcome: '✅ Selamat datang, {name}! Riwayat Anda digabungkan.',
       authLogout: 'Keluar', authLoggedOut: 'Sudah keluar.',
       reviewTitle: '⭐ Bagaimana ReadClick?', reviewSub: 'Ketuk bintang dan tinggalkan satu baris. (10 detik)',
@@ -440,12 +515,27 @@
       heroAccountGuest: '👤 سجّل الدخول لتُجمع معك أيضاً نتائج مالمون كليك ويونغو',
       heroAccountUser: '📊 {name} · عرض سجلي المجمّع',
       authSelectTitle: 'تسجيل الدخول / إنشاء حساب', authTitleLogin: 'تسجيل الدخول', authTitleSignup: 'إنشاء حساب',
-      authNote: 'استخدم نفس البريد وكلمة المرور في مالمون كليك أو يونغو. القراءة مجانية 100% بدون تسجيل!',
+      authNote: 'استخدم نفس الحساب في مالمون كليك أو يونغو. سجّلت في يونغو عبر Google؟ اضغط [تسجيل الدخول بـ Google]. القراءة مجانية 100% بدون تسجيل!',
       authName: 'الاسم (اختياري)', authEmail: 'البريد الإلكتروني', authPassword: 'كلمة المرور (6 أحرف على الأقل)',
       authLoginSubmit: 'تسجيل الدخول', authSignupSubmit: 'إنشاء الحساب والبدء', authGuestTrial: 'المتابعة بدون تسجيل',
       authErrInvalidEmail: 'تحقق من صيغة البريد الإلكتروني.', authErrWeak: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.',
       authErrWrong: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.', authErrExists: 'هذا البريد مسجّل بالفعل. سجّل الدخول.',
       authErrNetwork: 'تحقق من اتصال الإنترنت وحاول مرة أخرى.', authErrGeneral: 'حاول مرة أخرى بعد قليل.',
+      authOr: 'أو', authGoogle: 'تسجيل الدخول بـ Google',
+      authGoogleUnavailable: 'تعذّر فتح تسجيل الدخول بـ Google الآن. حاول لاحقاً أو سجّل بالبريد.',
+      authGoogleFailed: 'لم يكتمل تسجيل الدخول بـ Google. حاول مرة أخرى.',
+      authForgot: '🔑 إرسال بريد إعادة تعيين كلمة المرور', authForgotNeedEmail: 'اكتب بريدك الإلكتروني أولاً ثم اضغط.',
+      authForgotSent: '✅ أُرسل بريد إعادة التعيين. تحقق من بريدك (ومجلد الرسائل غير المرغوبة). إن لم يصل، فقد لا يوجد حساب بهذا البريد.',
+      authForgotGoogle: 'هذا البريد مسجّل في يونغو عبر Google. اضغط [تسجيل الدخول بـ Google] بالأسفل.',
+      authForgotYounggoPw: 'هذا حساب يونغو بالبريد وكلمة المرور. إن نسيت كلمة المرور فاستخدم الدخول بـ Google أو تحقق في يونغو.',
+      authForgotNoAccount: 'لم أجد حساباً لإعادة تعيينه. سجّل حساباً جديداً أو جرّب [تسجيل الدخول بـ Google].',
+      authForgotFail: 'تعذّر إرسال البريد الآن. حاول مرة أخرى بعد قليل.',
+      authErrUseGoogle: 'هذا البريد مسجّل في يونغو عبر Google. اضغط [تسجيل الدخول بـ Google] بالأسفل.',
+      authErrCheck: 'البريد الإلكتروني أو كلمة المرور غير صحيحة. نسيت كلمة المرور؟ اضغط [🔑 إرسال بريد إعادة التعيين]، وإن كنت مسجلاً عبر Google فاضغط [تسجيل الدخول بـ Google].',
+      histProviderGoogle: 'حساب Google في يونغو',
+      meaningOff: '🙈 الترجمة مخفية · إظهار', meaningOn: '📖 الترجمة ظاهرة · إخفاء',
+      micRetryBtn: 'حاول مرة أخرى', micPreparing: '🎤 جارٍ تجهيز الميكروفون…', micRestarting: '🎤 يستمع مرة أخرى… اقرأ بوضوح!',
+      micNoSpeech: 'لم أسمع صوتك بعد. اضغط [🔁 حاول مرة أخرى] واقرأ الجملة بوضوح. وإن لم ينجح، اضغط [✍️ قرأتُ بنفسي → التالي] بالأسفل.',
       authBusy: 'جارٍ التحقق…', authWelcome: '✅ أهلاً {name}! تم تجميع نتائجك.',
       authLogout: 'تسجيل الخروج', authLoggedOut: 'تم تسجيل الخروج.',
       reviewTitle: '⭐ كيف كانت تجربتك مع ريد كليك؟', reviewSub: 'اضغط على النجوم واكتب سطراً واحداً. (10 ثوانٍ)',
@@ -568,6 +658,7 @@
   const revCount = $('#revCount'), revSubmit = $('#revSubmit'), revMsg = $('#revMsg'), reviewSummary = $('#reviewSummary'), reviewList = $('#reviewList');
   const authTabLogin = $('#authTabLogin'), authTabSignup = $('#authTabSignup'), authForm = $('#authForm'), authNameField = $('#authNameField');
   const authName = $('#authName'), authEmail = $('#authEmail'), authPassword = $('#authPassword'), authMsg = $('#authMsg'), authSubmit = $('#authSubmit'), authSubmitText = $('#authSubmitText'), authGuest = $('#authGuest');
+  const authForgot = $('#authForgot'), authGoogle = $('#authGoogle');
   const histAccount = $('#histAccount'), histBody = $('#histBody'), histRefresh = $('#histRefresh'), histLogout = $('#histLogout');
 
   /* ═══════════════ 토스트 ═══════════════ */
@@ -753,9 +844,16 @@
     viewRead.hidden = which !== 'read';
     window.scrollTo(0, 0);
   }
-  function goHome() {
-    stopListen();
+  /* v1.1.4 — 지문 전환·목록 이동·언어 전환 때 미디어 세션을 통째로 정리(재생·인식·합성음성·타이머) */
+  function resetMediaSession() {
+    stopListen(true);
     stopSpeak();
+    speak.final = ''; speak.interim = ''; speak.err = '';
+    updatePlayBtn(); updateSpeakBtn();
+    if (readStatus.classList.contains('speaking')) setStatus('');
+  }
+  function goHome() {
+    resetMediaSession();
     hideDoneCard();
     hideMicNotice();
     state.passage = null;
@@ -765,7 +863,7 @@
     renderHome();
   }
   function openPassage(p, fromHash) {
-    stopListen(); stopSpeak();
+    resetMediaSession();
     state.passage = p;
     state.results = null;
     state.showMeaning = false;
@@ -828,8 +926,9 @@
   let sentEls = [];
   function updateMeaningBtn() {
     const span = btnMeaning.querySelector('span');
-    if (span) span.textContent = state.showMeaning ? t('hideMeaning') : t('showMeaning');
+    if (span) span.textContent = state.showMeaning ? t('meaningOn') : t('meaningOff');
     btnMeaning.setAttribute('aria-pressed', state.showMeaning ? 'true' : 'false');
+    btnMeaning.classList.toggle('on', !!state.showMeaning);
   }
   btnMeaning.addEventListener('click', () => {
     state.showMeaning = !state.showMeaning;
@@ -843,9 +942,10 @@
     btnPlay.classList.toggle('recording', listen.playing);
   }
   function updateSpeakBtn() {
+    const on = speak.active || speak.pending;
     const span = btnSpeak.querySelector('span');
-    if (span) span.textContent = speak.active ? t('stopSpeak') : t('speak');
-    btnSpeak.classList.toggle('recording', speak.active);
+    if (span) span.textContent = on ? t('stopSpeak') : t('speak');
+    btnSpeak.classList.toggle('recording', on);
   }
   function updateRepeatBtn() { btnRepeat.setAttribute('aria-pressed', state.repeat ? 'true' : 'false'); }
   function updateRateButtons() {
@@ -859,13 +959,65 @@
     readStatus.classList.toggle('speaking', !!isSpeak);
   }
 
-  /* ═══════════════ 듣기(노래방 하이라이트 + 자동 스크롤) ═══════════════ */
-  const player = new Audio();
+  /* ═══════════════ 듣기(노래방 하이라이트 + 자동 스크롤) — v1.1.4 iOS Safari 안정화 ═══════════════
+     · <audio> 는 index.html 에 미리 놓인 단일 엘리먼트(#rcAudio / #rcWordAudio)를 계속 재사용한다.
+       → iOS Safari 는 사용자 손가락으로 한 번 재생(잠금 해제)된 엘리먼트면 다음 지문에서도 소리를 낸다.
+     · 지문 전환·언어 전환·목록 이동 때는 stopListen/stopSpeak 이 세대(gen)를 올려
+       재생·인식·합성음성·타이머를 모두 끊는다. 늦게 도착한 예전 콜백은 gen 이 달라서 무시된다. */
+  const player = $('#rcAudio') || new Audio();
   player.preload = 'auto';
-  const wordPlayer = new Audio();
-  const listen = { playing: false, si: 0, activeTok: -1, usingSpeech: false };
+  const wordPlayer = $('#rcWordAudio') || new Audio();
+  wordPlayer.preload = 'auto';
+  const listen = { playing: false, si: 0, activeTok: -1, usingSpeech: false, gen: 0 };
   let rafId = 0;
   let speakUtter = null;
+  let listenTimers = [];
+  let playingGen = -1;
+  let audioUnlocked = false;
+
+  function listenLater(fn, ms) {
+    const id = setTimeout(() => {
+      const i = listenTimers.indexOf(id); if (i >= 0) listenTimers.splice(i, 1);
+      fn();
+    }, ms);
+    listenTimers.push(id);
+    return id;
+  }
+  function clearListenTimers() { listenTimers.forEach((t) => clearTimeout(t)); listenTimers = []; }
+
+  /* iOS Safari: 첫 손가락 제스처에서 두 <audio> 를 무음 데이터로 한 번 재생해 잠금 해제 */
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    try { if (navigator.audioSession && navigator.audioSession.type === 'auto') navigator.audioSession.type = 'playback'; } catch (e) { /* */ }
+    const silent = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+    [player, wordPlayer].forEach((el) => {
+      try {
+        if (el.getAttribute('data-src-abs')) return;      // 이미 진짜 소리를 재생한 적이 있으면 건드리지 않는다
+        if (el.getAttribute('src') && el.getAttribute('src') !== silent) return;
+        el.src = silent;
+        const pr = el.play(); if (pr && pr.catch) pr.catch(() => {});
+      } catch (e) { /* */ }
+    });
+  }
+  window.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
+  window.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
+
+  /* 같은 엘리먼트를 재사용해서 소리 파일만 바꿔 끼운다 (iOS 잠금 해제 상태 유지) */
+  function loadAudio(el, url, rate) {
+    let abs = url;
+    try { abs = new URL(url, location.href).href; } catch (e) { /* */ }
+    const changed = el.getAttribute('data-src-abs') !== abs;
+    if (changed) {
+      el.setAttribute('data-src-abs', abs);
+      el.src = url;
+      try { el.load(); } catch (e) { /* */ }
+    } else {
+      try { el.currentTime = 0; } catch (e) { /* */ }
+    }
+    try { el.defaultPlaybackRate = rate; el.playbackRate = rate; } catch (e) { /* */ }
+    return changed;
+  }
 
   function clearActiveMarks() {
     $$('.kw-active', passageEl).forEach((e) => e.classList.remove('kw-active'));
@@ -891,12 +1043,18 @@
   }
 
   function stopListen(silent) {
+    // 세대를 올려 늦게 도착하는 play()/trySeek/tick/ended 콜백을 모두 무효화한다
+    listen.gen += 1;
+    playingGen = -1;
+    clearListenTimers();
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    const usedSpeech = listen.usingSpeech || !!speakUtter;
     listen.playing = false;
     listen.usingSpeech = false;
     try { player.pause(); } catch (e) { /* */ }
     player.onerror = null; player.onloadedmetadata = null;
-    try { if (speakUtter && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* */ }
+    // v1.1.4: speechSynthesis.cancel() 은 합성 음성을 실제로 쓸 때만 (iOS 오디오 세션을 불필요하게 끊지 않는다)
+    if (usedSpeech && window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) { /* */ } }
     speakUtter = null;
     clearActiveMarks();
     if (!silent) { updatePlayBtn(); if (readStatus.classList.contains('speaking')) setStatus(''); }
@@ -906,8 +1064,9 @@
     const p = state.passage;
     if (!p || !p.se[si]) return;
     fromMs = fromMs || 0;
-    if (speak.active) stopSpeak();
+    if (speak.active || speak.pending) stopSpeak();
     stopListen(true);
+    const gen = listen.gen;
     listen.playing = true;
     listen.si = si;
     listen.usingSpeech = false;
@@ -918,61 +1077,77 @@
     setStatus(t('statusListen'));
     listen.activeTok = -1;
 
-    let tickStarted = false;
-    const beginTick = () => {
-      if (tickStarted) return;
-      tickStarted = true;
-      if (!listen.playing || listen.si !== si) return;
-      startTick(si);
+    // 이전 세대(같은 세대라도 si 가 같을 수 있으니 gen 으로 구분)의 콜백은 모두 무시
+    const alive = () => listen.playing && listen.gen === gen && listen.si === si;
+
+    const beginTickOnce = () => {
+      if (!alive() || playingGen === gen) return;
+      playingGen = gen;
+      startTick(si, gen);
     };
-    player.onerror = () => {
-      if (!listen.playing || listen.si !== si) return;
+
+    const fallback = () => {
+      if (!alive()) return;
       player.onerror = null;
       listen.usingSpeech = true;
-      speakFallback(si, fromMs);
+      speakFallback(si, fromMs, gen);
     };
-    player.src = s.au;
-    try { player.playbackRate = state.rate; player.defaultPlaybackRate = state.rate; } catch (e) { /* */ }
-    const pr = player.play();
-    if (pr && pr.then) {
-      pr.then(() => {
-        if (!listen.playing || listen.si !== si) return;
-        if (fromMs > 0) {
-          // 재생이 시작된 뒤에 위치를 옮긴다. 일부 브라우저는 첫 seek를 놓치므로 위치가 잡힐 때까지
-          // 돌아가다시 한 번씩 옮겨 준다(최대 약 1초).
-          let tries = 0;
-          const trySeek = () => {
-            if (tickStarted || !listen.playing || listen.si !== si) { tickStarted = true; return; }
-            if (player.currentTime * 1000 >= fromMs - 150 || tries >= 14) {
-              tickStarted = true;
-              startTick(si);
-              return;
-            }
-            tries++;
-            try { player.currentTime = fromMs / 1000; } catch (e) { /* */ }
-            setTimeout(trySeek, 70);
-          };
-          trySeek();
-        } else {
-          beginTick();
-        }
-      }).catch(() => {
-        if (!listen.playing || listen.si !== si) return;
-        player.onerror = null;
-        listen.usingSpeech = true;
-        speakFallback(si, fromMs);
-      });
-    } else {
-      beginTick();
-    }
+
+    const startPlayback = (retried) => {
+      if (!alive()) return;
+      // iOS: 음성 인식이 오디오 세션을 잡았다 놓은 직후엔 재생이 묻히거나 거절된다 → playback 세션으로 되돌린다
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* */ }
+      player.onerror = () => { if (alive()) fallback(); };
+      player.onloadedmetadata = () => { if (alive()) { try { player.playbackRate = state.rate; } catch (e) { /* */ } } };
+      loadAudio(player, s.au, state.rate);
+      let pr;
+      try { pr = player.play(); } catch (e) { pr = null; }
+      if (pr && pr.then) {
+        pr.then(() => {
+          if (!alive()) return;
+          if (fromMs > 0) {
+            // 재생이 시작된 뒤에 위치를 옮긴다. 일부 브라우저는 첫 seek 를 놓치므로 위치가 잡힐 때까지
+            // 돌아가다시 한 번씩 옮겨 준다(최대 약 1초).
+            let tries = 0;
+            const trySeek = () => {
+              if (!alive() || playingGen === gen) return;
+              if (player.currentTime * 1000 >= fromMs - 150 || tries >= 14) { beginTickOnce(); return; }
+              tries += 1;
+              try { player.currentTime = fromMs / 1000; } catch (e) { /* */ }
+              listenLater(trySeek, 70);
+            };
+            trySeek();
+          } else {
+            beginTickOnce();
+          }
+        }).catch((err) => {
+          if (!alive()) return;
+          player.onerror = null;
+          // iOS 가 첫 재생을 막았을 때(NotAllowedError) 280ms 뒤 한 번만 더 시도 → 그래도 안 되면 무료 합성음성 폴백
+          if (!retried && err && err.name === 'NotAllowedError') {
+            listenLater(() => { startPlayback(true); }, 280);
+            return;
+          }
+          fallback();
+        });
+      } else {
+        beginTickOnce();
+      }
+    };
+
+    // 인식이 방금 끝난 직후(iOS 오디오 세션 전환 중)면 300ms 안전 텀을 두고 재생한다
+    const gap = 300 - (Date.now() - lastSpeakEndAt);
+    if (gap > 0) listenLater(() => startPlayback(false), gap);
+    else startPlayback(false);
   }
 
-  function startTick(si) {
+  function startTick(si, gen) {
     if (rafId) cancelAnimationFrame(rafId);
-    const s = state.passage.se[si];
+    const s = state.passage && state.passage.se[si];
+    if (!s) return;
     let last = -2;
     const step = () => {
-      if (!listen.playing || listen.si !== si || listen.usingSpeech) return;
+      if (!listen.playing || listen.gen !== gen || listen.si !== si || listen.usingSpeech) return;
       const ms = player.currentTime * 1000;
       let idx = 0;
       for (let k = 0; k < s.tok.length; k++) {
@@ -997,18 +1172,21 @@
     }
   }
   player.addEventListener('ended', () => {
-    if (!listen.playing || listen.usingSpeech) return;
+    if (!listen.playing || listen.usingSpeech || playingGen !== listen.gen) return;
     onSentenceEnd(listen.si);
   });
 
   /* MP3를 못 읽을 때만: 브라우저 무료 음성 합성(speechSynthesis) 폴백 */
-  function speakFallback(si, fromMs) {
+  function speakFallback(si, fromMs, gen) {
     if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
       stopListen();
       setStatus(t('noAudio'));
       return;
     }
-    const s = state.passage.se[si];
+    const p = state.passage;
+    if (!p || !p.se[si]) return;
+    const s = p.se[si];
+    const alive = () => listen.playing && listen.gen === gen && listen.si === si;
     let tokIdx = 0;
     for (let k = 0; k < s.tok.length; k++) if (fromMs >= s.tok[k][1] - 30) tokIdx = k;
     const toks = s.tok.slice(tokIdx);
@@ -1021,17 +1199,17 @@
     u.lang = state.target === 'ko' ? 'ko-KR' : 'en-US';
     u.rate = state.rate;
     u.onboundary = (ev) => {
-      if (!listen.playing || listen.si !== si) return;
+      if (!alive()) return;
       let k = 0;
       for (let i = 0; i < starts.length; i++) if (ev.charIndex >= starts[i] - 1) k = i;
       setActiveWord(si, tokIdx + k);
     };
-    u.onend = () => { if (listen.playing && listen.si === si) onSentenceEnd(si); };
-    u.onerror = () => { if (listen.playing && listen.si === si) stopListen(); };
+    u.onend = () => { if (alive()) onSentenceEnd(si); };
+    u.onerror = () => { if (alive()) stopListen(); };
     speakUtter = u;
     setActiveWord(si, tokIdx);
-    setTimeout(() => {
-      if (!listen.playing || listen.si !== si) return;
+    listenLater(() => {
+      if (!alive()) return;
       try { window.speechSynthesis.speak(u); } catch (e) { stopListen(); }
     }, 20);
   }
@@ -1039,7 +1217,7 @@
   btnPlay.addEventListener('click', () => {
     if (!state.passage) return;
     if (listen.playing) { stopListen(); return; }
-    if (speak.active) stopSpeak();
+    if (speak.active || speak.pending) stopSpeak();
     playSentence(0, 0);
   });
 
@@ -1076,16 +1254,14 @@
     const w = state.passage.wo[Number(b.getAttribute('data-wi'))];
     if (!w) return;
     if (listen.playing) stopListen();
-    if (speak.active) stopSpeak();
+    if (speak.active || speak.pending) stopSpeak();
     $$('.word-chip.playing', wordChips).forEach((x) => x.classList.remove('playing'));
     b.classList.add('playing');
     setTimeout(() => b.classList.remove('playing'), 1200);
     toast(t('toastWord', { w: w.w, m: w.m }));
-    wordPlayer.pause();
-    wordPlayer.src = w.au;
-    wordPlayer.playbackRate = 1;
-    wordPlayer.currentTime = 0;
-    wordPlayer.play().catch(() => { /* 자동재생 차단 시 무시 */ });
+    try { wordPlayer.pause(); } catch (e) { /* */ }
+    loadAudio(wordPlayer, w.au, 1);
+    try { const pr = wordPlayer.play(); if (pr && pr.catch) pr.catch(() => { /* 자동재생 차단 시 무시 */ }); } catch (e) { /* */ }
   });
 
   // 속도
@@ -1105,23 +1281,46 @@
     updateRepeatBtn();
   });
 
-  /* ═══════════════ 따라 말하기 (SpeechRecognition) ═══════════════ */
-  const speak = { active: false, rec: null, final: '', interim: '', err: '' };
+  /* ═══════════════ 따라 말하기 (SpeechRecognition) — v1.1.4 iOS Safari 안정화 ═══════════════
+     · 모든 콜백은 세대(gen)를 확인한다 → 지문 전환·재시작 뒤 늦게 도착한 예전 세션의 onresult/onerror/onend 는 무시.
+     · iOS Safari 는 조용하면 no-speech 로 세션을 스스로 끝낸다 → 아직 소리가 없으면 조용히 1~2회 자동으로 다시 듣는다.
+     · 그래도 안 되면 [🔁 다시 말하기] 버튼이 있는 친절 안내를 띄운다. */
+  const speak = { active: false, pending: false, rec: null, final: '', interim: '', err: '', gen: 0, attempts: 0, stopRequested: false };
+  let speakTimers = [];
+  let lastSpeakEndAt = 0;
   const SRClass = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function speakLater(fn, ms) {
+    const id = setTimeout(() => {
+      const i = speakTimers.indexOf(id); if (i >= 0) speakTimers.splice(i, 1);
+      fn();
+    }, ms);
+    speakTimers.push(id);
+    return id;
+  }
+  function clearSpeakTimers() { speakTimers.forEach((t) => clearTimeout(t)); speakTimers = []; }
 
   function clearSpeakMarks() {
     $$('.kw.ok, .kw.bad', passageEl).forEach((el) => {
       el.classList.remove('ok'); el.classList.remove('bad'); el.removeAttribute('data-missed');
     });
   }
-  function hideMicNotice() { micNotice.hidden = true; micNotice.textContent = ''; btnManual.classList.remove('hot'); }
+  function hideMicNotice() { micNotice.hidden = true; micNotice.innerHTML = ''; btnManual.classList.remove('hot'); }
   function showMicNotice(kind) {
-    micNotice.textContent = t(kind);
+    const showRetry = kind === 'micNoSpeech' || kind === 'micError';
+    micNotice.innerHTML =
+      '<div class="mic-row"><span class="mic-ico" aria-hidden="true">🎤</span><div class="mic-txt">' + esc(t(kind)) + '</div></div>' +
+      (showRetry ? '<div class="mic-acts"><button type="button" id="micRetry" class="btn accent mic-retry">🔁 ' + esc(t('micRetryBtn')) + '</button></div>' : '');
     micNotice.hidden = false;
     btnManual.classList.add('hot');
     setStatus('');
     try { micNotice.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* */ }
   }
+  micNotice.addEventListener('click', (e) => {
+    if (!e.target.closest('#micRetry')) return;
+    hideMicNotice();
+    startSpeak();
+  });
   function paintResults(res, final) {
     state.flat.forEach((f, g) => {
       if (!f.el) return;
@@ -1133,19 +1332,43 @@
     });
   }
 
+  function abortRecognition(rec) {
+    if (!rec) return;
+    try { rec.onresult = null; rec.onerror = null; rec.onend = null; } catch (e) { /* */ }
+    try { rec.abort(); } catch (e) { try { rec.stop(); } catch (e2) { /* */ } }
+  }
+
   function startSpeak() {
     if (!state.passage) return;
-    if (speak.active) { stopSpeak(); return; }
+    if (speak.active || speak.pending) { stopSpeak({ user: true }); return; }
     stopListen();
     hideDoneCard();
     hideMicNotice();
     clearSpeakMarks();
     state.results = null;
-    speak.final = ''; speak.interim = ''; speak.err = '';
+    speak.final = ''; speak.interim = ''; speak.err = ''; speak.attempts = 0; speak.stopRequested = false;
     const SR = SRClass();
     if (!SR) { showMicNotice('micUnsupported'); return; }
+    // 남아 있는 예전 인식이 있으면 완전히 끊고, iOS Safari 가 마이크를 놓을 시간(약 300ms)을 준다
+    const old = speak.rec; speak.rec = null;
+    abortRecognition(old);
+    clearSpeakTimers();
+    const gen = ++speak.gen;
+    const wait = old ? 300 : Math.max(0, 300 - (Date.now() - lastSpeakEndAt));
+    if (wait <= 0) { launchRecognition(gen); return; }   // 첫 시작은 손가락 제스처 안에서 바로 시작 (iOS 는 제스처 안 start() 를 선호)
+    speak.pending = true;
+    updateSpeakBtn();
+    setStatus(t('micPreparing'), true);
+    speakLater(() => { if (gen === speak.gen) launchRecognition(gen); }, wait);
+  }
+
+  function launchRecognition(gen) {
+    if (gen !== speak.gen) return;
+    const cur = () => gen === speak.gen;
+    const SR = SRClass();
+    if (!SR) { speak.pending = false; speak.active = false; updateSpeakBtn(); showMicNotice('micUnsupported'); return; }
     let rec;
-    try { rec = new SR(); } catch (e) { showMicNotice('micUnsupported'); return; }
+    try { rec = new SR(); } catch (e) { speak.pending = false; speak.active = false; updateSpeakBtn(); showMicNotice('micUnsupported'); return; }
     rec.lang = state.target === 'ko' ? 'ko-KR' : 'en-US';
     rec.continuous = true;
     rec.interimResults = true;
@@ -1153,6 +1376,7 @@
     speak.rec = rec;
 
     rec.onresult = (ev) => {
+      if (!cur()) return;
       let fin = '', int = '';
       try {
         for (let i = 0; i < ev.results.length; i++) {
@@ -1164,55 +1388,95 @@
       speak.final = fin.trim(); speak.interim = int.trim();
       const full = (speak.final + ' ' + speak.interim).trim();
       if (full) {
+        speak.attempts = 0;                  // 소리가 들어오면 자동 재시도 횟수 초기화
         const res = computeResult(full);
         paintResults(res, false);
         setStatus('🗣️ ' + full, true);
       }
     };
     rec.onerror = (ev) => {
+      if (!cur()) return;
       const err = (ev && ev.error) || 'error';
       speak.err = err;
       if (err === 'not-allowed' || err === 'service-not-allowed') {
-        speak.active = false; updateSpeakBtn();
+        lastSpeakEndAt = Date.now();
+        speak.pending = false; speak.active = false; speak.rec = null;
+        updateSpeakBtn();
         showMicNotice('micDenied');
       }
     };
     rec.onend = () => {
-      const wasActive = speak.active;
-      speak.active = false;
-      updateSpeakBtn();
-      if (!wasActive) return; // 권한 거부 등으로 이미 안내함
+      if (!cur()) return;                    // 지문 전환·재시작으로 이미 버린 세션의 늦은 onend 는 무시
+      lastSpeakEndAt = Date.now();
       const full = (speak.final + ' ' + speak.interim).trim();
       if (full) {
-        finishSpeak(full);
-      } else if (speak.err === 'not-allowed' || speak.err === 'service-not-allowed') {
-        showMicNotice('micDenied');
-      } else {
-        showMicNotice('micNoSpeech');
+        speak.pending = false; speak.active = false; speak.rec = null;
+        updateSpeakBtn();
+        // 마지막 조각이 늦게 올 수도 있어 120ms 만 쉬었다가 채점
+        speakLater(() => { if (cur()) finishSpeak(full); }, 120);
+        return;
       }
+      // 아직 아무 소리도 못 들었을 때: iOS 는 가만히 있으면 no-speech/aborted 로 세션을 끝낸다 → 조용히 다시 듣는다
+      const soft = speak.err === 'no-speech' || speak.err === 'aborted' || speak.err === '';
+      if (soft && !speak.stopRequested && speak.attempts < 2) {
+        speak.attempts += 1;
+        speak.rec = null;
+        setStatus(t('micRestarting'), true);
+        speakLater(() => { if (cur()) launchRecognition(gen); }, 320);
+        return;
+      }
+      speak.pending = false; speak.active = false; speak.rec = null;
+      updateSpeakBtn();
+      if (speak.err === 'not-allowed' || speak.err === 'service-not-allowed') showMicNotice('micDenied');
+      else if (speak.err === 'audio-capture' || speak.err === 'network' || speak.err === 'language-not-supported') showMicNotice('micError');
+      else showMicNotice('micNoSpeech');
     };
+    speak.pending = false;
     speak.active = true;
     updateSpeakBtn();
     setStatus(t('statusSpeak'), true);
     try {
       rec.start();
     } catch (e) {
-      speak.active = false; updateSpeakBtn();
-      showMicNotice('micError');
+      // iOS: 이전 세션이 아직 정리 중이면 여기서 throw → 잠깐 뒤 다시 시작
+      if (cur() && speak.attempts < 2) {
+        speak.attempts += 1;
+        speak.rec = null;
+        speakLater(() => { if (cur()) launchRecognition(gen); }, 350);
+      } else if (cur()) {
+        speak.pending = false; speak.active = false; speak.rec = null;
+        updateSpeakBtn();
+        showMicNotice('micError');
+      }
     }
   }
 
-  function stopSpeak() {
-    if (speak.rec) { try { speak.rec.stop(); } catch (e) { /* */ } }
-    if (!speak.active) return;
-    // onend가 최종 결과를 처리하도록 두되, onend가 안 오는 환경 대비
-    setTimeout(() => {
-      if (speak.active) {
-        speak.active = false; updateSpeakBtn();
+  /** stopSpeak({user:true}) = [그만 듣기] → 지금까지 들은 소리로 채점 · stopSpeak() = 지문 전환 등 즉시 폐기 */
+  function stopSpeak(opts) {
+    const userStop = !!(opts && opts.user);
+    const rec = speak.rec;
+    if (userStop && rec && (speak.active || speak.pending)) {
+      speak.stopRequested = true;
+      speakLater(() => {                     // onend 가 끝내 안 오는 환경 대비(900ms)
+        if (speak.rec !== rec) return;
+        speak.gen += 1; clearSpeakTimers();
+        speak.active = false; speak.pending = false; speak.rec = null;
+        lastSpeakEndAt = Date.now();
+        updateSpeakBtn();
         const full = (speak.final + ' ' + speak.interim).trim();
         if (full) finishSpeak(full); else showMicNotice('micNoSpeech');
-      }
-    }, 900);
+      }, 900);
+      try { rec.stop(); } catch (e) { try { rec.abort(); } catch (e2) { /* */ } }
+      return;
+    }
+    // 즉시 완전 정리: 결과는 쓰지 않는다 (세대를 올리므로 늦게 오는 모든 콜백이 무시됨)
+    speak.gen += 1;
+    clearSpeakTimers();
+    if (rec) abortRecognition(rec);
+    speak.rec = null;
+    speak.active = false; speak.pending = false; speak.stopRequested = false;
+    updateSpeakBtn();
+    lastSpeakEndAt = Date.now();
   }
 
   function finishSpeak(transcript) {
@@ -1221,6 +1485,8 @@
     paintResults(res, true);
     const score = res.score;
     const stars = score >= 90 ? 3 : score >= 70 ? 2 : 1;
+    speak.active = false; speak.pending = false; speak.rec = null;
+    updateSpeakBtn();
     recordCompletion(stars, score);
     setStatus('');
     showDoneCard({ stars: stars, score: score, manual: false, res: res });
@@ -1356,7 +1622,7 @@
   /* 직접 따라 읽었어요 → 다음 (마이크 미지원/거부 환경 폴백) */
   btnManual.addEventListener('click', () => {
     if (!state.passage) return;
-    stopListen(); stopSpeak();
+    resetMediaSession();
     clearSpeakMarks();
     state.results = null;
     recordCompletion(2, null);
@@ -1377,7 +1643,7 @@
       state.target = tg;
       saveSettings();
       refreshTargetButtons();
-      stopListen(); stopSpeak();
+      resetMediaSession();
       if (state.passage) goHome(); else renderHome();
     });
   });
@@ -1405,6 +1671,7 @@
     if (!historyModal.hidden && state.histData) renderHistory();
   }
   function applyI18n() {
+    resetMediaSession();
     applyStaticI18n();
     if (state.passage && !viewRead.hidden) {
       // 지문 화면: 제목·버튼·단어칩은 다시 그림 (교정 표시 초기화)
@@ -1753,6 +2020,7 @@
     const titleEl = $('#authTitle');
     if (titleEl) titleEl.textContent = t(login ? 'authTitleLogin' : 'authTitleSignup');
     authNameField.hidden = login;
+    if (authForgot) authForgot.hidden = !login;   // 비밀번호 재설정은 로그인 모드에서만
     authSubmitText.textContent = t(login ? 'authLoginSubmit' : 'authSignupSubmit');
     authPassword.setAttribute('autocomplete', login ? 'current-password' : 'new-password');
     authMsg.textContent = '';
@@ -1768,10 +2036,27 @@
     if (code === 'INVALID_EMAIL') return t('authErrInvalidEmail');
     if (code === 'WEAK_PASSWORD') return t('authErrWeak');
     if (code === 'EMAIL_EXISTS') return t('authErrExists');
+    if (code === 'USE_GOOGLE') return t('authErrUseGoogle');
+    if (code === 'CHECK_CREDENTIALS') return t('authErrCheck');
     if (code === 'INVALID_LOGIN_CREDENTIALS' || code === 'EMAIL_NOT_FOUND' || code === 'USER_DISABLED') return t('authErrWrong');
     if (code === 'NETWORK' || code === 'TIMEOUT') return t('authErrNetwork');
     if (code === 'TOO_MANY_ATTEMPTS_TRY_LATER') return t('authErrGeneral');
     return t('authErrGeneral');
+  }
+  function showAuthMsg(text, ok) {
+    authMsg.textContent = text || '';
+    authMsg.className = 'auth-msg' + (text ? (ok ? ' ok' : ' err') : '');
+  }
+  /** ① 비밀번호 / ② 회원가입 / ③ Google 로그인 — 성공 뒤 공통 처리 */
+  async function afterAuthSuccess(res) {
+    closeAuthModal();
+    authPassword.value = '';
+    refreshAuthUi();
+    const s = res.session || {};
+    toast(t('authWelcome', { name: s.name || String(s.email || '').split('@')[0] }));
+    await seedLocalToCloud();
+    state.histDirty = true;
+    if (!historyModal.hidden) loadHistory();
   }
   authTabLogin.addEventListener('click', () => setAuthMode('login'));
   authTabSignup.addEventListener('click', () => setAuthMode('signup'));
@@ -1786,24 +2071,56 @@
     const name = authName.value.trim();
     authSubmit.disabled = true;
     authSubmitText.textContent = t('authBusy');
-    authMsg.textContent = ''; authMsg.className = 'auth-msg';
+    showAuthMsg('');
     const res = state.authMode === 'signup' ? await CLOUD.signUpEmail(email, pw, name) : await CLOUD.signInEmail(email, pw);
     authSubmit.disabled = false;
     setAuthMode(state.authMode);
     if (!res.ok) {
-      authMsg.textContent = authErrText(res.code);
-      authMsg.className = 'auth-msg err';
+      showAuthMsg(authErrText(res.code), false);
+      if (res.code === 'USE_GOOGLE' && authGoogle) authGoogle.classList.add('pulse');
       return;
     }
-    closeAuthModal();
-    authPassword.value = '';
-    refreshAuthUi();
-    const s = res.session || {};
-    toast(t('authWelcome', { name: s.name || String(s.email || '').split('@')[0] }));
-    await seedLocalToCloud();
-    state.histDirty = true;
-    if (!historyModal.hidden) loadHistory();
+    await afterAuthSuccess(res);
   });
+
+  /* 🔑 비밀번호 재설정 메일 — 말문클릭 Firebase Auth 계정용. 영고 Google 가입 계정은 [Google로 로그인] 으로 안내 */
+  if (authForgot) {
+    authForgot.addEventListener('click', async () => {
+      if (!CLOUD || !CLOUD.sendPasswordReset) return;
+      const email = authEmail.value.trim();
+      if (!email) { showAuthMsg(t('authForgotNeedEmail'), false); try { authEmail.focus(); } catch (e) { /* */ } return; }
+      if (CLOUD.validEmail && !CLOUD.validEmail(email)) { showAuthMsg(t('authErrInvalidEmail'), false); return; }
+      authForgot.disabled = true;
+      showAuthMsg(t('authBusy'), true);
+      const res = await CLOUD.sendPasswordReset(email);
+      authForgot.disabled = false;
+      const hint = res && res.hint;
+      if (hint === 'sent') showAuthMsg(t('authForgotSent'), true);
+      else if (hint === 'google') { showAuthMsg(t('authForgotGoogle'), false); if (authGoogle) authGoogle.classList.add('pulse'); }
+      else if (hint === 'younggo-pw') showAuthMsg(t('authForgotYounggoPw'), false);
+      else if (hint === 'no-account') showAuthMsg(t('authForgotNoAccount'), false);
+      else if (hint === 'invalid') showAuthMsg(t('authErrInvalidEmail'), false);
+      else showAuthMsg(t('authForgotFail'), false);
+    });
+  }
+
+  /* Google 로그인 — 영고와 같은 speak-young-go-live Google 계정 (팝업 → 막히면 리디렉트) */
+  if (authGoogle) {
+    authGoogle.addEventListener('click', async () => {
+      if (!CLOUD || !CLOUD.signInWithGoogle) return;
+      authGoogle.disabled = true;
+      showAuthMsg('');
+      const res = await CLOUD.signInWithGoogle();
+      authGoogle.disabled = false;
+      if (!res.ok) {
+        if (res.code === 'GOOGLE_CANCELLED' || res.code === 'GOOGLE_REDIRECT') return;
+        if (res.code === 'GOOGLE_UNAVAILABLE') showAuthMsg(t('authGoogleUnavailable'), false);
+        else showAuthMsg(t('authGoogleFailed'), false);
+        return;
+      }
+      await afterAuthSuccess(res);
+    });
+  }
 
   function refreshAuthUi() {
     const s = CLOUD && CLOUD.getSession ? CLOUD.getSession() : null;
@@ -1866,7 +2183,7 @@
   async function loadHistory() {
     const s = CLOUD && CLOUD.getSession ? CLOUD.getSession() : null;
     if (!s || !s.email) return;
-    const prov = s.provider === 'younggo' ? t('histProviderYounggo') : t('histProviderMalmun');
+    const prov = s.via === 'google' ? t('histProviderGoogle') : (s.provider === 'younggo' ? t('histProviderYounggo') : t('histProviderMalmun'));
     histAccount.innerHTML = '<b>' + esc(s.name || String(s.email).split('@')[0]) + '</b> <span>' + esc(s.email) + '</span> <em>' + esc(prov) + '</em>';
     state.histBusy = true;
     histBody.innerHTML = '<div class="hist-loading">' + esc(t('histLoading')) + '</div>';
@@ -2003,10 +2320,16 @@
       const sendLeave = () => { if (!leaveSent) { leaveSent = true; cloudTrack('leave'); } };
       window.addEventListener('pagehide', sendLeave);
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sendLeave(); });
+      // v1.1.4 — Google 로그인 리디렉트 폴백으로 돌아왔으면 결과를 이어받는다
+      if (CLOUD.hasPendingGoogleRedirect && CLOUD.hasPendingGoogleRedirect()) {
+        CLOUD.completeGoogleRedirect().then(async (res) => {
+          if (res && res.ok) { await afterAuthSuccess(res); }
+        }).catch(() => {});
+      }
     }
-    // 서비스 워커 (v1.1.3 — 구/신 캐시 혼용 원천 차단)
+    // 서비스 워커 (v1.1.4 — 구/신 캐시 혼용 원천 차단 + 새 SW 로 1회 자동 새로고침)
     //   · 버전 쿼리로 등록 + updateViaCache:'none' → 구 SW(v1.0·v1.1.x) 가 있어도 새 sw.js 를 즉시 확인
-    //   · 기존 SW 가 제어하던 폰은 새 SW(readclick-v1.1.3)가 제어를 넘겨받는 순간(controllerchange) 한 번만 새로고침
+    //   · 기존 SW 가 제어하던 폰은 새 SW(readclick-v1.1.4)가 제어를 넘겨받는 순간(controllerchange) 한 번만 새로고침
     //     → 구 CSS/JS 가 남은 페이지가 새 HTML 과 섞여 깨지는 일이 다시는 없음
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       const hadController = !!navigator.serviceWorker.controller;
@@ -2014,13 +2337,13 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController || swReloading) return;
         swReloading = true;
-        try { sessionStorage.setItem('readclick_sw_reloaded_v', '1.1.3'); } catch (e) { /* */ }
+        try { sessionStorage.setItem('readclick_sw_reloaded_v', '1.1.4'); } catch (e) { /* */ }
         location.reload();
       });
       let swReg = null;
       const checkSwUpdate = () => { if (swReg && swReg.update) swReg.update().catch(() => {}); };
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=1.1.3', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js?v=1.1.4', { updateViaCache: 'none' })
           .then((reg) => { swReg = reg; checkSwUpdate(); })
           .catch(() => { /* */ });
       });
@@ -2043,8 +2366,10 @@
 
   /* 검증용 훅(테스트·QA 전용, 화면에는 노출되지 않음) */
   window.__readclick = {
-    version: '1.1.3',
+    version: '1.1.4',
     state: state, listen: listen, speak: speak, I18N: I18N,
+    resetMediaSession: resetMediaSession,
+    lastSpeakEndAt: () => lastSpeakEndAt,
     getStats: () => stats,
     openPassageById: (id) => { const p = allPassages().find((x) => x.id === id); if (p) openPassage(p); return !!p; },
     playSentence: playSentence, stopListen: stopListen, startSpeak: startSpeak, stopSpeak: stopSpeak,

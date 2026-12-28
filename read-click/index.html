@@ -15,12 +15,12 @@
 <meta property="og:description" content="듣고 → 따라 말하고 → 틀린 단어만 빨간색으로 다시 잡는 무료 읽기 훈련 앱 (한국어·영어 40지문)">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://henry88587113-tech.github.io/read-click/">
-<meta name="readclick-version" content="1.1.3">
-<link rel="manifest" href="./manifest.json?v=1.1.3">
+<meta name="readclick-version" content="1.1.4">
+<link rel="manifest" href="./manifest.json?v=1.1.4">
 <link rel="icon" href="./icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<!-- v1.1.3 — 버전 쿼리 필수: 구 SW/브라우저 캐시의 옛 styles.css·app.js 와 새 index.html 이 섞이지 않게 함 -->
-<link rel="stylesheet" href="./styles.css?v=1.1.3">
+<!-- v1.1.4 — 버전 쿼리 필수: 구 SW/브라우저 캐시의 옛 styles.css·app.js 와 새 index.html 이 섞이지 않게 함 -->
+<link rel="stylesheet" href="./styles.css?v=1.1.4">
 </head>
 <body>
 <div id="app">
@@ -137,7 +137,7 @@
         <h2 id="readTitle"></h2>
         <div id="readTitleAlt" class="title-alt"></div>
       </div>
-      <button id="btnMeaning" class="chip" type="button" aria-pressed="false">🌐 <span data-i18n="showMeaning">뜻 보기</span></button>
+      <button id="btnMeaning" class="chip meaning-toggle" type="button" aria-pressed="false"><span id="meaningText">🙈 해석 숨김 · 켜기</span></button>
     </div>
 
     <div class="controls">
@@ -251,6 +251,9 @@
       </label>
       <div id="authMsg" class="auth-msg" role="alert" aria-live="assertive"></div>
       <button id="authSubmit" class="btn primary big" type="submit">👤 <span id="authSubmitText" data-i18n="authLoginSubmit">로그인</span></button>
+      <button id="authForgot" class="text-btn auth-forgot" type="button"><span data-i18n="authForgot">🔑 비밀번호 재설정 메일 받기</span></button>
+      <div class="auth-or"><span data-i18n="authOr">또는</span></div>
+      <button id="authGoogle" class="btn google-btn big" type="button"><span class="g-badge" aria-hidden="true">G</span> <span data-i18n="authGoogle">Google로 로그인</span></button>
       <button id="authGuest" class="text-btn" type="button" data-i18n="authGuestTrial">비로그인으로 계속하기</button>
     </form>
   </div>
@@ -275,8 +278,11 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <noscript><div style="padding:24px;text-align:center;font-size:18px">읽기클릭은 JavaScript가 필요합니다. / ReadClick needs JavaScript.</div></noscript>
 
-<script src="./data.js?v=1.1.3"></script>
-<script src="./cloud.js?v=1.1.3"></script>
-<script src="./app.js?v=1.1.3"></script>
+<!-- v1.1.4 — iOS Safari 는 한 번 손가락으로 재생한 <audio> 만 다음 지문에서도 소리를 낸다. 두 엘리먼트를 계속 재사용한다. -->
+<audio id="rcAudio" class="rc-audio" preload="auto" playsinline></audio>
+<audio id="rcWordAudio" class="rc-audio" preload="auto" playsinline></audio>
+<script src="./data.js?v=1.1.4"></script>
+<script src="./cloud.js?v=1.1.4"></script>
+<script src="./app.js?v=1.1.4"></script>
 </body>
 </html>

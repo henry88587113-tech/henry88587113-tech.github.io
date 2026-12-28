@@ -12,7 +12,18 @@
 - 문장별 MP3 176개 + 핵심 단어 MP3 120개 (단어별 타임스탬프 포함 → 노래방 하이라이트)
 - UI 언어: 한국어 · English · 日本語 · Tiếng Việt · Bahasa Indonesia · العربية (RTL에서도 읽기 본문은 LTR 유지)
 - 3단계 안내 카드(❓로 다시 보기), 속도 0.75x/1.0x/1.25x, 반복 재생, 완료 카드(별 1~3개·정확도·오늘 문장·연속 학습), 마이크 미지원 시 "직접 따라 읽었어요 → 다음" 대체 버튼
-- PWA: manifest + 홈 화면 설치 버튼 + 서비스 워커(`readclick-v1.1.3`) 오프라인 캐시
+- PWA: manifest + 홈 화면 설치 버튼 + 서비스 워커(`readclick-v1.1.4`) 오프라인 캐시
+
+## v1.1.4 (iOS Safari 마이크·다음 지문 수리 + 뜻 토글 + Google/재설정 로그인)
+- **🎤 iPhone Safari 마이크 됐다 안 됐다 수리** — 따라 말하기 인식 세션에 **세대 토큰(gen)** 을 달아, 지문 전환·재시작 뒤 늦게 도착하는 예전 세션의 `onresult`/`onerror`/`onend` 가 새 지문을 덮어쓰지 못하게 차단. 지문 전환·목록·언어 전환 시 진행 중 인식을 `abort()` 로 정리하고 핸들러를 끊는다.
+  - iOS 는 조용하면 `no-speech`/`aborted` 로 세션을 스스로 끝낸다 → 아직 소리가 없으면 조용히 **1~2회 자동 재시도**(상태: `🎤 다시 듣고 있어요…`) → 그래도 안 되면 친절 안내 + **[🔁 다시 말하기]** 버튼.
+  - `rec.start()` 가 `InvalidStateError` 로 튕기면 350ms 뒤 새 세션으로 재시도. 버튼 누를 때 이전 세션이 있으면 300ms 안전 텀을 두고 시작한다.
+- **🔊 다음 지문에서도 소리 재생** — `new Audio()` 대신 index.html 의 **단일 `<audio id="rcAudio">`·`<audio id="rcWordAudio">` 엘리먼트를 계속 재사용**하고, 첫 손가락 제스처에서 무음 데이터로 잠금 해제(iOS 자동재생 정책). 지문 전환 시 `stopListen`(gen 증가·타이머·rAF·합성음성 정리) → 재생 전 300ms 텀 + `navigator.audioSession.type='playback'` → `play()` 가 `NotAllowedError` 면 280ms 뒤 1회 재시도 → 그래도 안 되면 무료 `speechSynthesis` 폴백.
+  - `speechSynthesis.cancel()` 은 합성 음성을 실제로 쓸 때만 호출(iOS 오디오 세션을 불필요하게 끊지 않음). 핵심 단어 재생의 `currentTime=0` 예외(HAVE_NOTHING)도 제거.
+- **🌐 뜻 토글 배지 (헷갈림 해소)** — `🙈 해석 숨김 · 켜기`(회색 OFF) ↔ `📖 해석 보임 · 끄기`(초록 ON) 6개 언어(English `Translation OFF / ON`). 폰에서는 `[← 목록]` 오른쪽 같은 줄, PC 는 제목 오른쪽 끝 — `전체 듣기` 버튼과 겹치지 않도록 `read-head` 그리드 배치.
+- **👤 로그인 UX** — `🔑 비밀번호 재설정 메일 받기` 버튼(말문클릭 Firebase Auth 계정용, `accounts:sendOobCode`) + **`Google로 로그인`** 버튼(영고와 같은 `speak-young-go-live` Firebase Auth Google 팝업, 막히면 리디렉트 폴백 — SDK 는 누를 때만 gstatic 에서 로드).
+  - 로그인 실패 시 영고(speak-young-go-live `records` User) 가입 방식을 읽기 전용으로 조회해 **Google 가입 계정이면 “이 이메일은 영고에서 Google로 가입한 계정이에요 → [Google로 로그인]”** 으로 정확히 안내, 그 외는 재설정·Google 안내를 함께 표시.
+- 검증: Playwright Chromium 390×844·1280×720 로 로컬 90/90 통과 (1번 지문 듣기·따라 말하기 → **2번 지문 이동** → 오디오 HTTP 200·재생 진입·하이라이트 이동·따라 말하기 재시작, iOS 유사 `no-speech` 자동 재시도·`NotAllowedError`/`InvalidStateError` 재시도, 로그인 모달 확인). 상세 `downloads/read-click-v114-fix/verify-summary.md`.
 
 ## v1.1.3 (긴급 수리)
 - **구 캐시(v1.0 CSS/JS) + 새 HTML 혼용 깨짐 근본 수리** — 실제 폰에서 `reviewTitle`·`reviewSub`·`reviewSubmit`·`loginBtn`·`heroAccountGuest` 키 이름 노출, 기본 회색 input/버튼, 헤더 겹침이 났던 원인은 버전 없는 `styles.css`·`app.js` 가 구 서비스 워커(v1.0.0) 캐시에서 새 `index.html` 과 섞였기 때문.
