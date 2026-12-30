@@ -685,3 +685,216 @@ html[dir="rtl"] .brand { direction: ltr; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ═════════ v1.1.7 — 🎤 15초 듀엣 챌린지 (#/duet) · 외국인도 1탭 시작 · ₩0 · 녹음 저장 0% ═════════ */
+/* 홈 1탭 입구 버튼 */
+.duet-cta {
+  display: flex; align-items: center; gap: 12px; width: 100%; max-width: 660px;
+  margin: 0 auto 14px; padding: 13px 16px; border: 0; border-radius: 20px;
+  background: linear-gradient(135deg, #5b5bd6 0%, #8b5cf6 52%, #ff7a2f 100%);
+  color: #fff; cursor: pointer; text-align: start; box-shadow: 0 8px 22px rgba(91, 91, 214, 0.34);
+  transition: transform 0.08s ease, box-shadow 0.15s ease;
+  animation: duetGlow 2.4s ease-in-out infinite;
+}
+.duet-cta:hover { filter: brightness(1.04); }
+.duet-cta:active { transform: scale(0.98); }
+.duet-cta-emoji { font-size: 34px; line-height: 1; flex: 0 0 auto; animation: bob 2s ease-in-out infinite; }
+.duet-cta-text { display: flex; flex-direction: column; gap: 1px; flex: 1 1 auto; min-width: 0; }
+.duet-cta-text b { font-size: clamp(19px, 4.8vw, 23px); font-weight: 900; letter-spacing: -0.02em; line-height: 1.25; }
+.duet-cta-text small { font-size: 13.5px; font-weight: 800; opacity: 0.96; line-height: 1.3; overflow-wrap: anywhere; }
+.duet-cta-go {
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.24); font-size: 18px; font-weight: 900;
+}
+@keyframes duetGlow {
+  0%, 100% { box-shadow: 0 8px 22px rgba(91, 91, 214, 0.34); }
+  50% { box-shadow: 0 10px 30px rgba(255, 122, 47, 0.46); }
+}
+
+/* 듀엣 전용 모드: 상단바 숨김 → 전용 듀엣 웹앱처럼 깔끔하게 */
+body.duet-on .topbar { display: none !important; }
+body.duet-on { background: radial-gradient(900px 440px at 50% -80px, #ffe3c9 0%, rgba(255, 227, 201, 0) 62%), linear-gradient(180deg, #ecebff 0%, #f8f9ff 42%, #fff4e8 100%); }
+.view.duet-view {
+  max-width: 760px; padding-top: max(14px, env(safe-area-inset-top)); padding-bottom: 40px;
+  direction: ltr; text-align: center;
+}
+.duet-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.duet-brand {
+  display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 4px 6px; cursor: pointer; border-radius: 12px;
+}
+.duet-brand .brand-logo { font-size: 26px; }
+.duet-brand-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
+.duet-brand-text b { font-size: 18px; font-weight: 900; color: var(--brand-dark); letter-spacing: -0.02em; }
+.duet-brand-text small { font-size: 10.5px; font-weight: 800; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+.duet-exit {
+  min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 2px solid var(--line); background: #fff;
+  font-size: 14px; font-weight: 900; color: var(--brand-dark); cursor: pointer; white-space: nowrap;
+}
+.duet-exit:hover { border-color: var(--brand); }
+
+.duet-badge {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 1px; max-width: 100%;
+  padding: 8px 16px; margin: 2px auto 10px; border-radius: 16px;
+  background: #e7fbe9; border: 2px solid #9fe3ad; color: #14532d;
+}
+.duet-badge b { font-size: 15px; font-weight: 900; line-height: 1.3; overflow-wrap: anywhere; }
+.duet-badge small { font-size: 12px; font-weight: 800; color: #166534; opacity: 0.9; overflow-wrap: anywhere; }
+
+.duet-hero { margin-bottom: 12px; }
+.duet-title {
+  margin: 4px 0 6px; font-size: clamp(28px, 7.2vw, 46px); font-weight: 900; letter-spacing: -0.03em; line-height: 1.15;
+  color: var(--ink); overflow-wrap: anywhere;
+}
+.duet-title-emoji { display: inline-block; animation: bob 1.8s ease-in-out infinite; }
+.duet-title-sub {
+  display: block; margin-top: 4px; font-size: clamp(19px, 5vw, 28px); font-weight: 900; letter-spacing: -0.01em;
+  background: linear-gradient(90deg, #5b5bd6 0%, #e11d48 60%, #ff7a2f 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.duet-hero-sub { margin: 6px auto 10px; max-width: 560px; font-size: 15.5px; font-weight: 800; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+.duet-steps { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 auto; padding: 0; max-width: 640px; }
+.duet-step {
+  display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0;
+  padding: 7px 4px; border-radius: 14px; background: rgba(255, 255, 255, 0.72); border: 2px solid var(--line);
+  font-size: 13px; font-weight: 900; color: var(--muted); line-height: 1.2; transition: all 0.2s ease;
+}
+.duet-step b {
+  flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: #e6e9f8; color: var(--brand-dark); font-size: 12px; font-weight: 900;
+}
+.duet-step span { display: inline-flex; flex-direction: column; align-items: flex-start; min-width: 0; overflow-wrap: anywhere; }
+.duet-step small { font-size: 10.5px; font-weight: 800; opacity: 0.8; letter-spacing: 0.02em; }
+.duet-step.on { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: 0 4px 12px rgba(91, 91, 214, 0.3); }
+.duet-step.on b { background: #fff; color: var(--brand-dark); }
+.duet-step.done { background: #dcfce7; border-color: #86efac; color: #14532d; }
+.duet-step.done b { background: #16a34a; color: #fff; }
+
+.duet-card {
+  position: relative; background: var(--card); border-radius: 28px; padding: 14px 16px 20px;
+  box-shadow: 0 12px 34px rgba(35, 42, 90, 0.14); border: 2px solid #fff; text-align: center; overflow: hidden;
+}
+.duet-card::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 6px;
+  background: linear-gradient(90deg, #5b5bd6, #8b5cf6, #ff7a2f);
+}
+.duet-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
+.duet-count, .duet-progress-top { font-size: 13px; font-weight: 900; color: var(--muted); white-space: nowrap; }
+.duet-progress-top { color: var(--brand-dark); background: var(--brand-soft); padding: 3px 10px; border-radius: 999px; }
+.duet-sentence-box { padding: 4px 2px 8px; }
+.duet-emoji { font-size: 46px; line-height: 1.15; margin-bottom: 0; }
+.duet-sentence {
+  font-size: clamp(32px, 8.8vw, 56px); font-weight: 900; letter-spacing: -0.03em; line-height: 1.18;
+  color: var(--ink); overflow-wrap: anywhere; word-break: keep-all;
+}
+.duet-rom { margin-top: 8px; font-size: clamp(17px, 4.6vw, 22px); font-weight: 900; color: var(--brand-dark); letter-spacing: 0.01em; overflow-wrap: anywhere; }
+.duet-en { margin-top: 3px; font-size: clamp(15px, 4vw, 18px); font-weight: 800; color: var(--muted); overflow-wrap: anywhere; }
+.duet-tip {
+  display: inline-block; margin: 10px auto 0; padding: 8px 12px; border-radius: 12px;
+  background: #fff7e8; border: 1.5px solid #ffe0b0; color: #7c4a03;
+  font-size: 13.5px; font-weight: 700; line-height: 1.45; text-align: left; overflow-wrap: anywhere; max-width: 100%;
+}
+.duet-tip b { font-weight: 900; color: #b45309; }
+
+.duet-ready, .duet-listen, .duet-turn, .duet-done { padding-top: 6px; }
+.duet-start-btn {
+  width: 100%; min-height: 72px; font-size: clamp(21px, 5.6vw, 27px); border-radius: 20px;
+  background: linear-gradient(135deg, #ff7a2f, #e11d48); color: #fff;
+  box-shadow: 0 10px 24px rgba(225, 29, 72, 0.34); animation: duetGlow 1.8s ease-in-out infinite;
+}
+.duet-start-btn:hover { filter: brightness(1.05); }
+.duet-ready-sub { margin: 8px 0 0; font-size: 13.5px; font-weight: 800; color: var(--muted); }
+
+.duet-listen-anim { font-size: 56px; line-height: 1.1; animation: duetBeat 0.9s ease-in-out infinite; }
+@keyframes duetBeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+.duet-listen-text { margin: 6px 0 12px; font-size: clamp(19px, 5vw, 24px); font-weight: 900; color: var(--brand-dark); }
+.duet-listen .btn { min-height: 48px; }
+
+.duet-mic-wrap { position: relative; width: 128px; height: 128px; margin: 4px auto 0; display: flex; align-items: center; justify-content: center; }
+.duet-mic {
+  position: relative; z-index: 2; width: 88px; height: 88px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #5b5bd6, #8b5cf6); color: #fff; font-size: 42px;
+  box-shadow: 0 8px 22px rgba(91, 91, 214, 0.4);
+}
+.duet-mic-pulse {
+  position: absolute; inset: 14px; border-radius: 50%; border: 6px solid rgba(91, 91, 214, 0.45);
+  animation: duetPulse 1.5s ease-out infinite;
+}
+.duet-mic-pulse.p2 { animation-delay: 0.75s; }
+@keyframes duetPulse { 0% { transform: scale(0.8); opacity: 0.9; } 100% { transform: scale(1.7); opacity: 0; } }
+.duet-countdown { font-size: clamp(58px, 16vw, 84px); font-weight: 900; line-height: 1; color: var(--accent-dark); margin-top: 4px; }
+.duet-cheer { margin: 6px 0 2px; font-size: clamp(18px, 5vw, 23px); font-weight: 900; color: var(--ink); }
+.duet-turn-sub { margin: 0; font-size: 14px; font-weight: 800; color: var(--muted); }
+
+.duet-done { position: relative; }
+.duet-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; border-radius: inherit; }
+.duet-confetti i {
+  position: absolute; top: -18px; width: 10px; height: 16px; border-radius: 3px; display: block;
+  animation: duetFall 1.6s ease-in forwards;
+}
+@keyframes duetFall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(440px) rotate(560deg); opacity: 0; } }
+.duet-done-emoji { font-size: 56px; line-height: 1.1; animation: bob 1.6s ease-in-out infinite; }
+.duet-done-title { margin: 2px 0 4px; font-size: clamp(26px, 7vw, 36px); font-weight: 900; letter-spacing: -0.02em; color: var(--ink); overflow-wrap: anywhere; }
+.duet-done-sub { margin: 0 0 10px; font-size: 15px; font-weight: 800; color: var(--muted); overflow-wrap: anywhere; }
+.duet-stamps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; max-width: 400px; margin: 0 auto 6px; }
+.duet-stamp {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; aspect-ratio: 1 / 1; min-width: 0;
+  border-radius: 14px; background: #f3f5ff; border: 2px dashed #cfd5ee; color: #8b93b5;
+  font-size: 12px; font-weight: 900; line-height: 1.05;
+}
+.duet-stamp em { font-style: normal; font-size: 20px; line-height: 1.1; }
+.duet-stamp.done { background: linear-gradient(135deg, #fef3c7, #ffe0a3); border: 2px solid #f59e0b; color: #92400e; }
+.duet-stamp.now { border: 2px solid var(--brand); background: var(--brand-soft); color: var(--brand-dark); }
+.duet-stamp-count { margin: 0 0 10px; font-size: 15px; font-weight: 900; color: var(--brand-dark); }
+.duet-share-btn {
+  width: 100%; min-height: 62px; font-size: clamp(18px, 4.8vw, 22px); border-radius: 18px;
+  background: linear-gradient(135deg, #5b5bd6, #9b5cff); color: #fff; box-shadow: 0 8px 20px rgba(91, 91, 214, 0.32);
+}
+.duet-share-btn:hover { filter: brightness(1.05); }
+.duet-share-sub { margin: 5px 0 8px; font-size: 13px; font-weight: 800; color: var(--muted); }
+.duet-share-link-row { display: flex; gap: 6px; align-items: stretch; margin-top: 6px; }
+.duet-share-link {
+  flex: 1 1 auto; min-width: 0; min-height: 48px; padding: 6px 10px; border-radius: 12px; border: 2px solid var(--line);
+  background: #f7f8ff; font-size: 12px; font-weight: 700; color: var(--ink); line-height: 1.35;
+  word-break: break-all; resize: none; font-family: inherit;
+}
+.duet-share-link-row .btn { flex: 0 0 auto; min-height: 44px; font-size: 14px; padding: 8px 12px; }
+.duet-share-msg { margin: 8px 0 0; font-size: 14px; font-weight: 900; color: var(--ok); min-height: 18px; overflow-wrap: anywhere; }
+.duet-done-actions { margin-top: 10px; }
+.duet-done-actions .btn { width: 100%; min-height: 58px; font-size: clamp(17px, 4.5vw, 20px); border-radius: 16px; }
+
+.duet-extra { margin-top: 16px; }
+.duet-pick-head { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-bottom: 8px; }
+.duet-pick-head b { font-size: 16px; font-weight: 900; color: var(--ink); }
+.duet-pick-head small { font-size: 12px; font-weight: 800; color: var(--muted); }
+.duet-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.duet-chip {
+  min-height: 42px; padding: 6px 12px; border-radius: 999px; border: 2px solid var(--line); background: #fff;
+  font-size: 13.5px; font-weight: 900; color: var(--ink); cursor: pointer; white-space: nowrap; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.duet-chip:hover { border-color: var(--brand); }
+.duet-chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.duet-chip.done { border-color: #86efac; background: #e7fbe9; color: #14532d; }
+.duet-chip.done.on { background: var(--brand); color: #fff; }
+.duet-more-link {
+  display: block; margin: 14px auto 0; padding: 14px 12px; max-width: 520px; border-radius: 16px;
+  background: #fff; border: 2px solid var(--line); text-decoration: none; text-align: center;
+  font-size: 16px; font-weight: 900; color: var(--brand-dark); box-shadow: var(--shadow-sm);
+}
+.duet-more-link:hover { border-color: var(--brand); }
+
+@media (max-width: 640px) {
+  .duet-title { font-size: clamp(26px, 8.4vw, 36px); }
+  .duet-card { padding: 12px 12px 16px; border-radius: 24px; }
+  .duet-step { font-size: 12px; padding: 6px 2px; gap: 4px; }
+  .duet-step b { width: 19px; height: 19px; font-size: 11px; }
+  .duet-stamp { border-radius: 11px; font-size: 11px; }
+  .duet-stamp em { font-size: 17px; }
+  .duet-chip { font-size: 12.5px; padding: 6px 10px; min-height: 40px; }
+  .duet-cta { padding: 11px 12px; gap: 9px; }
+  .duet-cta-go { width: 38px; height: 38px; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duet-confetti { display: none; }
+}
+

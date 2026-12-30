@@ -15,12 +15,12 @@
 <meta property="og:description" content="듣고 → 따라 말하고 → 틀린 단어만 빨간색으로 다시 잡는 무료 읽기 훈련 앱 (한국어·영어 40지문)">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://henry88587113-tech.github.io/read-click/">
-<meta name="readclick-version" content="1.1.6">
-<link rel="manifest" href="./manifest.json?v=1.1.6">
+<meta name="readclick-version" content="1.1.7">
+<link rel="manifest" href="./manifest.json?v=1.1.7">
 <link rel="icon" href="./icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<!-- v1.1.6 — 버전 쿼리 필수: 구 SW/브라우저 캐시의 옛 styles.css·app.js 와 새 index.html 이 섞이지 않게 함 · 🎵 무료 배경음악(BGM) 3배 증폭(calm 0.26) + 첫 탭 토글 버그 수리 -->
-<link rel="stylesheet" href="./styles.css?v=1.1.6">
+<!-- v1.1.7 — 버전 쿼리 필수(구/신 캐시 혼용 차단) · 🎤 15초 듀엣 챌린지(#/duet) 추가: 외국인도 1탭 [▶ Try in 15 Seconds]로 시작하는 15초 한국어 따라 말하기 · 무료·로그인 없음·녹음 저장 없음 · ₩0 -->
+<link rel="stylesheet" href="./styles.css?v=1.1.7">
 </head>
 <body>
 <div id="app">
@@ -71,6 +71,15 @@
       <div class="hero-emoji" aria-hidden="true">📖✨</div>
       <h1 data-i18n="heroTitle">듣고, 따라 말하고, 읽기가 좋아져요</h1>
       <p class="hero-sub" data-i18n="heroSub">무료 · 회원가입 없음 · 초등 1학년부터 어르신까지</p>
+      <!-- v1.1.7 — 🎤 15초 듀엣 챌린지 1탭 입구 (#/duet 전용 모드로 바로 열림) -->
+      <button id="btnDuetHome" class="duet-cta" type="button" aria-label="15초 듀엣 챌린지 열기">
+        <span class="duet-cta-emoji" aria-hidden="true">🎤</span>
+        <span class="duet-cta-text">
+          <b data-i18n="duetCtaTitle">15초 듀엣 챌린지</b>
+          <small data-i18n="duetCtaSub">Can you say it in Korean? · Try in 15 seconds →</small>
+        </span>
+        <span class="duet-cta-go" aria-hidden="true">▶</span>
+      </button>
       <div class="hero-quick">
         <button id="heroAuth" class="hero-account" type="button">
           <span id="heroAuthText" data-i18n="heroAccountGuest">👤 로그인하면 기록이 합쳐져요</span>
@@ -174,6 +183,96 @@
         <a class="site-link bl" href="https://battlelingo.com/" target="_blank" rel="noopener">⚔️ 배틀링고</a>
       </div>
     </div>
+  </main>
+
+  <!-- ─────────── 🎤 15초 듀엣 챌린지 (v1.1.7 · #/duet 전용 모드) ───────────
+       외국인이 틱톡·QR로 바로 들어와도 전용 듀엣 웹앱처럼 보이게 상단바를 숨기고 이 화면만 보여 준다.
+       카메라 없음 · 녹음 파일 서버 저장 0% · ₩0 (브라우저 무료 TTS/Web Speech API만 사용) -->
+  <main id="viewDuet" class="view duet-view" hidden>
+    <div class="duet-top">
+      <button id="duetBrand" class="duet-brand" type="button" aria-label="읽기클릭 홈으로">
+        <span class="brand-logo" aria-hidden="true">📖</span>
+        <span class="duet-brand-text"><b>읽기클릭</b><small>15s Korean Duet</small></span>
+      </button>
+      <button id="duetExit" class="duet-exit" type="button">📖 읽기 훈련 →</button>
+    </div>
+
+    <div class="duet-badge" id="duetBadge" data-testid="duet-badge">
+      <b>무료 · 로그인 없음 · 녹음 저장 없음</b>
+      <small>FREE · No login · No recording saved · No camera</small>
+    </div>
+
+    <section class="duet-hero">
+      <h1 class="duet-title">Can you say this in Korean? <span class="duet-title-emoji" aria-hidden="true">🎤</span><span class="duet-title-sub">15s Duet Challenge</span></h1>
+      <p class="duet-hero-sub"><b>한국어 15초 듀엣 챌린지</b> · Listen once, say it out loud, done in 15 seconds!</p>
+      <ol class="duet-steps" id="duetSteps" aria-label="3 steps in 15 seconds">
+        <li class="duet-step" data-step="1"><b>1</b><span>들어보기<small>Listen</small></span></li>
+        <li class="duet-step" data-step="2"><b>2</b><span>🎤 내 차례!<small>Your turn</small></span></li>
+        <li class="duet-step" data-step="3"><b>3</b><span>🎉 완료!<small>Done</small></span></li>
+      </ol>
+    </section>
+
+    <section class="duet-card" id="duetCard" aria-live="polite">
+      <div class="duet-card-top">
+        <span class="duet-count" id="duetChallengeNo">Challenge 1 / 10</span>
+        <span class="duet-progress-top" id="duetProgressTop">🏅 0/10</span>
+      </div>
+
+      <div class="duet-sentence-box">
+        <div class="duet-emoji" id="duetEmoji" aria-hidden="true">👋</div>
+        <div class="duet-sentence" id="duetSentence" lang="ko">오랜만이에요!</div>
+        <div class="duet-rom" id="duetRom" lang="ko-Latn">o-RAEN-man-i-e-yo</div>
+        <div class="duet-en" id="duetEn">"Long time no see!"</div>
+        <div class="duet-tip" id="duetTip">💡 Stress <b>RAEN</b> — stretch the middle, say the last “-yo” softly.</div>
+      </div>
+
+      <div class="duet-ready" id="duetReady">
+        <button id="duetStartBtn" class="btn duet-start-btn big" type="button">▶ Try in 15 Seconds</button>
+        <p class="duet-ready-sub">1탭 시작 · 15초면 끝 · 3초에 이해해요</p>
+      </div>
+
+      <div class="duet-listen" id="duetListen" hidden>
+        <div class="duet-listen-anim" aria-hidden="true">🔊</div>
+        <p class="duet-listen-text" id="duetListenText">🎧 들어보기 · Listen first…</p>
+        <button id="duetReplay" class="btn ghost small" type="button">🔊 다시 듣기 · Replay slowly</button>
+      </div>
+
+      <div class="duet-turn" id="duetTurn" hidden>
+        <div class="duet-mic-wrap" aria-hidden="true">
+          <span class="duet-mic-pulse"></span>
+          <span class="duet-mic-pulse p2"></span>
+          <span class="duet-mic">🎤</span>
+        </div>
+        <div class="duet-countdown" id="duetCountdown" aria-live="assertive">3</div>
+        <p class="duet-cheer" id="duetCheer">You got this! Say it out loud!</p>
+        <p class="duet-turn-sub" id="duetTurnSub">🎤 내 차례! Your turn</p>
+      </div>
+
+      <div class="duet-done" id="duetDone" hidden>
+        <div class="duet-confetti" id="duetConfetti" aria-hidden="true"></div>
+        <div class="duet-done-emoji" id="duetDoneEmoji" aria-hidden="true">🎉</div>
+        <h2 class="duet-done-title" id="duetDoneTitle">말해 봤어요! 👍</h2>
+        <p class="duet-done-sub" id="duetDoneSub">You said it in Korean!</p>
+        <div class="duet-stamps" id="duetStamps" aria-label="10개 챌린지 도장"></div>
+        <p class="duet-stamp-count" id="duetStampCount">10개 챌린지 도장 · 0/10</p>
+        <button id="duetShareBtn" class="btn duet-share-btn big" type="button">+ 친구에게 도전장 보내기</button>
+        <p class="duet-share-sub">Challenge a friend · 문장 하나만 보내면 돼요!</p>
+        <div class="duet-share-link-row" id="duetShareLinkRow" hidden>
+          <textarea id="duetShareLink" class="duet-share-link" rows="2" readonly aria-label="도전장 링크"></textarea>
+          <button id="duetCopyBtn" class="btn ghost small" type="button">🔗 복사</button>
+        </div>
+        <p class="duet-share-msg" id="duetShareMsg" role="status" aria-live="polite"></p>
+        <div class="duet-done-actions">
+          <button id="duetNextBtn" class="btn primary big" type="button">▶ 다음 문장 도전! Next challenge →</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="duet-extra">
+      <div class="duet-pick-head"><b>🎯 10개 챌린지</b> <small>Pick any sentence</small></div>
+      <div class="duet-chips" id="duetChips"></div>
+      <a class="duet-more-link" id="duetMore" href="https://malmoonclick.com/" target="_blank" rel="noopener">🇰🇷 말문클릭·에듀스포츠 더 해 보기 →</a>
+    </section>
   </main>
 </div>
 
@@ -282,11 +381,11 @@
 <!-- v1.1.4 — iOS Safari 는 한 번 손가락으로 재생한 <audio> 만 다음 지문에서도 소리를 낸다. 두 엘리먼트를 계속 재사용한다. -->
 <audio id="rcAudio" class="rc-audio" preload="auto" playsinline></audio>
 <audio id="rcWordAudio" class="rc-audio" preload="auto" playsinline></audio>
-<!-- v1.1.6 — 🎵 무료 배경음악 3배 증폭(읽기 훈련 중 은은한 앰비언트 · Web Audio 합성 ₩0 · calm 0.26 · duck 0.06 · 컴프레서) + TTS/MP3 덕킹 + 따라 말하기 중 음소거 -->
+<!-- v1.1.7 — 🎵 무료 배경음악(Web Audio 합성 ₩0) + v1.1.7 🎤 15초 듀엣(#/duet) · 무료 TTS/Web Speech API만 사용 · 녹음 저장 0% -->
 <script>window.BGM_CONFIG = { storageKey: 'readclick_bgm_v1', defaultMood: 'calm', autoToggle: true };</script>
-<script type="module" src="./bgmEngine.js?v=1.1.6"></script>
-<script src="./data.js?v=1.1.6"></script>
-<script src="./cloud.js?v=1.1.6"></script>
-<script src="./app.js?v=1.1.6"></script>
+<script type="module" src="./bgmEngine.js?v=1.1.7"></script>
+<script src="./data.js?v=1.1.7"></script>
+<script src="./cloud.js?v=1.1.7"></script>
+<script src="./app.js?v=1.1.7"></script>
 </body>
 </html>

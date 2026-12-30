@@ -12,7 +12,19 @@
 - 문장별 MP3 176개 + 핵심 단어 MP3 120개 (단어별 타임스탬프 포함 → 노래방 하이라이트)
 - UI 언어: 한국어 · English · 日本語 · Tiếng Việt · Bahasa Indonesia · العربية (RTL에서도 읽기 본문은 LTR 유지)
 - 3단계 안내 카드(❓로 다시 보기), 속도 0.75x/1.0x/1.25x, 반복 재생, 완료 카드(별 1~3개·정확도·오늘 문장·연속 학습), 마이크 미지원 시 "직접 따라 읽었어요 → 다음" 대체 버튼
-- PWA: manifest + 홈 화면 설치 버튼 + 서비스 워커(`readclick-v1.1.6`) 오프라인 캐시
+- PWA: manifest + 홈 화면 설치 버튼 + 서비스 워커(`readclick-v1.1.7`) 오프라인 캐시
+- 🎤 **15초 듀엣 챌린지(`#/duet`)** — 외국인도 1탭 `[▶ Try in 15 Seconds]`로 시작하는 15초 한국어 따라 말하기 (10문장 · 로마자 강세 힌트 · 무료 TTS 0.8x · 3·2·1 내 차례 · 10개 도장 · `+ 친구에게 도전장 보내기`)
+
+## v1.1.7 (🎤 15초 듀엣 챌린지 `#/duet` · 외국인 1탭 도전 · ₩0 · 녹음 저장 0%)
+- **🎤 15초 듀엣 챌린지 전용 모드** — 읽기클릭 안에 `#/duet` 해시로 바로 열리는 전용 화면. 틱톡·QR로 바로 들어온 외국인 눈에는 전용 듀엣 웹앱처럼 보이게 상단바를 숨기고, 첫 진입 안내 배지 **`무료 · 로그인 없음 · 녹음 저장 없음`** (`FREE · No login · No recording saved · No camera`)을 띄운다.
+  - 헤드라인 **“Can you say this in Korean? 🎤 15s Duet Challenge”** + 큰 문장 카드 + 1탭 대형 버튼 **`[▶ Try in 15 Seconds]`**.
+  - **10개 챌린지**: 1번(기본) `오랜만이에요!` *(o-RAEN-man-i-e-yo · “Long time no see!”)*, `안녕하세요`, `감사합니다`, `잘 먹겠습니다`, `괜찮아요`, `진짜요?`, `잠시만요`, `얼마예요?`, `화장실 어디예요?`, `다음에 또 봐요` — 문장마다 로마자 **강세 대문자 힌트** + 영어 뜻 + 짧은 발음 팁.
+  - **15초 3단계(1탭 시작)**: ① `들어보기` — 무료 브라우저 TTS(`ko-KR`, `0.8x`)로 느리게 1번 → ② `🎤 내 차례! (3·2·1)` — 큰 마이크 펄스 + 3초 카운트다운 + 응원 문구 `You got this! Say it out loud!` + 선택형 Web Speech API 따라 말하기(미지원·거부·무음도 부드럽게 `말해 봤어요! 👍`) → ③ `🎉 완료!` — 축하 컨페티 + 정확도(인식 성공 시 `완벽해요! Perfect!` / `좋아요! Nice try!`) + **10개 챌린지 도장 진행(`10개 챌린지 도장 · 1/10`)**.
+  - 완료 화면: **`+ 친구에게 도전장 보내기`** — Web Share API(모바일) / 클립보드 복사(데스크톱·미지원)로 `I just tried the 15s Korean Duet Challenge! Can you say '오랜만이에요'? Try FREE 👉 https://henry88587113-tech.github.io/read-click/?from=duet&c=1#/duet` (문장 번호 `c=`가 링크에 그대로 실려 친구가 같은 문장으로 직행) + `▶ 다음 문장 도전! Next challenge →` + **`🇰🇷 말문클릭·에듀스포츠 더 해 보기`** 링크 1개.
+  - 홈 히어로에 1탭 입구 버튼 **🎤 15초 듀엣 챌린지**(`#/duet`) 추가. 기존 읽기 훈련·후기(`readclick_reviews`)·Firebase 보안 규칙은 무변경.
+  - 개인정보: 카메라 사용 없음 · 녹음 파일 서버 업로드 0%(인식은 브라우저 Web Speech API만, 서버로 보내는 코드 없음) · **유료 API 0원**.
+  - 통계: 기존 `live_activity` 로거(`cloud.js track`) 그대로 재사용 — `duet_start` · `duet_complete` · `duet_share` 이벤트를 같은 스키마(`live_activity/{day}_{sid}_readclick_{event}_{hash}`)에 기록(기존 `visit`·`start`·`share_click` 등 무손상). QA 훅 `window.__readclick.duet`.
+  - SW 캐시 `readclick-v1.1.7` · `?v=1.1.7`.
 
 ## v1.1.6 (🔊 BGM 3배 증폭 · 첫 탭 토글 버그 수리)
 - **🔊 배경음악 3배 증폭** — `calm` 0.08 → **0.26** (파이프라인 전체) · 덕킹 0.03 → **0.06** · master 앞에 가벼운 `DynamicsCompressorNode`(threshold −14dB·ratio 4·knee 12·attack 5ms·release 150ms) 리미터 추가로 클리핑 없이 체감 음량 개선 · 칼림바 배음 보강(0.14→0.22)·lowpass 4200→5600Hz.

@@ -13,6 +13,7 @@
  * ③ 후기 — playon-academy readclick_reviews (읽기 공개 · 익명 세션 쓰기)
  * ④ 활동 비콘 — 기존 5개 사이트와 같은 스키마: site_visits/{site} · live_activity/{day}_{sid}_{site}_{event}_{hash}
  *    이벤트: visit · start · share_click · install_click · review_submit · leave
+ *    v1.1.7 추가: duet_start · duet_complete · duet_share (🎤 15초 듀엣 챌린지 — 같은 live_activity 스키마 그대로, 문서 id 해시에 이벤트 이름만 다름)
  *    QA 로봇·헤드리스·localhost·?me=1 은 아예 보내지 않는다.
  */
 (function () {
@@ -40,7 +41,7 @@
   const EXCLUDE_KEY = 'bmn_exclude_visit';
   const AUTH_KEY = 'readclick_auth_v1';
   const MAX_EVENTS_PER_SESSION = 20;
-  const EVENTS = ['visit', 'start', 'share_click', 'install_click', 'review_submit', 'leave'];
+  const EVENTS = ['visit', 'start', 'share_click', 'install_click', 'review_submit', 'leave', 'duet_start', 'duet_complete', 'duet_share'];
   const EXCLUDE_UA_RE = /HeadlessChrome|Playwright|Puppeteer|bot|crawler|spider/i;
   const EXCLUDE_URL_RE = /(?:^|[?&#])(?:qa|e2e|robot|exclude|me)=1(?:&|$)/i;
   const OPT_OUT_URL_RE = /(?:^|[?&#])(?:exclude|me)=1(?:&|$)/i;

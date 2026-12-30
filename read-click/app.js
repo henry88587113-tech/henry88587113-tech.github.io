@@ -231,6 +231,7 @@
   const EXTRA_I18N = {
     ko: {
       shareTitleBtn: '앱 공유하기', shareBtn: '친구에게 공유하기', shareBtnShort: '공유', shareHeroBtn: '공유하기',
+      duetCtaTitle: '15초 듀엣 챌린지', duetCtaSub: 'Can you say it in Korean? · 15초에 따라 말해 보세요 →',
       shareAppTitle: '읽기클릭 — 레벨별 무료 읽기 훈련',
       shareText: '듣고, 따라 말하고, 틀린 단어만 빨간색으로 다시 잡는 무료 읽기 훈련! 한국어·영어 40지문',
       shareCopied: '✅ 링크가 복사됐어요!', shareCardTitle: '친구에게 읽기클릭을 보내 보세요',
@@ -286,6 +287,7 @@
     },
     en: {
       shareTitleBtn: 'Share this app', shareBtn: 'Share with friends', shareBtnShort: 'Share', shareHeroBtn: 'Share',
+      duetCtaTitle: '15s Duet Challenge', duetCtaSub: 'Can you say it in Korean? · Try in 15 seconds →',
       shareAppTitle: 'ReadClick — Free level-by-level reading practice',
       shareText: 'Listen, repeat, and catch only the missed words in red — free reading practice with 40 passages in Korean & English!',
       shareCopied: '✅ Link copied!', shareCardTitle: 'Send ReadClick to a friend',
@@ -341,6 +343,7 @@
     },
     ja: {
       shareTitleBtn: 'アプリを共有', shareBtn: '友だちに共有する', shareBtnShort: '共有', shareHeroBtn: '共有する',
+      duetCtaTitle: '15秒デュエットチャレンジ', duetCtaSub: '韓国語で言える？・15秒で挑戦 →',
       shareAppTitle: '読みクリック — レベル別 無料リーディング練習',
       shareText: '聞いて、まねして、間違えた単語だけ赤でチェック — 韓国語・英語 40文章の無料リーディング練習！',
       shareCopied: '✅ リンクをコピーしました！', shareCardTitle: '友だちに読みクリックを送ろう',
@@ -396,6 +399,7 @@
     },
     vi: {
       shareTitleBtn: 'Chia sẻ ứng dụng', shareBtn: 'Chia sẻ với bạn bè', shareBtnShort: 'Chia sẻ', shareHeroBtn: 'Chia sẻ',
+      duetCtaTitle: 'Thách thức song ca 15 giây', duetCtaSub: 'Bạn nói được câu tiếng Hàn này không? · Thử trong 15 giây →',
       shareAppTitle: 'ReadClick — Luyện đọc miễn phí theo cấp độ',
       shareText: 'Nghe, nhại lại và chỉ bắt từ sai bằng màu đỏ — luyện đọc miễn phí 40 bài Hàn · Anh!',
       shareCopied: '✅ Đã sao chép liên kết!', shareCardTitle: 'Gửi ReadClick cho bạn bè',
@@ -451,6 +455,7 @@
     },
     id: {
       shareTitleBtn: 'Bagikan aplikasi', shareBtn: 'Bagikan ke teman', shareBtnShort: 'Bagikan', shareHeroBtn: 'Bagikan',
+      duetCtaTitle: 'Tantangan Duet 15 Detik', duetCtaSub: 'Bisa bilang ini dalam bahasa Korea? · Coba dalam 15 detik →',
       shareAppTitle: 'ReadClick — Latihan Membaca Gratis per Level',
       shareText: 'Dengar, tirukan, dan tangkap hanya kata yang salah dengan warna merah — latihan baca gratis 40 teks Korea · Inggris!',
       shareCopied: '✅ Tautan disalin!', shareCardTitle: 'Kirim ReadClick ke teman',
@@ -506,6 +511,7 @@
     },
     ar: {
       shareTitleBtn: 'مشاركة التطبيق', shareBtn: 'شارك مع أصدقائك', shareBtnShort: 'مشاركة', shareHeroBtn: 'شارك',
+      duetCtaTitle: 'تحدي الثنائي ١٥ ثانية', duetCtaSub: 'هل تستطيع قولها بالكورية؟ · جرّب في ١٥ ثانية →',
       shareAppTitle: 'ريد كليك — تدريب قراءة مجاني حسب المستوى',
       shareText: 'استمع وردّد وصحّح الكلمات الخاطئة بالأحمر — تدريب قراءة مجاني 40 نصاً بالكورية والإنجليزية!',
       shareCopied: '✅ تم نسخ الرابط!', shareCardTitle: 'أرسل ريد كليك إلى صديق',
@@ -590,6 +596,8 @@
     guideIdx: 0, guideOpen: false,
     authMode: 'login',
     reviewStars: 0, reviews: [],
+    // v1.1.7 — 🎤 15초 듀엣 챌린지(#/duet) 전용 상태
+    duet: { open: false, c: 1, step: 'ready', gen: 0, heard: false, score: 0, transcript: '', rec: null, listenTimer: 0, turnTimer: 0, recTimer: 0 },
   };
   let stats = migrateStats(lsGet(LS.stats, null));
 
@@ -644,7 +652,7 @@
   function doneCount() { let n = 0; allPassages().forEach((p) => { if (stats.completed[state.target + ':' + p.id]) n++; }); return n; }
 
   /* ═══════════════ DOM 참조 ═══════════════ */
-  const viewHome = $('#viewHome'), viewRead = $('#viewRead');
+  const viewHome = $('#viewHome'), viewRead = $('#viewRead'), viewDuet = $('#viewDuet');
   const levelList = $('#levelList'), passageEl = $('#passage'), doneCard = $('#doneCard');
   const btnPlay = $('#btnPlay'), btnSpeak = $('#btnSpeak'), btnBack = $('#btnBack'), btnHome = $('#btnHome');
   const btnMeaning = $('#btnMeaning'), btnRepeat = $('#btnRepeat'), btnManual = $('#btnManual');
@@ -842,6 +850,8 @@
   function showView(which) {
     viewHome.hidden = which !== 'home';
     viewRead.hidden = which !== 'read';
+    viewDuet.hidden = which !== 'duet';
+    document.body.classList.toggle('duet-on', which === 'duet');
     window.scrollTo(0, 0);
   }
   /* v1.1.4 — 지문 전환·목록 이동·언어 전환 때 미디어 세션을 통째로 정리(재생·인식·합성음성·타이머) */
@@ -854,6 +864,7 @@
   }
   function goHome() {
     resetMediaSession();
+    if (state.duet && state.duet.open) exitDuet();
     hideDoneCard();
     hideMicNotice();
     state.passage = null;
@@ -864,6 +875,7 @@
   }
   function openPassage(p, fromHash) {
     resetMediaSession();
+    if (state.duet && state.duet.open) exitDuet();
     state.passage = p;
     state.results = null;
     state.showMeaning = false;
@@ -2300,10 +2312,461 @@
     toast(t('authLoggedOut'));
   });
 
+  /* ══════════════════════════════════════════════════════════════════════
+     v1.1.7 신규 — 🎤 15초 듀엣 챌린지 (#/duet) · 외국인도 1탭 [▶ Try in 15 Seconds]
+     · 10개 챌린지(한국어 문장 + 로마자 강세 힌트 + 영어 뜻 + 발음 팁)
+     · ① 들어보기(무료 브라우저 TTS ko-KR · 0.8x) → ② 내 차례(3·2·1 카운트다운 +
+       선택형 Web Speech API 따라 말하기, 미지원/거부도 "말해 봤어요! 👍")
+       → ③ 완료(축하 이펙트 + 10개 챌린지 도장) + + 친구에게 도전장 보내기
+     · 카메라 없음 · 녹음 파일 서버 업로드 0% · ₩0 · 로그인 없음
+     ══════════════════════════════════════════════════════════════════════ */
+  const DUET_CHALLENGES = [
+    { c: 1, ko: '오랜만이에요!', say: '오랜만이에요', rom: 'o-RAEN-man-i-e-yo', en: 'Long time no see!', tip: 'Stress RAEN in the middle. Say the last “-yo” softly.', emoji: '👋' },
+    { c: 2, ko: '안녕하세요', say: '안녕하세요', rom: 'an-nyeong-ha-SE-yo', en: 'Hello', tip: 'Say it in one smooth breath: an-nyeong-ha-SE-yo. Stress SE.', emoji: '🙇' },
+    { c: 3, ko: '감사합니다', say: '감사합니다', rom: 'gam-SA-ham-ni-da', en: 'Thank you', tip: 'Stress SA. The “m” before “n” is light and quick.', emoji: '🙏' },
+    { c: 4, ko: '잘 먹겠습니다', say: '잘 먹겠습니다', rom: 'jal meok-GET-seum-ni-da', en: 'I will eat well! (said before eating)', tip: 'Stress GET. Say it to the cook before you eat.', emoji: '🍚' },
+    { c: 5, ko: '괜찮아요', say: '괜찮아요', rom: 'gwaen-CHA-na-yo', en: "It's okay / I'm fine", tip: 'Stress CHA. “gwaen” rhymes with “when”.', emoji: '👌' },
+    { c: 6, ko: '진짜요?', say: '진짜요', rom: 'JIN-jja-yo?', en: 'Really?', tip: 'Stress JIN. Double “jj”: press your tongue and pop it.', emoji: '😲' },
+    { c: 7, ko: '잠시만요', say: '잠시만요', rom: 'JAM-si-man-yo', en: 'Just a moment, please', tip: 'Stress JAM. Super useful at shops and cafés.', emoji: '✋' },
+    { c: 8, ko: '얼마예요?', say: '얼마예요', rom: 'EOL-ma-ye-yo?', en: 'How much is it?', tip: 'Stress EOL. Say the last “ye-yo” softly.', emoji: '💰' },
+    { c: 9, ko: '화장실 어디예요?', say: '화장실 어디예요', rom: 'hwa-jang-sil EO-di-ye-yo?', en: 'Where is the restroom?', tip: 'Stress EO. Pause a little between “hwa-jang-sil” and “EO-di-ye-yo”.', emoji: '🚻' },
+    { c: 10, ko: '다음에 또 봐요', say: '다음에 또 봐요', rom: 'DA-eu-me tto BWA-yo', en: 'See you again next time', tip: 'Stress DA and BWA. “tto” means “once again”.', emoji: '🤗' },
+  ];
+  const DUET_LS = 'readclick_duet_v1';
+  const duetEl = {
+    view: viewDuet, card: $('#duetCard'), steps: $('#duetSteps'),
+    sentence: $('#duetSentence'), rom: $('#duetRom'), en: $('#duetEn'), emoji: $('#duetEmoji'), tip: $('#duetTip'),
+    no: $('#duetChallengeNo'), progressTop: $('#duetProgressTop'),
+    ready: $('#duetReady'), listen: $('#duetListen'), turn: $('#duetTurn'), done: $('#duetDone'),
+    startBtn: $('#duetStartBtn'), replay: $('#duetReplay'), listenText: $('#duetListenText'),
+    countdown: $('#duetCountdown'), cheer: $('#duetCheer'), turnSub: $('#duetTurnSub'),
+    doneEmoji: $('#duetDoneEmoji'), doneTitle: $('#duetDoneTitle'), doneSub: $('#duetDoneSub'),
+    stamps: $('#duetStamps'), stampCount: $('#duetStampCount'),
+    shareBtn: $('#duetShareBtn'), shareLinkRow: $('#duetShareLinkRow'), shareLink: $('#duetShareLink'),
+    copyBtn: $('#duetCopyBtn'), shareMsg: $('#duetShareMsg'),
+    nextBtn: $('#duetNextBtn'), chips: $('#duetChips'), confetti: $('#duetConfetti'),
+    more: $('#duetMore'), brand: $('#duetBrand'), exit: $('#duetExit'), homeBtn: $('#btnDuetHome'),
+  };
+
+  function duetLoad() {
+    const raw = lsGet(DUET_LS, {});
+    const d = (raw && typeof raw === 'object') ? raw : {};
+    if (!d.stamps || typeof d.stamps !== 'object') d.stamps = {};
+    return d;
+  }
+  function duetStamps() { return duetLoad().stamps; }
+  function duetStampCount() { const s = duetStamps(); return DUET_CHALLENGES.filter((x) => !!s[x.c]).length; }
+  function duetSaveStamp(c, score) {
+    const d = duetLoad();
+    const prev = d.stamps[c] || {};
+    d.stamps[c] = { day: dayStr(), score: Math.max(Number(prev.score) || 0, Number(score) || 0) };
+    d.last = c;
+    lsSet(DUET_LS, d);
+  }
+  function duetChallenge(c) { return DUET_CHALLENGES.find((x) => x.c === c) || DUET_CHALLENGES[0]; }
+  function duetLink(c) { return APP_URL + '?from=duet&c=' + c + '#/duet'; }
+  function duetShareLead(ch) { return "I just tried the 15s Korean Duet Challenge! Can you say '" + ch.say + "'? Try FREE 👉"; }
+  function duetShareText(ch) { return duetShareLead(ch) + ' ' + duetLink(ch.c); }
+
+  function duetNorm(s) {
+    return String(s || '').normalize('NFKC').replace(/[^0-9A-Za-z\uAC00-\uD7A3\s]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+  function duetScore(heard, target) {
+    const hw = duetNorm(heard).split(' ').filter(Boolean);
+    const tw = duetNorm(target).split(' ').filter(Boolean);
+    if (!tw.length || !hw.length) return 0;
+    let hit = 0;
+    tw.forEach((w) => {
+      let best = 0;
+      hw.forEach((h) => {
+        const dd = lev(w, h), L = Math.max(w.length, h.length);
+        const sim = L ? 1 - dd / L : 0;
+        if (sim > best) best = sim;
+      });
+      if (best >= 0.55) hit += 1;
+    });
+    return Math.round((100 * hit) / tw.length);
+  }
+
+  function duetCanSpeak() {
+    return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function';
+  }
+  function duetKillTimers() {
+    const d = state.duet;
+    if (d.listenTimer) { clearTimeout(d.listenTimer); d.listenTimer = 0; }
+    if (d.turnTimer) { clearTimeout(d.turnTimer); d.turnTimer = 0; }
+    if (d.recTimer) { clearTimeout(d.recTimer); d.recTimer = 0; }
+  }
+  function duetSetBgMic(on) {
+    try { if (window.__bgm && window.__bgm.setMicActive) window.__bgm.setMicActive(!!on); } catch (e) { /* */ }
+  }
+  function duetStopAudio() {
+    const d = state.duet;
+    try { if (duetCanSpeak()) window.speechSynthesis.cancel(); } catch (e) { /* */ }
+    if (d.rec) {
+      try { d.rec.onresult = null; d.rec.onerror = null; d.rec.onend = null; if (d.rec.abort) d.rec.abort(); else d.rec.stop(); } catch (e) { /* */ }
+      d.rec = null;
+    }
+    duetSetBgMic(false);
+  }
+  /** 느리게 1번 듣기 — 무료 브라우저 TTS(ko-KR · 0.8x). onEnd 는 말이 끝나거나 안전 타이머가 울리면 한 번만 불린다. */
+  function duetSpeak(ch, onEnd) {
+    const d = state.duet;
+    const gen = d.gen;
+    let ended = false;
+    const done = () => { if (ended) return; ended = true; if (d.gen === gen && onEnd) onEnd(); };
+    const chars = ch.say.replace(/\s/g, '').length;
+    const estMs = Math.max(2600, Math.min(6000, 1700 + chars * 170));
+    const timer = setTimeout(done, estMs + (duetCanSpeak() ? 1300 : 0));
+    if (onEnd) d.listenTimer = timer;
+    if (!duetCanSpeak()) return;
+    try {
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const u = new window.SpeechSynthesisUtterance(ch.say);
+      u.lang = 'ko-KR';
+      u.rate = 0.8;
+      u.pitch = 1;
+      try {
+        const vs = synth.getVoices ? synth.getVoices() : [];
+        const ko = vs.find((v) => /^ko([-_]|$)/i.test(v.lang || '')) || vs.find((v) => /korean/i.test(v.name || ''));
+        if (ko) u.voice = ko;
+      } catch (e) { /* */ }
+      u.onend = done;
+      u.onerror = done;
+      synth.speak(u);
+    } catch (e) { /* 안전 타이머가 진행 */ }
+  }
+
+  function duetResetShare() {
+    if (!duetEl.shareMsg) return;
+    duetEl.shareMsg.textContent = '';
+    duetEl.shareLinkRow.hidden = true;
+    duetEl.shareLink.value = '';
+  }
+  function duetShowShareLink(link) {
+    try {
+      duetEl.shareLink.value = link;
+      duetEl.shareLinkRow.hidden = false;
+    } catch (e) { /* */ }
+  }
+
+  function duetRenderChips() {
+    if (!duetEl.chips) return;
+    const d = state.duet, st = duetStamps();
+    let html = '';
+    DUET_CHALLENGES.forEach((ch) => {
+      const done = !!st[ch.c];
+      const cls = 'duet-chip' + (done ? ' done' : '') + (ch.c === d.c ? ' on' : '');
+      html += '<button type="button" class="' + cls + '" data-c="' + ch.c + '">' + (done ? '✅ ' : '') + ch.c + '. ' + esc(ch.ko) + '</button>';
+    });
+    duetEl.chips.innerHTML = html;
+  }
+
+  function duetRender() {
+    const d = state.duet;
+    if (!duetEl.view || !d) return;
+    const ch = duetChallenge(d.c);
+    duetEl.sentence.textContent = ch.ko;
+    duetEl.rom.textContent = ch.rom;
+    duetEl.en.textContent = '“' + ch.en + '”';
+    duetEl.emoji.textContent = ch.emoji;
+    duetEl.tip.innerHTML = '💡 ' + esc(ch.tip);
+    duetEl.no.textContent = 'Challenge ' + ch.c + ' / ' + DUET_CHALLENGES.length;
+    duetEl.progressTop.textContent = '🏅 ' + duetStampCount() + '/' + DUET_CHALLENGES.length;
+    duetEl.ready.hidden = d.step !== 'ready';
+    duetEl.listen.hidden = d.step !== 'listen';
+    duetEl.turn.hidden = d.step !== 'turn';
+    duetEl.done.hidden = d.step !== 'done';
+    const order = { ready: 0, listen: 1, turn: 2, done: 3 };
+    $$('.duet-step', duetEl.steps).forEach((el) => {
+      const n = Number(el.getAttribute('data-step'));
+      el.classList.toggle('on', d.step !== 'ready' && n === order[d.step]);
+      el.classList.toggle('done', n < order[d.step]);
+    });
+    if (d.step === 'done') {
+      const st = duetStamps();
+      let title = '말해 봤어요! 👍';
+      let sub = 'You said it in Korean! 다음 문장도 도전해 보세요 — it is FREE!';
+      let em = '👏';
+      if (d.heard && d.score >= 60) {
+        title = '🎉 완벽해요! Perfect!'; em = '🎉';
+        sub = 'Accuracy ' + d.score + '% · You said “' + ch.say + '” in Korean!';
+      } else if (d.heard && d.score > 0) {
+        title = '👏 좋아요! Nice try!'; em = '🌟';
+        sub = 'Accuracy ' + d.score + '% · You said “' + ch.say + '” — say it again, it is FREE!';
+      }
+      duetEl.doneEmoji.textContent = em;
+      duetEl.doneTitle.textContent = title;
+      duetEl.doneSub.textContent = sub;
+      let sh = '';
+      for (let i = 0; i < DUET_CHALLENGES.length; i += 1) {
+        const x = DUET_CHALLENGES[i];
+        const done = !!st[x.c];
+        sh += '<span class="duet-stamp' + (done ? ' done' : '') + (x.c === d.c ? ' now' : '') + '">' +
+          (done ? '<em>🎉</em><span>' + x.c + '</span>' : '<em>' + x.c + '</em>') + '</span>';
+      }
+      duetEl.stamps.innerHTML = sh;
+      duetEl.stampCount.textContent = '🎁 10개 챌린지 도장 · ' + duetStampCount() + '/' + DUET_CHALLENGES.length;
+    }
+    duetRenderChips();
+  }
+
+  function exitDuet() {
+    const d = state.duet;
+    if (!d || !d.open) return;
+    d.gen += 1;
+    duetKillTimers();
+    duetStopAudio();
+    d.open = false; d.step = 'ready'; d.rec = null;
+    document.body.classList.remove('duet-on');
+  }
+
+  function openDuet() {
+    const d = state.duet;
+    resetMediaSession(); hideDoneCard(); hideMicNotice();
+    try { if (state.guideOpen) closeGuide(); } catch (e) { /* */ }
+    [installModal, shareModal, authModal, historyModal].forEach((m) => { if (m) m.hidden = true; });
+    let c = d.c || 1;
+    try {
+      const q = Number(new URLSearchParams(location.search).get('c'));
+      if (q >= 1 && q <= DUET_CHALLENGES.length) c = q;
+    } catch (e) { /* */ }
+    if (!d.open) {
+      d.gen += 1; duetKillTimers(); duetStopAudio();
+      d.step = 'ready'; d.c = c; d.heard = false; d.score = 0; d.transcript = '';
+    } else if (d.step === 'ready') {
+      d.c = c;
+    }
+    d.open = true;
+    duetResetShare();
+    showView('duet');
+    document.title = '🎤 Can you say this in Korean? 15s Duet Challenge — 읽기클릭';
+    duetRender();
+  }
+
+  function duetSelect(c, keepUrl) {
+    const d = state.duet;
+    const n = Number(c);
+    if (!(n >= 1 && n <= DUET_CHALLENGES.length)) return;
+    d.gen += 1; duetKillTimers(); duetStopAudio();
+    d.c = n; d.step = 'ready'; d.heard = false; d.score = 0; d.transcript = '';
+    duetResetShare();
+    if (!keepUrl) {
+      try {
+        const qs = new URLSearchParams(location.search);
+        qs.set('from', qs.get('from') || 'duet');
+        qs.set('c', String(n));
+        history.replaceState(null, '', location.pathname + '?' + qs.toString() + '#/duet');
+      } catch (e) { /* */ }
+    }
+    showView('duet');
+    duetRender();
+  }
+
+  function duetListenPhase(gen) {
+    const d = state.duet;
+    const ch = duetChallenge(d.c);
+    duetSpeak(ch, () => {
+      if (d.gen !== gen || d.step !== 'listen') return;
+      d.turnTimer = setTimeout(() => { if (d.gen === gen && d.step === 'listen') duetStartTurn(); }, 350);
+    });
+  }
+
+  function duetStart() {
+    const d = state.duet;
+    if (!d.open) return;
+    if (d.step === 'listen' || d.step === 'turn') return;
+    d.gen += 1;
+    duetKillTimers(); duetStopAudio();
+    cloudTrack('duet_start');
+    d.step = 'listen'; d.heard = false; d.score = 0; d.transcript = '';
+    duetResetShare();
+    duetRender();
+    try { if (duetEl.card && duetEl.card.scrollIntoView) duetEl.card.scrollIntoView({ block: 'start' }); } catch (e) { /* */ }
+    duetListenPhase(d.gen);
+  }
+
+  function duetReplay() {
+    const d = state.duet;
+    if (d.step !== 'listen') return;
+    d.gen += 1; duetKillTimers(); duetStopAudio();
+    duetListenPhase(d.gen);
+  }
+
+  function duetStartTurn() {
+    const d = state.duet;
+    const ch = duetChallenge(d.c);
+    const gen = d.gen;
+    d.step = 'turn'; d.heard = false; d.score = 0; d.transcript = '';
+    duetRender();
+    try { if (duetEl.turn && duetEl.turn.scrollIntoView) duetEl.turn.scrollIntoView({ block: 'center' }); } catch (e) { /* */ }
+    duetEl.countdown.textContent = '3';
+    duetEl.turnSub.textContent = '🎤 내 차례! Your turn';
+    duetEl.cheer.textContent = 'You got this! Say it out loud!';
+    let n = 3;
+    const tick = () => {
+      if (d.gen !== gen || d.step !== 'turn') return;
+      n -= 1;
+      if (n > 0) {
+        duetEl.countdown.textContent = String(n);
+        d.turnTimer = setTimeout(tick, 1000);
+      } else {
+        duetEl.countdown.textContent = 'GO!';
+        duetEl.cheer.textContent = '🎤 ' + ch.ko + ' — say it NOW!';
+        d.turnTimer = setTimeout(() => { if (d.gen === gen && d.step === 'turn') duetListenToUser(ch, gen); }, 400);
+      }
+    };
+    d.turnTimer = setTimeout(tick, 1000);
+  }
+
+  function duetListenToUser(ch, gen) {
+    const d = state.duet;
+    if (d.gen !== gen || d.step !== 'turn') return;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      duetEl.turnSub.textContent = '🎤 말해 봤어요? 👍';
+      d.turnTimer = setTimeout(() => { if (d.gen === gen && d.step === 'turn') duetFinish(''); }, 900);
+      return;
+    }
+    let settled = false;
+    let transcript = '';
+    const settle = (text) => {
+      if (settled) return;
+      settled = true;
+      if (d.rec) {
+        try { d.rec.onresult = null; d.rec.onerror = null; d.rec.onend = null; if (d.rec.abort) d.rec.abort(); } catch (e) { /* */ }
+        d.rec = null;
+      }
+      duetSetBgMic(false);
+      if (d.gen !== gen || d.step !== 'turn') return;
+      duetFinish(text || '');
+    };
+    try {
+      const rec = new SR();
+      d.rec = rec;
+      rec.lang = 'ko-KR';
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.maxAlternatives = 3;
+      rec.onresult = (ev) => {
+        try {
+          let tt = '';
+          for (let i = 0; i < ev.results.length; i += 1) tt += ' ' + ev.results[i][0].transcript;
+          transcript = tt.trim();
+        } catch (e) { /* */ }
+      };
+      rec.onerror = () => { settle(transcript); };
+      rec.onend = () => { settle(transcript); };
+      duetEl.turnSub.textContent = '🎤 Say it out loud! · 크게 말해 보세요';
+      duetSetBgMic(true);
+      rec.start();
+      d.recTimer = setTimeout(() => {
+        if (settled) return;
+        try { rec.stop(); } catch (e) { /* */ }
+        d.recTimer = setTimeout(() => settle(transcript), 1200);
+      }, 4500);
+    } catch (e) {
+      settle('');
+    }
+  }
+
+  function duetConfetti() {
+    const box = duetEl.confetti;
+    if (!box) return;
+    box.innerHTML = '';
+    const colors = ['#ff7a2f', '#5b5bd6', '#16a34a', '#f59e0b', '#e11d48', '#0ea5e9'];
+    for (let i = 0; i < 36; i += 1) {
+      const s = document.createElement('i');
+      s.style.left = (Math.random() * 100).toFixed(1) + '%';
+      s.style.background = colors[i % colors.length];
+      s.style.animationDelay = (Math.random() * 0.5).toFixed(2) + 's';
+      s.style.animationDuration = (1.1 + Math.random() * 0.9).toFixed(2) + 's';
+      box.appendChild(s);
+    }
+    setTimeout(() => { try { box.innerHTML = ''; } catch (e) { /* */ } }, 3400);
+  }
+
+  function duetFinish(transcript) {
+    const d = state.duet;
+    if (!d.open) return;
+    const ch = duetChallenge(d.c);
+    d.gen += 1; duetKillTimers(); duetStopAudio();
+    d.heard = !!String(transcript || '').trim();
+    d.transcript = String(transcript || '').trim();
+    d.score = d.heard ? duetScore(d.transcript, ch.say) : 0;
+    d.step = 'done';
+    duetSaveStamp(ch.c, d.score);
+    duetResetShare();
+    duetRender();
+    duetConfetti();
+    cloudTrack('duet_complete');
+    try { if (duetEl.done && duetEl.done.scrollIntoView) duetEl.done.scrollIntoView({ block: 'center' }); } catch (e) { /* */ }
+  }
+
+  function duetNext() {
+    const d = state.duet;
+    const n = d.c >= DUET_CHALLENGES.length ? 1 : d.c + 1;
+    duetSelect(n);
+    duetStart();
+  }
+
+  async function duetShare() {
+    const d = state.duet;
+    const ch = duetChallenge(d.c);
+    cloudTrack('duet_share');
+    const link = duetLink(ch.c);
+    const full = duetShareText(ch);
+    let shared = false;
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: '15s Korean Duet Challenge 🎤', text: duetShareLead(ch), url: link });
+        shared = true;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; /* 사용자가 취소 */
+      }
+    }
+    duetShowShareLink(link);
+    if (shared) {
+      duetEl.shareMsg.textContent = '🎉 도전장을 보냈어요! 친구가 이 문장에 도전해요.';
+      return;
+    }
+    const ok = await copyText(full);
+    duetEl.shareMsg.textContent = ok ? '✅ 도전장이 복사됐어요! 카톡·문자에 붙여넣기만 하면 돼요.' : '👇 아래 링크를 길게 눌러 복사해 보내 주세요.';
+    toast(ok ? '✅ 도전장 링크가 복사됐어요!' : '아래 링크를 길게 눌러 복사해 주세요');
+  }
+
+  async function duetCopyLink() {
+    const ch = duetChallenge(state.duet.c);
+    const ok = await copyText(duetShareText(ch));
+    duetEl.shareMsg.textContent = ok ? '✅ 도전장이 복사됐어요! 카톡·문자에 붙여넣기만 하면 돼요.' : '👇 아래 링크를 길게 눌러 복사해 보내 주세요.';
+    toast(ok ? '✅ 도전장 링크가 복사됐어요!' : '아래 링크를 길게 눌러 복사해 주세요');
+  }
+
+  if (duetEl.startBtn) duetEl.startBtn.addEventListener('click', duetStart);
+  if (duetEl.replay) duetEl.replay.addEventListener('click', duetReplay);
+  if (duetEl.shareBtn) duetEl.shareBtn.addEventListener('click', duetShare);
+  if (duetEl.copyBtn) duetEl.copyBtn.addEventListener('click', duetCopyLink);
+  if (duetEl.nextBtn) duetEl.nextBtn.addEventListener('click', duetNext);
+  if (duetEl.brand) duetEl.brand.addEventListener('click', goHome);
+  if (duetEl.exit) duetEl.exit.addEventListener('click', goHome);
+  if (duetEl.homeBtn) duetEl.homeBtn.addEventListener('click', () => { location.hash = '#/duet'; });
+  if (duetEl.chips) duetEl.chips.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('.duet-chip') : null;
+    if (!b) return;
+    duetSelect(b.getAttribute('data-c'));
+  });
+  if (duetEl.shareLink) {
+    duetEl.shareLink.addEventListener('focus', () => { try { duetEl.shareLink.select(); } catch (e) { /* */ } });
+    duetEl.shareLink.addEventListener('click', () => { try { duetEl.shareLink.select(); } catch (e) { /* */ } });
+  }
+
   /* ═══════════════ 해시 라우팅 · 초기화 ═══════════════ */
   function openFromHash() {
     const h = decodeURIComponent((location.hash || '').slice(1));
     if (!h) return false;
+    // v1.1.7 — 🎤 15초 듀엣 챌린지 전용 모드 (틱톡·QR 도착지: ?from=duet&c=1#/duet)
+    if (h === '/duet' || h.indexOf('/duet?') === 0 || h.indexOf('/duet/') === 0) { openDuet(); return true; }
     const p = allPassages().find((x) => x.id === h);
     if (p) { openPassage(p, true); return true; }
     return false;
@@ -2323,7 +2786,7 @@
     if (!openFromHash()) { showView('home'); renderHome(); }
     let guideDone = false;
     try { guideDone = localStorage.getItem(LS.guide) === '1'; } catch (e) { /* */ }
-    if (!guideDone) openGuide();
+    if (!guideDone && !(state.duet && state.duet.open)) openGuide();
     // v1.1.0 — 로그인 상태 · 후기 목록 · 비콘(방문/입장 기록)
     refreshAuthUi();
     try { const savedNick = lsGet(LS.nick, ''); if (savedNick && !revNick.value) revNick.value = String(savedNick).slice(0, 20); } catch (e) { /* */ }
@@ -2353,13 +2816,13 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController || swReloading) return;
         swReloading = true;
-        try { sessionStorage.setItem('readclick_sw_reloaded_v', '1.1.6'); } catch (e) { /* */ }
+        try { sessionStorage.setItem('readclick_sw_reloaded_v', '1.1.7'); } catch (e) { /* */ }
         location.reload();
       });
       let swReg = null;
       const checkSwUpdate = () => { if (swReg && swReg.update) swReg.update().catch(() => {}); };
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=1.1.6', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js?v=1.1.7', { updateViaCache: 'none' })
           .then((reg) => { swReg = reg; checkSwUpdate(); })
           .catch(() => { /* */ });
       });
@@ -2368,7 +2831,7 @@
   }
 
   window.addEventListener('hashchange', () => {
-    if (!openFromHash()) { if (state.passage) goHome(); }
+    if (!openFromHash()) { if (state.passage || (state.duet && state.duet.open)) goHome(); }
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
@@ -2382,7 +2845,7 @@
 
   /* 검증용 훅(테스트·QA 전용, 화면에는 노출되지 않음) */
   window.__readclick = {
-    version: '1.1.6',
+    version: '1.1.7',
     state: state, listen: listen, speak: speak, I18N: I18N,
     resetMediaSession: resetMediaSession,
     lastSpeakEndAt: () => lastSpeakEndAt,
@@ -2403,6 +2866,12 @@
     getSummary: summaryFromStats, seedLocalToCloud: seedLocalToCloud,
     fetchReviews: loadReviews, getReviews: () => state.reviews,
     renderHistoryNow: renderHistory,
+    // v1.1.7 — 🎤 15초 듀엣 챌린지
+    duet: {
+      open: openDuet, start: duetStart, finish: duetFinish, select: duetSelect, next: duetNext, replay: duetReplay, share: duetShare,
+      challenge: () => duetChallenge(state.duet.c), link: duetLink, stamps: duetStamps, getState: () => state.duet,
+      challenges: DUET_CHALLENGES, score: duetScore, shareText: () => duetShareText(duetChallenge(state.duet.c)),
+    },
   };
 
   init();
