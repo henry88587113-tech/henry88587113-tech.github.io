@@ -15,7 +15,13 @@
  *    이벤트: visit · start · share_click · install_click · review_submit · leave
  *    v1.1.7 추가: duet_start · duet_complete · duet_share (🎤 15초 듀엣 챌린지 — 같은 live_activity 스키마 그대로, 문서 id 해시에 이벤트 이름만 다름)
  *    v1.1.8 추가: 익명 3칸 tz(시간대→국가 추정) · lang(브라우저 언어) · src(?from=/?utm_source=, 탭 첫 진입 1회 기억) — IP·정밀 위치 저장 0%
- *    QA 로봇·헤드리스·localhost·?me=1 은 아예 보내지 않는다.
+ *    v1.1.9 추가: 익명 방문자 ID vid(localStorage bl_vid · 'v'+무작위 16진수 20자리) — 배틀링고 liveActivityTracker 와 같은 규칙·같은 스키마
+ *      · 모든 live_activity 문서에 vid · is_internal(운영진·검수·로봇 boolean)
+ *      · visit 문서에만 returning(boolean) — 이 브라우저가 오늘(KST) 이전 날에 이미 방문했으면 true (재방문 D1+). 방문 날짜는 localStorage bl_vdays 에 최근 30일만
+ *      · IP·이름·이메일 저장 0 · 하루가 지나도 같은 무작위 값이라 재방문률(D1·누적 2일+)을 셀 수 있다
+ *    하드 제외(아예 보내지 않음): ?qa=1·?e2e=1·?robot=1·?me=1·?exclude=1 · bmn_exclude_visit=1 · localhost
+ *    헤드리스·Playwright(webdriver)·?internal=1 검수 세션은 버리지 않고 is_internal:true 로 남긴다 — 실사용 집계는 is_internal:true 를 빼고 센다.
+ *    site_visits(방문자 수 카운터)는 예전처럼 헤드리스·검수 세션을 넣지 않는다.
  */
 (function () {
   'use strict';
@@ -41,12 +47,17 @@
   const SRC_KEY = 'bmn_src_v1'; // 익명 유입 경로 꼬리표(?from=/?utm_source=) — 탭(세션) 첫 진입 1회 기억
   const SYG_TOKEN_KEY = 'bmn_syg_anon_token_v1';
   const EXCLUDE_KEY = 'bmn_exclude_visit';
+  const VID_KEY = 'bl_vid'; // 익명 방문자 ID (브라우저에 1번 생성 · 하루 지나도 유지) — 배틀링고와 같은 키·같은 형식
+  const VDAYS_KEY = 'bl_vdays'; // 이 브라우저가 visit 를 보낸 KST 날짜 목록(최근 30일) — 재방문(D1+) 판정용
+  const INTERNAL_KEY = 'bl_internal'; // '1' 이면 이 브라우저는 운영진·검수·로봇 (실사용 집계에서 제외)
+  const MAX_VISIT_DAYS = 30;
   const AUTH_KEY = 'readclick_auth_v1';
   const MAX_EVENTS_PER_SESSION = 20;
   const EVENTS = ['visit', 'start', 'share_click', 'install_click', 'review_submit', 'leave', 'duet_start', 'duet_complete', 'duet_share'];
   const EXCLUDE_UA_RE = /HeadlessChrome|Playwright|Puppeteer|bot|crawler|spider/i;
   const EXCLUDE_URL_RE = /(?:^|[?&#])(?:qa|e2e|robot|exclude|me)=1(?:&|$)/i;
   const OPT_OUT_URL_RE = /(?:^|[?&#])(?:exclude|me)=1(?:&|$)/i;
+  const INTERNAL_URL_RE = /(?:^|[?&#])internal=1(?:&|$)/i;
   const FROM_KEEP_MS = 90 * 24 * 60 * 60 * 1000;
 
   const PB = `projects/${PLAYON.projectId}/databases/(default)/documents`;
@@ -821,15 +832,29 @@
     const h = typeof location !== 'undefined' ? location.hostname : '';
     return h === 'localhost' || h === '127.0.0.1' || h === '' || h.endsWith('.local');
   }
-  function isAutomatedOrExcluded() {
+  function urlFlagStr() {
+    try { return typeof location !== 'undefined' ? `${location.search || ''}&${location.hash || ''}` : ''; } catch (e) { return ''; }
+  }
+  /* 하드 제외 — 요청·문서 0건: ?qa=1·e2e=1·robot=1·exclude=1·me=1 · bmn_exclude_visit=1 · localhost */
+  function isOptOutOrExcluded() {
     if (typeof location !== 'undefined') {
       try {
-        const url = `${location.search || ''}&${location.hash || ''}`;
+        const url = urlFlagStr();
         if (EXCLUDE_URL_RE.test(url)) {
           if (OPT_OUT_URL_RE.test(url)) safeSet(EXCLUDE_KEY, '1');
           return true;
         }
         if (isLocal()) return true;
+      } catch (e) { /* 무시 */ }
+    }
+    if (safeGet(EXCLUDE_KEY) === '1') return true;
+    return false;
+  }
+  /* 운영진·검수·로봇 — 버리지 않고 is_internal:true 로 남긴다(실사용 집계에서 뺀다): ?internal=1 · webdriver · Headless UA · localStorage bl_internal='1' */
+  function isInternalVisitor() {
+    if (typeof location !== 'undefined') {
+      try {
+        if (INTERNAL_URL_RE.test(urlFlagStr())) { safeSet(INTERNAL_KEY, '1'); return true; }
       } catch (e) { /* 무시 */ }
     }
     if (typeof navigator !== 'undefined') {
@@ -838,8 +863,11 @@
         if (EXCLUDE_UA_RE.test(navigator.userAgent || '')) return true;
       } catch (e) { /* 무시 */ }
     }
-    if (safeGet(EXCLUDE_KEY) === '1') return true;
-    return false;
+    return safeGet(INTERNAL_KEY) === '1';
+  }
+  /* 예전 이름(호환) — 자동화·헤드리스·QA·옵트아웃이면 true. site_visits(방문자 수) 와 검증 스크립트가 쓴다. */
+  function isAutomatedOrExcluded() {
+    return isOptOutOrExcluded() || isInternalVisitor();
   }
   function sanitizeFrom(v) { return String(v || '').trim().toLowerCase().replace(/[^a-z0-9._\-가-힣]/g, '').slice(0, 40); }
   function captureFrom() {
@@ -886,6 +914,32 @@
     if (v) ssSet(SRC_KEY, v);
     return v;
   }
+  /* 이 브라우저의 익명 방문자 ID(localStorage bl_vid) — 한 번 만들면 하루가 지나도 유지된다. 배틀링고와 같은 형식('v'+16진수 20자리) */
+  function getVid() {
+    const saved = safeGet(VID_KEY);
+    if (saved && /^[a-z0-9]{6,32}$/.test(saved)) return saved;
+    const vid = 'v' + randHex(10);
+    safeSet(VID_KEY, vid);
+    return vid;
+  }
+  function visitDays() {
+    const arr = jsonGet(safeGet(VDAYS_KEY), []);
+    return Array.isArray(arr) ? arr.filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) : [];
+  }
+  /* 오늘(KST) 이전 날에 이미 방문했으면 true — 재방문(D1+) */
+  function isReturningToday(day) {
+    const d = day || kstDay();
+    const days = visitDays();
+    for (let i = 0; i < days.length; i += 1) if (days[i] !== d) return true;
+    return false;
+  }
+  /* 오늘 방문한 날짜를 기억한다(최근 30일) */
+  function markVisitedDay(day) {
+    const d = day || kstDay();
+    const days = visitDays().filter((x) => x !== d);
+    days.push(d);
+    safeSet(VDAYS_KEY, JSON.stringify(days.slice(-MAX_VISIT_DAYS)));
+  }
   function getSid() {
     const saved = ssGet(SID_KEY);
     if (saved && /^[a-z0-9]{6,32}$/.test(saved)) return saved;
@@ -920,11 +974,15 @@
     const sid = getSid();
     const docId = `${day}_${sid}_${SITE}_${event}_${hash36(route)}`;
     const from = captureFrom();
+    const returning = event === 'visit' ? isReturningToday(day) : false;
     const fields = {
       site: { stringValue: SITE }, event: { stringValue: event }, route: { stringValue: route },
       device: { stringValue: deviceOf() }, sid: { stringValue: sid }, day: { stringValue: day },
       siteDay: { stringValue: `${SITE}|${day}` }, bucket: { stringValue: `${SITE}|${day}|${event}` },
+      vid: { stringValue: getVid() },
+      is_internal: { booleanValue: isInternalVisitor() },
     };
+    if (event === 'visit') fields.returning = { booleanValue: returning };
     if (from) fields.from = { stringValue: from };
     const tz = visitorTz();
     const lang = visitorLang();
@@ -937,13 +995,19 @@
       updateMask: { fieldPaths: Object.keys(fields) },
       updateTransforms: [{ fieldPath: 'ts', setToServerValue: 'REQUEST_TIME' }],
     };
-    return fsCommit([write]).then((r) => (r.ok ? { ok: true, id: docId } : { ok: false, error: `HTTP ${r.status}` }));
+    return fsCommit([write]).then((r) => {
+      if (r.ok) {
+        if (event === 'visit') markVisitedDay(day); // 오늘 방문 날짜를 기억 → 내일부터 returning:true
+        return { ok: true, id: docId };
+      }
+      return { ok: false, error: `HTTP ${r.status}` };
+    });
   }
 
   function track(event) {
     if (EVENTS.indexOf(event) === -1) return Promise.resolve({ ok: false, error: 'bad-event' });
     if (typeof window === 'undefined' || isLocal()) return Promise.resolve({ ok: false, skipped: 'local' });
-    if (isAutomatedOrExcluded()) return Promise.resolve({ ok: false, skipped: 'automated' });
+    if (isOptOutOrExcluded()) return Promise.resolve({ ok: false, skipped: 'excluded' });
     const done = doneList();
     if (done.indexOf(event) !== -1) return Promise.resolve({ ok: false, skipped: 'already' });
     if (sentCount() >= MAX_EVENTS_PER_SESSION) return Promise.resolve({ ok: false, skipped: 'cap' });
@@ -1012,7 +1076,8 @@
     validateReview, fetchReviews, submitReview, deleteReview,
     // beacon
     track, countSiteVisit, captureFrom, captureSrc, visitorTz, visitorLang, isAutomatedOrExcluded,
-    getBeaconState: () => ({ excluded: isAutomatedOrExcluded(), sid: getSid(), sent: sentCount(), done: doneList(), visitCountedToday: safeGet(VISIT_KEY) === kstDay() }),
+    getVid, isReturningToday, isInternalVisitor,
+    getBeaconState: () => ({ excluded: isAutomatedOrExcluded(), sid: getSid(), vid: getVid(), internal: isInternalVisitor(), sent: sentCount(), done: doneList(), visitDays: visitDays(), visitCountedToday: safeGet(VISIT_KEY) === kstDay() }),
     _sha256Hex: sha256Hex,
   };
 })();

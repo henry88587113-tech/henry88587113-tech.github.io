@@ -12,8 +12,15 @@
 - 문장별 MP3 176개 + 핵심 단어 MP3 120개 (단어별 타임스탬프 포함 → 노래방 하이라이트)
 - UI 언어: 한국어 · English · 日本語 · Tiếng Việt · Bahasa Indonesia · العربية (RTL에서도 읽기 본문은 LTR 유지)
 - 3단계 안내 카드(❓로 다시 보기), 속도 0.75x/1.0x/1.25x, 반복 재생, 완료 카드(별 1~3개·정확도·오늘 문장·연속 학습), 마이크 미지원 시 "직접 따라 읽었어요 → 다음" 대체 버튼
-- PWA: manifest + 홈 화면 설치 버튼 + 서비스 워커(`readclick-v1.1.7`) 오프라인 캐시
+- PWA: manifest + 홈 화면 설치 버튼 + 서비스 워커(`readclick-v1.1.9`) 오프라인 캐시
 - 🎤 **15초 듀엣 챌린지(`#/duet`)** — 외국인도 1탭 `[▶ Try in 15 Seconds]`로 시작하는 15초 한국어 따라 말하기 (10문장 · 로마자 강세 힌트 · 무료 TTS 0.8x · 3·2·1 내 차례 · 10개 도장 · `+ 친구에게 도전장 보내기`)
+
+## v1.1.9 (🔁 익명 방문자 ID `vid` · 재방문 D1+ `returning` · `is_internal` — 재방문률 측정 · ₩0 · IP·이메일 0%)
+- **익명 방문자 ID(`vid`)** — 배틀링고(`liveActivityTracker.js`)와 같은 규칙. 브라우저 `localStorage.bl_vid` 에 한 번만 무작위로 만드는 `'v'` + 16진수 20자리(예: `v3f9a…`). 하루가 지나도 같은 값이라 재방문(D1·누적 2일+)을 셀 수 있고, 이름·이메일·IP와는 연결되지 않는다. 모든 `live_activity` 문서(`visit`·`start`·`share_click`·`install_click`·`review_submit`·`leave`·`duet_*`)에 붙는다.
+- **`returning`(boolean, `visit` 문서에만)** — 이 브라우저가 오늘(KST) 이전 날에 이미 방문했으면 `true`. 방문 날짜는 `localStorage.bl_vdays` 에 최근 30일만 기억하고, `visit` 전송이 성공(HTTP 200)했을 때 오늘 날짜를 기록한다.
+- **`is_internal`(boolean, 모든 문서)** — 배틀링고와 같은 규칙. 헤드리스·Playwright(`navigator.webdriver`)·`?internal=1` 검수 세션은 버리지 않고 `is_internal:true` 로 남기니 실사용 집계에서는 이 값을 빼고 센다. `?qa=1`·`?e2e=1`·`?robot=1`·`?me=1`·`?exclude=1`·localhost·`bmn_exclude_visit=1` 은 예전처럼 아예 보내지 않는다(하드 제외). `site_visits`(방문자 수) 카운터는 예전처럼 자동화·검수 세션을 넣지 않는다.
+- 기존 기능·후기(`readclick_reviews`)·듀엣(`#/duet`)·통합 이력(`student_history`)·다른 `live_activity` 필드(`site`·`event`·`route`·`device`·`sid`·`day`·`siteDay`·`bucket`·`from`·`tz`·`lang`·`src`)는 그대로. SW 캐시 `readclick-v1.1.9` · `?v=1.1.9`.
+- ⚠️ 이 버전 이전 문서(`2026-12-30` 까지)에는 `vid`·`returning` 이 없어 재방문 판정에서 '미상'으로 둔다.
 
 ## v1.1.7 (🎤 15초 듀엣 챌린지 `#/duet` · 외국인 1탭 도전 · ₩0 · 녹음 저장 0%)
 - **🎤 15초 듀엣 챌린지 전용 모드** — 읽기클릭 안에 `#/duet` 해시로 바로 열리는 전용 화면. 틱톡·QR로 바로 들어온 외국인 눈에는 전용 듀엣 웹앱처럼 보이게 상단바를 숨기고, 첫 진입 안내 배지 **`무료 · 로그인 없음 · 녹음 저장 없음`** (`FREE · No login · No recording saved · No camera`)을 띄운다.
