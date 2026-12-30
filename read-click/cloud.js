@@ -14,6 +14,7 @@
  * ④ 활동 비콘 — 기존 5개 사이트와 같은 스키마: site_visits/{site} · live_activity/{day}_{sid}_{site}_{event}_{hash}
  *    이벤트: visit · start · share_click · install_click · review_submit · leave
  *    v1.1.7 추가: duet_start · duet_complete · duet_share (🎤 15초 듀엣 챌린지 — 같은 live_activity 스키마 그대로, 문서 id 해시에 이벤트 이름만 다름)
+ *    v1.1.8 추가: 익명 3칸 tz(시간대→국가 추정) · lang(브라우저 언어) · src(?from=/?utm_source=, 탭 첫 진입 1회 기억) — IP·정밀 위치 저장 0%
  *    QA 로봇·헤드리스·localhost·?me=1 은 아예 보내지 않는다.
  */
 (function () {
@@ -37,6 +38,7 @@
   const DONE_KEY = 'bmn_act_done_v1';
   const COUNT_KEY = 'bmn_act_count_v1';
   const FROM_KEY = 'readclick_from_v1';
+  const SRC_KEY = 'bmn_src_v1'; // 익명 유입 경로 꼬리표(?from=/?utm_source=) — 탭(세션) 첫 진입 1회 기억
   const SYG_TOKEN_KEY = 'bmn_syg_anon_token_v1';
   const EXCLUDE_KEY = 'bmn_exclude_visit';
   const AUTH_KEY = 'readclick_auth_v1';
@@ -858,6 +860,32 @@
     } catch (e) { /* 무시 */ }
     return '';
   }
+  /* 2026-12-30 익명 3칸 — 시간대(국가 추정) · 언어 · 유입 경로(?from=/?utm_source=)
+   *  · IP 주소·정밀 위치·쿠키 추적 0. 브라우저가 스스로 알려 주는 값만 남긴다.
+   *  · tz: Intl 시간대 이름(최대 48자) · lang: navigator.language(최대 16자) · src: 영문·숫자·_·-(최대 32자) */
+  function visitorTz() {
+    try { return String(Intl.DateTimeFormat().resolvedOptions().timeZone || '').replace(/[^A-Za-z0-9_+\-/]/g, '').slice(0, 48); } catch (e) { return ''; }
+  }
+  function visitorLang() {
+    try { return String(navigator.language || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16); } catch (e) { return ''; }
+  }
+  function sanitizeSrc(v) { return String(v == null ? '' : v).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32); }
+  function captureSrc() {
+    const saved = sanitizeSrc(ssGet(SRC_KEY) || '');
+    if (saved) return saved;
+    let v = '';
+    try {
+      const sp = new URLSearchParams(location.search || '');
+      v = sp.get('from') || sp.get('utm_source') || '';
+      if (!v && location.hash && location.hash.indexOf('?') >= 0) {
+        const hs = new URLSearchParams(location.hash.slice(location.hash.indexOf('?') + 1));
+        v = hs.get('from') || hs.get('utm_source') || '';
+      }
+    } catch (e) { v = ''; }
+    v = sanitizeSrc(v);
+    if (v) ssSet(SRC_KEY, v);
+    return v;
+  }
   function getSid() {
     const saved = ssGet(SID_KEY);
     if (saved && /^[a-z0-9]{6,32}$/.test(saved)) return saved;
@@ -898,6 +926,12 @@
       siteDay: { stringValue: `${SITE}|${day}` }, bucket: { stringValue: `${SITE}|${day}|${event}` },
     };
     if (from) fields.from = { stringValue: from };
+    const tz = visitorTz();
+    const lang = visitorLang();
+    const src = captureSrc();
+    if (tz) fields.tz = { stringValue: tz };
+    if (lang) fields.lang = { stringValue: lang };
+    if (src) fields.src = { stringValue: src };
     const write = {
       update: { name: `${PB}/${ACTIVITY_COLLECTION}/${docId}`, fields },
       updateMask: { fieldPaths: Object.keys(fields) },
@@ -977,7 +1011,7 @@
     // reviews
     validateReview, fetchReviews, submitReview, deleteReview,
     // beacon
-    track, countSiteVisit, captureFrom, isAutomatedOrExcluded,
+    track, countSiteVisit, captureFrom, captureSrc, visitorTz, visitorLang, isAutomatedOrExcluded,
     getBeaconState: () => ({ excluded: isAutomatedOrExcluded(), sid: getSid(), sent: sentCount(), done: doneList(), visitCountedToday: safeGet(VISIT_KEY) === kstDay() }),
     _sha256Hex: sha256Hex,
   };

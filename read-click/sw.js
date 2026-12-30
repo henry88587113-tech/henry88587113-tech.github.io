@@ -12,11 +12,12 @@
    · v1.1.4 — iOS Safari 마이크·다음 지문 수리: 버전 쿼리/캐시 readclick-v1.1.4 로 범프(HTML·CSS·JS 전부 network-first 유지)
    · v1.1.5 — 🎵 읽기 훈련 중 은은한 앰비언트 배경음악(Web Audio 합성 · ₩0 · bgmEngine.js) + 듣기 MP3/TTS 덕킹 + 따라 말하기(마이크) 중 음소거 + 상단 🎵/🔇 토글
    · v1.1.6 — 🔊 BGM 3배 증폭(calm 0.26 · duck 0.06) + DynamicsCompressor 리미터 + 고음 배음 보강 · 첫 탭이 🎵 토글 버튼일 때 곧바로 🔇(음소거)로 꺼지던 버그 수리(첫 탭은 켜기만) · click·touchend 제스처 추가
-   · v1.1.7 — 🎤 15초 듀엣 챌린지(#/duet) 추가 · 버전 쿼리/캐시 readclick-v1.1.7 로 범프(HTML·CSS·JS 전부 network-first 유지) */
-const VERSION = 'readclick-v1.1.7';
+   · v1.1.7 — 🎤 15초 듀엣 챌린지(#/duet) 추가 · 버전 쿼리/캐시 readclick-v1.1.7 로 범프(HTML·CSS·JS 전부 network-first 유지)
+   · v1.1.8 — live_activity 익명 3칸(시간대 tz · 언어 lang · 유입경로 src(?from=/?utm_source=)) 추가 · 버전 쿼리/캐시 readclick-v1.1.8 로 범프 */
+const VERSION = 'readclick-v1.1.8';
 const CACHE = 'readclick-shell-' + VERSION;
 const AUDIO_CACHE = 'readclick-audio-v1';
-const ASSET_V = '?v=1.1.7';
+const ASSET_V = '?v=1.1.8';
 
 /* 미리 담아 둘 껍데기 — index.html 이 실제로 요청하는 버전 쿼리 URL 그대로 캐시한다 */
 const SHELL = [
